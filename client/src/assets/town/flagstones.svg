@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96" viewBox="0 0 160 96">
+  <!-- the plaza's flagstones: courses of stones of different lengths, a little lighter on their top edges -->
+  <rect width="160" height="96" fill="#DCC5A2"/>
+  <g fill="#E2CDAB"><rect x="2" y="2" width="36" height="9"/><rect x="82" y="2" width="44" height="9"/><rect x="18" y="34" width="38" height="9"/><rect x="104" y="34" width="40" height="9"/><rect x="58" y="66" width="46" height="9"/></g>
+  <g fill="#D3BA95"><rect x="42" y="14" width="36" height="16"/><rect x="62" y="46" width="38" height="16"/><rect x="2" y="78" width="40" height="16"/><rect x="128" y="78" width="30" height="16"/></g>
+  <path d="M0 .5h160M0 32.5h160M0 64.5h160M40 0v32M80 0v32M128 0v32M16 32v32M58 32v32M102 32v32M146 32v32M44 64v32M106 64v32M126 64v32" stroke="#C3AA84" stroke-width="1.6"/>
+</svg>

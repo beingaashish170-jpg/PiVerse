@@ -1,0 +1,59 @@
+/* ---------- Intro: the logo builds itself, then the night tears open along a ridge ---------- */
+.intro { position: fixed; inset: 0; z-index: 400; pointer-events: auto; background: var(--noir); }
+.intro.open { background: transparent; }
+.tear-rim { visibility: hidden; }
+.intro.open .tear-rim { visibility: visible; }
+.tear-line { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: visible; }
+.tear-line { clip-path: inset(0 100% 0 0); animation: wipe .8s var(--ease-io) .85s forwards; }
+.tear-line polyline { fill: none; stroke: var(--glow); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: .7; }
+@keyframes wipe { to { clip-path: inset(0 0 0 0); } }
+.intro.open .tear-line { opacity: 0; transition: opacity .15s; }
+.intro.open { pointer-events: none; }
+.intro.open .skip { pointer-events: auto; }
+
+/* the ridge the night tears along (percent of the screen) */
+.tear, .tear-rim { position: absolute; inset: 0; will-change: transform; }
+.tear { background: var(--noir); }
+.tear-top { clip-path: polygon(0 0, 100% 0, 100% 52%, 93% 57%, 86% 50%, 78% 56%, 69% 45%, 61% 52%, 52% 38%, 45% 49%, 37% 43%, 28% 54%, 20% 47%, 11% 55%, 0 50%); }
+.tear-bottom { clip-path: polygon(0 50%, 11% 55%, 20% 47%, 28% 54%, 37% 43%, 45% 49%, 52% 38%, 61% 52%, 69% 45%, 78% 56%, 86% 50%, 93% 57%, 100% 52%, 100% 100%, 0 100%); }
+/* torn edges: a lavender rim rides on each half, hidden until the halves part */
+.rim-top { background: var(--peach); clip-path: polygon(0 0, 100% 0, 100% 53.6%, 93% 58.6%, 86% 51.6%, 78% 57.6%, 69% 46.6%, 61% 53.6%, 52% 39.6%, 45% 50.6%, 37% 44.6%, 28% 55.6%, 20% 48.6%, 11% 56.6%, 0 51.6%); }
+.rim-bottom { background: var(--snow); clip-path: polygon(0 48.4%, 11% 53.4%, 20% 45.4%, 28% 52.4%, 37% 41.4%, 45% 47.4%, 52% 36.4%, 61% 50.4%, 69% 43.4%, 78% 54.4%, 86% 48.4%, 93% 55.4%, 100% 50.4%, 100% 100%, 0 100%); }
+
+.intro.open .tear-top, .intro.open .rim-top { transform: translate3d(0, -101%, 0); transition: transform .85s var(--ease-io) .06s; }
+.intro.open .tear-bottom, .intro.open .rim-bottom { transform: translate3d(0, 101%, 0); transition: transform .85s var(--ease-io) .06s; }
+.intro.open .rim-top, .intro.open .rim-bottom { transition-delay: .1s; }
+.intro.fast .tear, .intro.fast .tear-rim { transition-duration: .5s; transition-delay: 0s; }
+
+/* logo assembly */
+.intro-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -58%); display: grid; justify-items: center; gap: 18px; z-index: 2; transition: opacity .25s var(--ease-out), transform .35s var(--ease-out); }
+.intro.open .intro-logo { opacity: 0; transform: translate(-50%, -58%) scale(.94); }
+.intro-logo .mark { width: clamp(110px, 16vw, 168px); overflow: visible; }
+.intro-logo .mark-peak { fill: var(--glow); fill-opacity: 0; stroke: var(--glow); stroke-width: 2.5; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: peak-draw .6s var(--ease-io) .1s forwards, peak-fill .3s var(--ease-out) .55s forwards; }
+.intro-logo .mark-bowl { fill: var(--snow); opacity: 0; transform-box: fill-box; transform-origin: 50% 0; animation: bowl-in .55s var(--ease-out) .45s both; }
+.intro-logo .mark-pi { fill: var(--noir); }
+@keyframes peak-draw { to { stroke-dashoffset: 0; } }
+@keyframes peak-fill { to { fill-opacity: 1; } }
+@keyframes bowl-in { from { opacity: 0; transform: translateY(14px) scaleY(.6); } to { opacity: 1; transform: none; } }
+.intro-logo .wordmark { font-size: clamp(2.6rem, 6.4vw, 4.4rem); color: var(--snow); }
+.intro-logo .wordmark > span { display: inline-block; animation: letter-in .5s var(--ease-out) both; }
+.intro-logo .wordmark > span:nth-child(1) { animation-delay: .7s; }
+.intro-logo .wordmark > span:nth-child(2) { animation-delay: .78s; }
+.intro-logo .wordmark > span:nth-child(3) { animation-delay: .84s; }
+.intro-logo .wm-i svg { animation: dot-drop .5s var(--ease-pop) 1.05s both; }
+@keyframes letter-in { from { opacity: 0; transform: translateY(.45em); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes dot-drop { from { opacity: 0; transform: translate(-50%, -.5em); } to { opacity: 1; transform: translateX(-50%); } }
+.intro-tag { font: 500 clamp(1rem, 1.6vw, 1.2rem)/1 var(--display); color: var(--sky); letter-spacing: .01em; animation: letter-in .5s var(--ease-out) 1.15s both; }
+
+.skip { position: absolute; z-index: 3; right: max(20px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); min-height: 48px; padding: 0 22px; border-radius: 999px; border: 0; background: var(--night); color: var(--snow); box-shadow: 0 10px 26px -12px rgba(13, 15, 26, .6); font: 600 .95rem var(--display); cursor: pointer; transition: transform .16s var(--ease-out), background-color .2s, opacity .2s; }
+.skip:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .skip:hover { background: var(--dusk); } }
+.intro.open .skip { opacity: 0; }
+.intro-logo::before { content: ""; position: absolute; inset: -40px -90px; z-index: -1; background: radial-gradient(closest-side, var(--noir) 62%, transparent); }
+@media (prefers-reduced-motion: reduce) { .intro * { animation: none !important; transition: none !important; } }
+
+/* ---------- Video intro ---------- */
+.intro-video { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: cover; background: var(--noir); pointer-events: none; }
+/* the moment it tears, the video hands over to its frozen last frame, carried by both halves */
+.intro.open .intro-video { visibility: hidden; }
+.tear { background: var(--noir) var(--frame, none) center / cover no-repeat; }

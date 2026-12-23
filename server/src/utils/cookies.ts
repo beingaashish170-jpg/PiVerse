@@ -1,0 +1,30 @@
+import type { CookieOptions, Response } from 'express';
+import type { Env } from '../config/env.js';
+import { ACCESS_TTL_SECONDS, REFRESH_TTL_DAYS, type Tokens } from '../services/tokenService.js';
+
+export const ACCESS_COOKIE = 'piverse_at';
+export const REFRESH_COOKIE = 'piverse_rt';
+export const CSRF_COOKIE = 'piverse_csrf';
+
+/** Base flags for every PIVERSE cookie: never readable by page scripts. */
+export const baseCookie = (env: Env): CookieOptions => ({ httpOnly: true, secure: env.secureCookies, sameSite: env.COOKIE_SAMESITE });
+
+const accessOpts = (env: Env): CookieOptions => ({ ...baseCookie(env), path: '/' });
+// The refresh token only travels to /auth routes (refresh, logout), never with ordinary API calls.
+const refreshOpts = (env: Env): CookieOptions => ({ ...baseCookie(env), path: '/auth' });
+
+export function setAuthCookies(res: Response, env: Env, t: Tokens): void {
+  res.cookie(ACCESS_COOKIE, t.access, { ...accessOpts(env), maxAge: ACCESS_TTL_SECONDS * 1000 });
+  res.cookie(REFRESH_COOKIE, t.refresh, { ...refreshOpts(env), maxAge: REFRESH_TTL_DAYS * 86_400_000 });
+}
+
+export function clearAuthCookies(res: Response, env: Env): void {
+  res.clearCookie(ACCESS_COOKIE, accessOpts(env));
+  res.clearCookie(REFRESH_COOKIE, refreshOpts(env));
+}
+
+/** Reads a cookie as a string; anything else (missing, or a JSON cookie object) counts as absent. */
+export function readCookie(cookies: unknown, name: string): string | undefined {
+  const v = (cookies as Record<string, unknown> | undefined)?.[name];
+  return typeof v === 'string' && v.length > 0 ? v : undefined;
+}

@@ -1,0 +1,46 @@
+/* Piverse brand tokens, from "Piverse, the whole brand" (Dawn Spectrum + Everest Noir) */
+:root {
+  /* spine */
+  --night: #17205A;        /* Himal Night */
+  --snow: #EEEDF9;         /* Lavender Snow */
+  /* spark */
+  --glow: #FFB534;         /* Alpenglow */
+  /* sky */
+  --sky: #8DB9F0;          /* Powder Sky */
+  --peach: #F5B69E;        /* Peach Light */
+  /* pride */
+  --lali: #D32F37;         /* Lali */
+  /* black edition */
+  --noir: #0D0F1A;         /* Everest Noir */
+
+  /* derived, for the illustration and text */
+  --dusk: #3D4BA0;         /* mid ridge on the brand banner */
+  --peach-lit: #F8CDB9;    /* sunlit face of a peach peak */
+  --sky-deep: #6E9FE0;
+  --quiet: #4B5480;        /* secondary text on light grounds */
+  --quiet-dk: rgba(238, 237, 249, .78); /* secondary text on night */
+  --line: #D6D5EC;
+  --paper: #FFFFFF;
+  --ok: #2E9D6A;
+
+  /* newari carved-window lattice tile */
+  --lattice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Crect width='18' height='18' fill='%2317205A'/%3E%3Cpath d='M0 7h18v4H0zM7 0h4v18H7z' fill='%23303C86'/%3E%3Crect x='7' y='7' width='4' height='4' fill='%23F5B69E'/%3E%3Ccircle cx='0' cy='0' r='2' fill='%23FFB534'/%3E%3Ccircle cx='18' cy='0' r='2' fill='%23FFB534'/%3E%3Ccircle cx='0' cy='18' r='2' fill='%23FFB534'/%3E%3Ccircle cx='18' cy='18' r='2' fill='%23FFB534'/%3E%3C/svg%3E");
+  --lattice-soft: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M0 7h18v4H0zM7 0h4v18H7z' fill='%2317205A' fill-opacity='.12'/%3E%3Crect x='7' y='7' width='4' height='4' fill='%2317205A' fill-opacity='.22'/%3E%3C/svg%3E");
+
+  --deva: 'Mukta', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+  --body: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
+
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-io: cubic-bezier(.77, 0, .175, 1);
+  --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
+
+  --head: 72px;
+  --gutter: 44px;
+  /* dhaka weave strip, in brand colours */
+  --dhaka: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Crect width='24' height='12' fill='%2317205A'/%3E%3Cpath d='M0 0h6l-3 4zM12 0h6l-3 4z' fill='%23F5B69E'/%3E%3Cpath d='M6 0h6l-3 4zM18 0h6l-3 4z' fill='%238DB9F0'/%3E%3Cpath d='M12 4l4 4-4 4-4-4z' fill='%23FFB534'/%3E%3Cpath d='M0 4l4 4-4 4M24 4l-4 4 4 4z' fill='%23D32F37'/%3E%3C/svg%3E");
+  --side: clamp(20px, 5vw, 72px);
+  --pad: clamp(88px, 11vw, 150px);
+  --max: 1240px;
+}
+@media (min-width: 900px) { :root { --gutter: 112px; } }

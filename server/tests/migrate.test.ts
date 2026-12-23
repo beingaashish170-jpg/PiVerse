@@ -1,0 +1,46 @@
+import { readFile } from 'node:fs/promises';
+import { afterAll, describe, expect, it } from 'vitest';
+import { createPool } from '../src/database/pool.js';
+import { migrate } from '../src/database/migrate.js';
+import { TEST_DATABASE_URL, resetSchema } from './helpers.js';
+
+const pool = createPool(TEST_DATABASE_URL);
+afterAll(() => pool.end());
+
+describe('migrations', () => {
+  it('applies every migration once, then nothing', async () => {
+    await resetSchema(pool);
+    expect(await migrate(pool)).toEqual(['001_auth.sql', '002_guide_exam_photo.sql']);
+    expect(await migrate(pool)).toEqual([]);
+  });
+
+  it('rejects a phone that is not +9779XXXXXXXX', async () => {
+    await expect(
+      pool.query(
+        `INSERT INTO users (email, phone, password_hash, name, guide, grade, goal)
+         VALUES ('a@b.co', '98123', 'x', 'Pema', 'gurung', 11, 'keep-up')`,
+      ),
+    ).rejects.toThrow(/users_phone_check/);
+  });
+
+  it('rejects a guide outside the four', async () => {
+    await expect(
+      pool.query(`INSERT INTO users (email, password_hash, name, guide, grade, goal) VALUES ('c@b.co', 'x', 'Pema', 'dhaka', 11, 'keep-up')`),
+    ).rejects.toThrow(/users_guide_check/);
+  });
+
+  it('maps old avatars to guides and keeps their rows', async () => {
+    await resetSchema(pool);
+    await pool.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
+    await pool.query(await readFile(new URL('../src/migrations/001_auth.sql', import.meta.url), 'utf8'));
+    await pool.query("INSERT INTO schema_migrations (name) VALUES ('001_auth.sql')");
+    await pool.query(`INSERT INTO users (email, password_hash, name, avatar, grade, daily_minutes, goal)
+      VALUES ('old@b.co', 'x', 'Old', 'pangden', 9, 45, 'keep-up'), ('old2@b.co', 'x', 'Old', 'dhaka', 9, 15, 'keep-up')`);
+    expect(await migrate(pool)).toEqual(['002_guide_exam_photo.sql']);
+    const { rows } = await pool.query("SELECT email, guide, exam_date, exam_date_exact, photo FROM users ORDER BY email");
+    expect(rows).toEqual([
+      { email: 'old2@b.co', guide: 'bahun', exam_date: null, exam_date_exact: false, photo: null },
+      { email: 'old@b.co', guide: 'gurung', exam_date: null, exam_date_exact: false, photo: null },
+    ]);
+  });
+});

@@ -1,0 +1,85 @@
+import { z } from 'zod';
+import { normalizeNepalPhone } from '../utils/phone.js';
+
+/** Same ids as client/src/data/curriculum.ts (SubjectId). */
+export const SUBJECT_IDS = [
+  'nepali', 'english', 'maths', 'science', 'social', 'socialHv', 'hpca',
+  'optMaths', 'computer', 'accounts', 'economics',
+  'physics', 'chemistry', 'biology', 'business', 'accountancy',
+] as const;
+
+export const email = z
+  .string({ error: 'Enter your email.' })
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ error: 'Enter a valid email address.' }).max(254, 'That email is too long.'));
+
+/** 8–128 characters with a letter and a number (the same rule the sign-up form shows). */
+export const password = z
+  .string({ error: 'Enter a password.' })
+  .min(8, 'Use at least 8 characters with letters and a number.')
+  .max(128, 'Use at most 128 characters.')
+  .regex(/[A-Za-z]/, 'Use at least 8 characters with letters and a number.')
+  .regex(/\d/, 'Use at least 8 characters with letters and a number.');
+
+/** Optional Nepali mobile. Empty means none. Stored as +9779XXXXXXXX. */
+const phone = z
+  .string()
+  .max(30)
+  .optional()
+  .transform((v, ctx) => {
+    if (!v?.trim()) return null;
+    const n = normalizeNepalPhone(v);
+    if (n) return n;
+    ctx.addIssue({ code: 'custom', message: 'Use a Nepali mobile number, like 98XXXXXXXX.' });
+    return z.NEVER;
+  });
+
+const code = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.');
+
+/** YYYY-MM-DD, a real calendar date, from yesterday (time zones) up to 3 years ahead. */
+const examDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the exam date as YYYY-MM-DD.')
+  .refine((v) => new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'Enter a real date.')
+  .refine((v) => {
+    const t = Date.parse(`${v}T00:00:00Z`), day = 864e5;
+    return t >= Date.now() - 2 * day && t <= Date.now() + 3 * 366 * day;
+  }, 'Pick a date between today and 3 years from now.');
+
+const profile = z
+  .strictObject({
+    guide: z.enum(['gurung', 'bahun', 'newar', 'madhesi']),
+    grade: z.number().int().min(6).max(12),
+    stream: z.enum(['science', 'management']).optional(),
+    subjects: z.array(z.enum(SUBJECT_IDS)).max(16).transform((s) => [...new Set(s)]),
+    examDate,
+    examDateExact: z.boolean(),
+    goal: z.enum(['keep-up', 'board-exam', 'catch-up']),
+  })
+  .superRefine((p, ctx) => {
+    if (p.grade >= 11 && !p.stream) ctx.addIssue({ code: 'custom', path: ['stream'], message: 'Choose Science or Management.' });
+  })
+  .transform((p) => ({ ...p, stream: p.grade >= 11 ? (p.stream ?? null) : null }));
+
+export const signupSchema = z
+  .strictObject({
+    name: z.string().trim().min(2, 'Enter at least 2 characters.').max(40, 'Keep it under 40 characters.'),
+    email,
+    phone,
+    password,
+    profile,
+  })
+  .superRefine((b, ctx) => {
+    if (b.password.toLowerCase() === b.email) ctx.addIssue({ code: 'custom', path: ['password'], message: 'Your password can’t be your email.' });
+  });
+
+export const loginSchema = z.strictObject({ email, password: z.string().min(1, 'Enter your password.').max(128) });
+export const emailOnlySchema = z.strictObject({ email });
+export const verifyCodeSchema = z.strictObject({ email, code });
+export const resetPasswordSchema = z.strictObject({
+  resetToken: z.string().regex(/^[\w-]{43}$/, 'This reset link has expired. Start again.'),
+  password,
+});
+
+export type SignupInput = z.output<typeof signupSchema>;

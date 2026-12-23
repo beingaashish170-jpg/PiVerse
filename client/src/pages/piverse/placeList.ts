@@ -1,0 +1,12 @@
+/** The places around the PiVerse square, where each one leads, and what the guide says about it. */
+export type PlaceId = 'board' | 'medals' | 'tea' | 'tickets' | 'office';
+
+export const PLACES: { id: PlaceId; en: string; ne: string; to: string; says: string }[] = [
+  { id: 'tickets', en: 'Ticket counter', ne: 'टिकट काउन्टर', to: '/piverse/tickets', says: 'Pick a ticket for any of your subjects here, then ride to your next chapter.' },
+  { id: 'board', en: 'Leaderboard', ne: 'अंक बोर्ड', to: '/piverse/leaderboard', says: 'Everyone’s points go up on this board. Finish levels to climb it.' },
+  { id: 'tea', en: 'Chiya pasal', ne: 'चिया पसल', to: '/piverse/chiya-pasal', says: 'Over a glass of chiya, ask your doubts and join study groups.' },
+  { id: 'medals', en: 'Medal pasal', ne: 'पदक पसल', to: '/piverse/medals', says: 'Your stamps, rewards and achievements are kept safe here.' },
+  { id: 'office', en: 'Office', ne: 'कार्यालय', to: '/piverse/office', says: 'Change your profile and photo, see your plan, or log out.' },
+];
+
+export const placeOf = (id: PlaceId) => PLACES.find((p) => p.id === id)!;

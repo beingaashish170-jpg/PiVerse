@@ -1,0 +1,98 @@
+# Local Semgrep rules for PIVERSE (the online registry was unreachable when these were written).
+# Run from the repo root: semgrep scan --metrics=off --config security/semgrep-rules.yml server/src client/src
+rules:
+  - id: sql-string-building
+    languages: [typescript]
+    severity: ERROR
+    message: "SQL built from strings or template interpolation of non-constant values; use $1 parameters"
+    patterns:
+      - pattern-either:
+          - pattern: '$DB.query(`...${$X}...`, ...)'
+          - pattern: '$DB.query("..." + $X, ...)'
+          - pattern: '$DB.query($A + $B, ...)'
+      - metavariable-pattern:
+          metavariable: $X
+          patterns:
+            - pattern-not: 'COLS'
+  - id: weak-random-for-secrets
+    languages: [typescript]
+    severity: ERROR
+    message: "Math.random is not cryptographically secure"
+    pattern: 'Math.random()'
+  - id: jwt-verify-without-algorithms
+    languages: [typescript]
+    severity: ERROR
+    message: "jwtVerify must pin algorithms"
+    patterns:
+      - pattern: 'jwtVerify($T, $K)'
+  - id: cookie-without-httponly
+    languages: [typescript]
+    severity: WARNING
+    message: "cookie set without explicit options (httpOnly/secure/sameSite)"
+    pattern: '$RES.cookie($N, $V)'
+  - id: token-in-web-storage
+    languages: [typescript]
+    severity: ERROR
+    message: "auth token written to web storage"
+    patterns:
+      - pattern-either:
+          - pattern: 'localStorage.setItem($K, $V)'
+          - pattern: 'sessionStorage.setItem($K, $V)'
+      - metavariable-regex:
+          metavariable: $V
+          regex: (?i).*(token|jwt|access|refresh).*
+  - id: logging-sensitive
+    languages: [typescript]
+    severity: ERROR
+    message: "possible secret, password, code or token logged"
+    patterns:
+      - pattern-either:
+          - pattern: '$LOG.$M({..., password: $X, ...}, ...)'
+          - pattern: '$LOG.$M({..., code: $X, ...}, ...)'
+          - pattern: '$LOG.$M({..., token: $X, ...}, ...)'
+          - pattern: 'console.log(..., $X, ...)'
+      - metavariable-regex:
+          metavariable: $M
+          regex: (info|warn|error|debug|trace|fatal|log)
+  - id: dangerous-html
+    languages: [typescript]
+    severity: ERROR
+    message: "dangerouslySetInnerHTML"
+    pattern: '<$E dangerouslySetInnerHTML={...} />'
+  - id: eval-or-child-process
+    languages: [typescript]
+    severity: ERROR
+    message: "dynamic code execution"
+    pattern-either:
+      - pattern: 'eval(...)'
+      - pattern: 'new Function(...)'
+      - pattern: 'require(''child_process'')'
+  - id: hardcoded-secret
+    languages: [typescript]
+    severity: WARNING
+    message: "hard-coded secret-looking value"
+    patterns:
+      - pattern: '$K = "$V"'
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(secret|password|apikey|api_key).*
+      - metavariable-regex:
+          metavariable: $V
+          regex: .{12,}
+  - id: cors-wildcard-with-credentials
+    languages: [typescript]
+    severity: ERROR
+    message: "CORS wildcard with credentials"
+    pattern: 'cors({..., origin: "*", ..., credentials: true, ...})'
+  - id: compare-secret-with-equals
+    languages: [typescript]
+    severity: WARNING
+    message: "secret compared with === (timing); use safeEqual"
+    patterns:
+      - pattern-either:
+          - pattern: '$A.code_hash === $B'
+          - pattern: '$A === $B.code_hash'
+          - pattern: '$HEADER === $COOKIE'
+      - metavariable-regex:
+          metavariable: $HEADER
+          regex: (?i).*(csrf|token|hash).*

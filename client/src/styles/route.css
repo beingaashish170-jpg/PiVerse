@@ -1,0 +1,40 @@
+/* ---------- The Route Line ---------- */
+.route-wrap { position: relative; }
+.route-wrap > section { position: relative; padding-left: var(--gutter); }
+.stop-anchor { position: absolute; left: 0; top: .55em; width: 0; height: 0; }
+.rail { position: absolute; left: 0; top: 0; z-index: 20; pointer-events: none; overflow: visible; }
+.rl-track, .rl-draw { stroke-linecap: round; }
+.rl-track { stroke: rgba(23, 32, 90, .14); stroke-width: 6; }
+.rl-track.dk { stroke: rgba(238, 237, 249, .16); }
+.rl-draw { stroke: var(--night); stroke-width: 6; }
+.rl-draw.dk { stroke: var(--glow); }
+.rl-dot { fill: var(--snow); stroke: var(--night); stroke-width: 4; transition: fill .3s, stroke .3s; }
+.rl-stop.on .rl-dot { fill: var(--glow); }
+.rl-stop.dk .rl-dot { fill: var(--night); stroke: var(--glow); }
+.rl-stop.dk.on .rl-dot { fill: var(--glow); }
+.rl-stop.end.on .rl-dot { fill: var(--lali); stroke: var(--glow); }
+.rl-n { font: 700 12px var(--display); fill: var(--night); }
+.rl-stop.dk:not(.on) .rl-n { fill: var(--glow); }
+.rl-stop.end.on .rl-n { fill: #fff; }
+.rl-stop { transition: transform .3s var(--ease-pop); }
+.rl-ping { fill: none; stroke: var(--glow); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; animation: ping .8s var(--ease-out); }
+@keyframes ping { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
+
+/* the microbus */
+.mb-body { fill: var(--sky); stroke: var(--night); stroke-width: 1.6; }
+.mb-board { fill: var(--lali); }
+.mb-board-txt { stroke: #fff; stroke-width: 1.3; stroke-linecap: round; stroke-dasharray: 2.4 1.4; fill: none; }
+.mb-glass { fill: var(--night); }
+.mb-shine { fill: none; stroke: rgba(238, 237, 249, .55); stroke-width: 1.2; stroke-linecap: round; }
+.mb-light { fill: var(--snow); stroke: var(--night); stroke-width: 1; }
+.mb-grille { stroke: var(--night); stroke-width: 1.6; stroke-linecap: round; }
+.mb-dark { fill: var(--night); }
+.bus .bus-in { filter: drop-shadow(0 4px 6px rgba(23, 32, 90, .35)); }
+.bus.dk .mb-light { fill: var(--glow); }
+.bus.dk .mb-dark { fill: #2A3478; }
+.bus.moving .bus-in { animation: rumble .16s linear infinite; }
+@keyframes rumble { 50% { transform: translateY(-.9px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-ping, .bus.moving .bus-in { animation: none; }
+}
