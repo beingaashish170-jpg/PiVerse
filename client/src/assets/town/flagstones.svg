@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="160" height="96" viewBox="0 0 160 96">
-  <!-- the plaza's flagstones: courses of stones of different lengths, a little lighter on their top edges -->
+  <!-- the plaza's small flagstones: courses of stones of different lengths and tones, a light top edge and a darker lower edge on each -->
   <rect width="160" height="96" fill="#DCC5A2"/>
-  <g fill="#E2CDAB"><rect x="2" y="2" width="36" height="9"/><rect x="82" y="2" width="44" height="9"/><rect x="18" y="34" width="38" height="9"/><rect x="104" y="34" width="40" height="9"/><rect x="58" y="66" width="46" height="9"/></g>
-  <g fill="#D3BA95"><rect x="42" y="14" width="36" height="16"/><rect x="62" y="46" width="38" height="16"/><rect x="2" y="78" width="40" height="16"/><rect x="128" y="78" width="30" height="16"/></g>
-  <path d="M0 .5h160M0 32.5h160M0 64.5h160M40 0v32M80 0v32M128 0v32M16 32v32M58 32v32M102 32v32M146 32v32M44 64v32M106 64v32M126 64v32" stroke="#C3AA84" stroke-width="1.6"/>
+  <g fill="#E3CEAD"><rect x="1" y="1" width="38" height="30"/><rect x="81" y="1" width="46" height="30"/><rect x="17" y="33" width="40" height="30"/><rect x="103" y="33" width="42" height="30"/><rect x="45" y="65" width="60" height="30"/></g>
+  <g fill="#D2B993"><rect x="41" y="1" width="38" height="30"/><rect x="59" y="33" width="42" height="30"/><rect x="1" y="65" width="42" height="30"/><rect x="127" y="65" width="32" height="30"/></g>
+  <g fill="#D8C09B"><rect x="129" y="1" width="30" height="30"/><rect x="1" y="33" width="14" height="30"/><rect x="147" y="33" width="12" height="30"/><rect x="107" y="65" width="18" height="30"/></g>
+  <g fill="rgba(255,240,215,.45)"><rect x="1" y="1" width="158" height="2"/><rect x="1" y="33" width="158" height="2"/><rect x="1" y="65" width="158" height="2"/></g>
+  <g fill="rgba(120,85,50,.16)"><rect x="1" y="28" width="158" height="3"/><rect x="1" y="60" width="158" height="3"/><rect x="1" y="92" width="158" height="3"/></g>
+  <path d="M0 .5h160M0 32.5h160M0 64.5h160M40 0v32M80 0v32M128 0v32M16 32v32M58 32v32M102 32v32M146 32v32M44 64v32M106 64v32M126 64v32" stroke="#BFA680" stroke-width="1.6"/>
+  <g fill="rgba(110,80,50,.18)"><circle cx="22" cy="14" r="1.2"/><circle cx="96" cy="20" r="1"/><circle cx="70" cy="48" r="1.3"/><circle cx="120" cy="80" r="1"/><circle cx="30" cy="84" r="1.2"/></g>
 </svg>

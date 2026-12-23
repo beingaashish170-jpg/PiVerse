@@ -10,3 +10,6 @@ export const PLACES: { id: PlaceId; en: string; ne: string; to: string; says: st
 ];
 
 export const placeOf = (id: PlaceId) => PLACES.find((p) => p.id === id)!;
+
+/** The exit gate is not a place to visit: going through it logs the student out. */
+export const GATE = { en: 'Exit gate', ne: 'निकास', says: 'Leaving for today? Walk out through the gate to log out.' };

@@ -32,6 +32,9 @@ export default function Hillside() {
           <rect x={x + w / 2 - 6} y={248 - h} width="12" height="10" rx="2" fill="#2B2B33" />
           {h > 46 && <rect x={x + 8} y={272 - h} width="9" height="11" fill={i % 3 ? LIT : '#5A4A5A'} opacity=".9" />}
           {w > 44 && <rect x={x + w - 19} y={278 - h} width="9" height="11" fill={i % 2 ? LIT : '#5A4A5A'} opacity=".9" />}
+          {h > 56 && <><rect x={x + 8} y={292 - h} width="9" height="11" fill={i % 4 ? '#5A4A5A' : LIT} opacity=".9" />{w > 44 && <rect x={x + w - 19} y={296 - h} width="9" height="11" fill="#5A4A5A" opacity=".9" />}</>}
+          <path d={`M${x} ${260 - h}h${w}v-3h-${w}z`} fill="rgba(60,30,30,.25)" />
+          {[x + 3, x + w - 6].map((px) => <rect key={px} x={px} y={252 - h} width="3" height="6" fill="rgba(60,30,30,.3)" />)}
         </g>
       ))}
     </g>

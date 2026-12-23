@@ -37,3 +37,26 @@ export function Flag({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
     </g>
   );
 }
+
+/** Wood grain: a few long faint strokes along a plank or post, alternating light and dark. */
+export function Grain({ x, y, w, h, vertical = false, n = 4 }: { x: number; y: number; w: number; h: number; vertical?: boolean; n?: number }) {
+  return (
+    <g strokeWidth=".9" fill="none" strokeLinecap="round">
+      {Array.from({ length: n }, (_, i) => {
+        const t = (i + 0.5) / n, wob = (i % 2 ? 1.2 : -1.2);
+        const d = vertical
+          ? `M${x + t * w} ${y + 2}q${wob} ${h / 2} 0 ${h - 4}`
+          : `M${x + 2} ${y + t * h}q${w / 2} ${wob} ${w - 4} 0`;
+        return <path key={i} d={d} stroke={i % 2 ? 'rgba(255,230,190,.22)' : 'rgba(60,30,10,.25)'} />;
+      })}
+    </g>
+  );
+}
+
+/** A window or opening set into a thick wall: the reveal shows as a shaded inner frame on the top and left. */
+export const Recess = ({ x, y, w, h, d = 4 }: { x: number; y: number; w: number; h: number; d?: number }) => (
+  <path d={`M${x} ${y}h${w}l-${d} ${d}H${x + d}v${h - d}l-${d} ${d}z`} fill="rgba(30,12,6,.38)" />
+);
+
+/** The shadow an eave casts down a wall, from y for h pixels. */
+export const Cast = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => <rect x={x} y={y} width={w} height={h} fill="url(#tw-cast)" />;

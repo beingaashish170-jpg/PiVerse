@@ -79,12 +79,12 @@ async def main():
         await page.wait_for_url('**/piverse')
         await expect(page.get_by_text('नमस्ते, Pema!')).to_be_visible(timeout=10000)
         ok('signup → verify → PiVerse', True)
-        ok('PiVerse is one screen: five places around the guide, no scroll', await page.locator('.pv-place').count() == 5
+        ok('PiVerse is one screen: five places and the exit gate around the guide, no scroll', await page.locator('a.pv-place').count() == 5 and await page.locator('[data-place="gate"]').count() == 1
            and await page.evaluate('document.documentElement.scrollHeight <= innerHeight') and await page.locator('.pv-me').count() == 1)
         if await page.get_by_role('button', name='Skip').count(): await page.get_by_role('button', name='Skip').click()
         await page.locator('[data-place="tickets"]').click(); await page.wait_for_url('**/piverse/tickets')
         await page.get_by_role('link', name='PiVerse').click(); await page.wait_for_url('**/piverse')
-        await expect(page.locator('.pv-place')).to_have_count(5)
+        await expect(page.locator('a.pv-place')).to_have_count(5)
         ok('a place opens with a zoom and Back returns to PiVerse', True)
         ok('guide, exam date and photo saved', psql("select guide||'|'||(exam_date - current_date between 85 and 95)::text||'|'||exam_date_exact::text||'|'||(octet_length(photo) between 2000 and 65536)::text from users where email='pema@example.com'") == 'newar|true|false|true')
         ok('phone stored normalised, not verified', psql("select phone||'|'||coalesce(phone_verified_at::text,'null') from users where email='pema@example.com'") == '+9779812345678|null')
@@ -147,6 +147,14 @@ async def main():
         await expect(page.locator('.form-error')).to_be_visible(); ok('old password rejected', True)
         await page.get_by_label('Password').fill('newroute2084'); await page.get_by_role('button', name='Log in').click()
         await page.wait_for_url('**/piverse'); ok('new password works', True)
+        # the exit gate logs out, like the office's Log out
+        try: await page.get_by_role('button', name='Skip').first.click(timeout=6000)
+        except Exception: pass
+        await page.locator('[data-place="gate"]').click(); await page.wait_for_url(lambda u: not u.rstrip('/').endswith('/piverse'))
+        ok('exit gate logs out (session revoked)', psql("select count(*) from sessions where revoked_at is null") == '0')
+        await page.goto(APP + '/piverse'); await page.wait_for_url('**/login**')
+        await page.get_by_label('Email').fill('pema@example.com'); await page.get_by_label('Password').fill('newroute2084'); await page.get_by_role('button', name='Log in').click()
+        await page.wait_for_url('**/piverse')
 
         # 7 unverified account: login asks for the code
         c3 = await b.new_context(); u = await c3.new_page()

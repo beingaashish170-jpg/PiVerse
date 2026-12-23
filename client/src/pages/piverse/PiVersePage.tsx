@@ -7,8 +7,9 @@ import { prefersReduced } from '../../components/landingpage/ui';
 import { useAuth } from '../../features/auth';
 import { boardExam, daysUntil } from '../../features/onboarding/flow';
 import RideToHome from '../home/RideToHome';
-import { PLACES, type PlaceId, placeOf } from './placeList';
+import { GATE, PLACES, type PlaceId, placeOf } from './placeList';
 import { Bystander, Walker } from '../../components/town/Characters';
+import ExitGate from '../../components/town/ExitGate';
 import GuidePlatform from '../../components/town/GuidePlatform';
 import PlaceArt from '../../components/town/PlaceArt';
 import TempleRow from '../../components/town/Temples';
@@ -25,13 +26,13 @@ const ZOOM_MS = 520;
  * Arriving from log-in or sign-up (location.state.ride) plays the bus ride first.
  */
 export default function PiVersePage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const loc = useLocation();
   const nav = useNavigate();
   const st = loc.state as { ride?: boolean; back?: PlaceId } | null;
   const [ride, setRide] = useState(() => Boolean(st?.ride) && !prefersReduced());
   const [tour, setTour] = useState<number | null>(null);
-  const [point, setPoint] = useState<PlaceId | null>(null);
+  const [point, setPoint] = useState<PlaceId | 'gate' | null>(null);
   const world = useRef<HTMLDivElement>(null); // the whole square, sky and all: it zooms as one
   const me = useRef<HTMLButtonElement>(null);
   const leaving = useRef(false);
@@ -91,7 +92,8 @@ export default function PiVersePage() {
 
   const touring = tour !== null;
   const stop = touring && tour > 0 ? PLACES[tour - 1]! : null;
-  const shown: PlaceId | null = stop?.id ?? (touring ? null : point);
+  const shown: PlaceId | 'gate' | null = stop?.id ?? (touring ? null : point);
+  const about = (id: PlaceId | 'gate') => (id === 'gate' ? GATE : placeOf(id));
 
   // the guide turns to the place being talked about and points at it with the right arm (mirrored when it's on the left)
   useLayoutEffect(() => {
@@ -136,6 +138,14 @@ export default function PiVersePage() {
             </Link>
           ))}
 
+          {/* the exit gate: going through it logs out, the same as the office's Log out */}
+          <button type="button" data-place="gate" className={`pv-place at-gate${shown === 'gate' ? ' is-pointed' : ''}`} aria-label={`${GATE.en}: ${GATE.says}`}
+            onClick={async () => { await logout(); nav('/'); }}
+            onPointerEnter={() => setPoint('gate')} onPointerLeave={() => setPoint(null)} onFocus={() => setPoint('gate')} onBlur={() => setPoint(null)}>
+            <span className="pl-art pl-gate" aria-hidden="true"><ExitGate /></span>
+            <span className="pl-name"><b>{GATE.en}</b><span lang="ne">{GATE.ne}</span></span>
+          </button>
+
           <div className="pv-guide">
             <div className="pv-say" role="status" aria-live="polite" key={touring ? `t${tour}` : shown ?? 'hello'}>
               {touring ? (
@@ -150,7 +160,7 @@ export default function PiVersePage() {
                   </div>
                 </>
               ) : shown ? (
-                <p><b>{placeOf(shown).en}.</b> {placeOf(shown).says}</p>
+                <p><b>{about(shown).en}.</b> {about(shown).says}</p>
               ) : (
                 <p>
                   <b><span lang="ne">नमस्ते</span>, {first}!</b>{' '}
