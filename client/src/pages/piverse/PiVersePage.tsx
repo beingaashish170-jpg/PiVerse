@@ -1,41 +1,77 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
-import { Student } from '../../components/illustrations/Students';
+import BusScene from '../../components/bus/BusScene';
+import { LANDSCAPE, portrait as portraitCam } from '../../components/bus/camera';
 import { guideOf } from '../../components/illustrations/studentIds';
-import { prefersReduced } from '../../components/landingpage/ui';
+import { prefersReduced } from '../../components/landingpage/motion';
+import { Student } from '../../components/illustrations/Students';
 import { useAuth } from '../../features/auth';
 import { boardExam, daysUntil } from '../../features/onboarding/flow';
 import RideToHome from '../home/RideToHome';
 import { GATE, PLACES, type PlaceId, placeOf } from './placeList';
-import { Bystander, Walker } from '../../components/town/Characters';
-import ExitGate from '../../components/town/ExitGate';
-import GuidePlatform from '../../components/town/GuidePlatform';
-import PlaceArt from '../../components/town/PlaceArt';
-import TempleRow from '../../components/town/Temples';
-import TownBackdrop from '../../components/town/TownBackdrop';
+import { walkToDriver } from '../../components/bus/dolly';
+import Scenery, { type Landscape } from '../../components/bus/Scenery';
+import TicketFan from '../../components/bus/TicketFan';
+import { SUBJECTS, type SubjectId } from '../../data/curriculum';
 
 const tourKey = (id: string) => `piverse:tour-done:${id}`;
+/** Tall screens get the raised camera from the high back seat. */
+const aspect = () => Math.round((window.innerWidth / window.innerHeight) * 20) / 20; // in steps of .05, so a resize re-renders rarely
+/** How much to enlarge text drawn in the scene so it stays at least 14px: the landscape scene fills the screen (slice), so a unit is the larger of its two scales. */
+const textScale = () => Math.round(Math.min(1.5, Math.max(1, 14 / (19 * Math.max(window.innerWidth / 1600, window.innerHeight / 1000)))) * 10) / 10;
+const onResize = (cb: () => void) => { window.addEventListener('resize', cb); return () => window.removeEventListener('resize', cb); };
 const ZOOM = 2.6;
 const ZOOM_MS = 520;
+/** The journey to a mountain, in ms: speed up, forest, high Himalaya, slow down, leave through the windshield. */
+const TRIP = { fast: 1200, forest: 1300, high: 3300, slow: 4700, out: 6000, end: 6700 } as const;
+/** Where the camera brings the driver when it walks up to him, in viewBox units. */
+const AT_DRIVER: Record<'landscape' | 'portrait', [number, number]> = { landscape: [1060, 330], portrait: [880, 560] };
+
+/** Every scenery strip's animation, so the bus can speed up and slow down without the strips jumping. */
+const strips = (root: HTMLElement | null) => (root ? [...root.querySelectorAll('.sc-strip i')].flatMap((el) => el.getAnimations()) : []);
+/** Ease the scenery's speed to `to` over ms. */
+function speed(root: HTMLElement | null, to: number, ms: number) {
+  const anims = strips(root), from = anims[0]?.playbackRate ?? 1, t0 = performance.now();
+  const tick = (now: number) => {
+    const t = Math.min(1, (now - t0) / ms), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    for (const a of strips(root)) a.playbackRate = from + (to - from) * e;
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 
 /**
- * PiVerse: a Kathmandu square at sunset, one screen, no scroll, nothing drawn over anything else. Only the five places and the guide can be opened. The student's guide stands on a chautari in the middle and
- * talks: a greeting and the exam countdown, a line about whichever place is pointed at, or a tour of every place.
- * Each place is a link; going in zooms the square into it, and coming back zooms out from the same place.
- * Arriving from log-in or sign-up (location.state.ride) plays the bus ride first.
+ * PiVerse: the inside of a moving Nepali bus, seen from the last seat; one screen, no scroll. Passengers stand for the
+ * places; the guide talks from the seat in front (a greeting and the exam countdown, a line about whoever is pointed
+ * at, or a tour). Most passengers are links that zoom into their page. The driver is different: the camera walks up
+ * the aisle to him, he fans out a ticket for each of the student's subjects, and the one they take starts the
+ * journey: back to the last seat, the bus speeds up through forest to the high Himalaya, slows, and the camera leaves
+ * through the windshield for that subject's mountain (/piverse/climb/:subject). Coming back from a mountain
+ * (location.state.from) plays the road down to the valley. Arriving from log-in (location.state.ride) plays the ride first.
  */
 export default function PiVersePage() {
   const { user, logout } = useAuth();
   const loc = useLocation();
   const nav = useNavigate();
-  const st = loc.state as { ride?: boolean; back?: PlaceId } | null;
+  const st = loc.state as { ride?: boolean; back?: PlaceId; from?: SubjectId } | null;
   const [ride, setRide] = useState(() => Boolean(st?.ride) && !prefersReduced());
   const [tour, setTour] = useState<number | null>(null);
   const [point, setPoint] = useState<PlaceId | 'gate' | null>(null);
   const world = useRef<HTMLDivElement>(null); // the whole square, sky and all: it zooms as one
-  const me = useRef<HTMLButtonElement>(null);
+  const [exit, setExit] = useState<'ask' | 'going' | null>(null);
+  const ratio = useSyncExternalStore(onResize, aspect, () => 1.6);
+  const portrait = ratio <= 1;
+  const tk = useSyncExternalStore(onResize, textScale, () => 1); // landscape only: on a phone held sideways the scene is small
   const leaving = useRef(false);
+  // the ticket counter, and the journey it starts
+  const [counter, setCounter] = useState<'walking' | 'open' | 'back' | null>(null);
+  const [picked, setPicked] = useState<SubjectId | null>(null);
+  const [trip, setTrip] = useState<{ to: SubjectId; home?: boolean } | null>(() => (st?.from && !prefersReduced() ? { to: st.from, home: true } : null));
+  const [land, setLand] = useState<Landscape>(() => (st?.from && !prefersReduced() ? 'high' : 'valley'));
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const later = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); };
 
   const endRide = useCallback(() => { setRide(false); nav(loc.pathname, { replace: true, state: null }); }, [nav, loc.pathname]);
   const endTour = useCallback(() => { setTour(null); if (user) localStorage.setItem(tourKey(user.id), '1'); }, [user]);
@@ -80,6 +116,7 @@ export default function PiVersePage() {
   const enter = (e: React.MouseEvent, id: PlaceId, to: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // let new-tab clicks through
     e.preventDefault();
+    if (id === 'tickets') { void toDriver(); return; }
     if (leaving.current) return;
     leaving.current = true;
     const l = lens(id), w = world.current;
@@ -95,89 +132,137 @@ export default function PiVersePage() {
   const shown: PlaceId | 'gate' | null = stop?.id ?? (touring ? null : point);
   const about = (id: PlaceId | 'gate') => (id === 'gate' ? GATE : placeOf(id));
 
-  // the guide turns to the place being talked about and points at it with the right arm (mirrored when it's on the left)
-  useLayoutEffect(() => {
-    const m = me.current, fig = m?.querySelector('svg');
-    const t = shown ? world.current?.querySelector(`[data-place="${shown}"] .pl-art`) : null;
-    if (!m || !fig || !t) { m?.classList.remove('is-pointing'); return; }
-    const a = fig.getBoundingClientRect(), b = t.getBoundingClientRect();
-    const left = b.left + b.width / 2 < a.left + a.width / 2;
-    // the shoulder is at (84, 92) in the 120 x 230 drawing; at rest the arm hangs 81° below the horizontal
-    const sx = a.left + a.width * (left ? 1 - 84 / 120 : 84 / 120), sy = a.top + a.height * (92 / 230);
-    const deg = Math.atan2(b.top + b.height / 2 - sy, Math.abs(b.left + b.width / 2 - sx)) * 180 / Math.PI - 81;
-    m.style.setProperty('--point', `${Math.max(-175, Math.min(10, deg)).toFixed(1)}deg`);
-    m.classList.toggle('face-left', left);
-    m.classList.add('is-pointing');
-  }, [shown]);
+  const scene = () => world.current?.querySelector<SVGSVGElement>('svg.bus-scene') ?? null;
+  const kind = (window.innerWidth / window.innerHeight) <= 1 ? 'portrait' : 'landscape';
+  /** Walk up the aisle to the driver; he fans out the tickets. */
+  const toDriver = async () => {
+    if (counter || trip) return;
+    setTour(null); setExit(null); setCounter('walking');
+    const svg = scene();
+    if (svg) await walkToDriver(svg, kind === 'portrait' ? portraitCam(ratio) : LANDSCAPE, AT_DRIVER[kind], false, prefersReduced() ? 1 : 1100);
+    setCounter('open');
+  };
+  /** Back down the aisle to the last seat. */
+  const fromDriver = async () => {
+    setCounter('back');
+    const svg = scene();
+    if (svg) await walkToDriver(svg, kind === 'portrait' ? portraitCam(ratio) : LANDSCAPE, AT_DRIVER[kind], true, prefersReduced() ? 1 : 900);
+    setCounter(null);
+  };
+  /** The journey to a subject's mountain, once its ticket is in your pocket. */
+  const go = (to: SubjectId) => {
+    const climb = () => nav(`/piverse/climb/${to}`, { state: { arrive: true } });
+    if (prefersReduced()) { climb(); return; }
+    setTrip({ to });
+    const root = world.current;
+    later(50, () => speed(root, 2.6, TRIP.fast));
+    later(TRIP.forest, () => setLand('forest'));
+    later(TRIP.high, () => setLand('high'));
+    later(TRIP.slow, () => speed(root, 0.12, TRIP.out - TRIP.slow));
+    // the bus stops at Base Camp: the camera leaves through the windshield
+    later(TRIP.out, () => root?.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(3.2)', opacity: 0 }],
+      { duration: TRIP.end - TRIP.out, easing: 'cubic-bezier(.55, 0, .7, .3)', fill: 'forwards', composite: 'replace' }).finished.then(climb, climb));
+    if (root) root.style.transformOrigin = '50% 40%';
+  };
+  /** Take a ticket: the driver hands it over (CSS, about 1.9s), the camera goes back to your seat, the bus sets off. */
+  const pick = (s: SubjectId) => {
+    setPicked(s);
+    later(prefersReduced() ? 0 : 1900, async () => { await fromDriver(); setPicked(null); go(s); });
+  };
+  // home from a mountain: the road runs back down from the high Himalaya to the valley
+  useEffect(() => {
+    if (!st?.from || prefersReduced()) return;
+    const root = world.current;
+    nav(loc.pathname, { replace: true, state: null });
+    timers.current.push(window.setTimeout(() => { for (const a of strips(root)) a.playbackRate = 2.4; }, 60));
+    timers.current.push(window.setTimeout(() => setLand('forest'), 700));
+    timers.current.push(window.setTimeout(() => setLand('valley'), 2200));
+    timers.current.push(window.setTimeout(() => speed(root, 1, 1200), 2400));
+    timers.current.push(window.setTimeout(() => setTrip(null), 3800));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!user) return null;
   const g = guideOf(user.profile.guide);
   const first = user.name.split(' ')[0];
   const days = user.profile.examDate ? daysUntil(user.profile.examDate) : null;
   const exam = boardExam(user.profile.grade) ?? 'your final exam';
+  const cam = portrait ? portraitCam(ratio) : LANDSCAPE;
+  const getOff = () => {
+    setExit('going');
+    const w = world.current;
+    const go = async () => { await logout(); nav('/'); };
+    if (!w || prefersReduced()) { void go(); return; }
+    w.animate([{ opacity: 1, transform: 'none' }, { offset: 0.5, opacity: 1 }, { opacity: 0, transform: 'scale(1.08)', transformOrigin: '30% 45%' }], { duration: 900, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' })
+      .finished.then(go, go);
+  };
+  // the guide's bubble: in landscape above the guide's head, on a phone across the top of the bus
+  const bubble = (
+    <foreignObject x={portrait ? 600 : Math.min(1030, 1590 - 400 * tk)} /* never left of x 990, where the ticket counter's tag ends */ y={portrait ? 900 : 140} width={portrait ? 400 : 400 * tk} height={portrait ? 200 : 200 * tk} className="pv-bubble-fo">
+      {portrait && (
+        <button type="button" className="pv-face" onClick={() => { setExit(null); setTour(touring ? null : 0); }} aria-label={`Talk to ${g.title}`}>
+          <Student id={user.profile.guide} />
+        </button>
+      )}
+      <div style={portrait ? undefined : { zoom: tk }} className={`pv-say${portrait ? ' is-low' : ''}`} role="status" aria-live="polite" key={exit ? `x${exit}` : touring ? `t${tour}` : shown ?? 'hello'}>
+        {trip ? (
+          <p>{trip.home
+            ? <><b>Back in the valley.</b> The driver has tickets for all your subjects whenever you want another mountain.</>
+            : <><b>Next stop: {SUBJECTS[trip.to].en} Base Camp.</b> Hold on, the road climbs from here. I’ll meet you at the bottom of the mountain.</>}</p>
+        ) : exit ? (
+          <>
+            <p><b>Getting off already?</b> Going through the door logs you out of PiVerse.</p>
+            <div className="say-acts">
+              <button type="button" className="say-skip" onClick={() => setExit(null)} disabled={exit === 'going'}>Stay on</button>
+              <button type="button" className="btn btn-night sm" onClick={getOff} disabled={exit === 'going'}>Get off</button>
+            </div>
+          </>
+        ) : touring ? (
+          <>
+            {stop ? <p><b>{stop.en}.</b> {stop.says}</p> : <p><b><span lang="ne">नमस्ते</span>, {first}!</b> I’m your {g.title}. Let me show you round the bus.</p>}
+            <div className="say-acts">
+              <button type="button" className="say-skip" onClick={endTour}>Skip</button>
+              <span className="say-dots" aria-hidden="true">{PLACES.map((q, i) => <i key={q.id} className={i < tour ? 'on' : ''} />)}</span>
+              <button type="button" className="btn btn-night sm" onClick={() => (tour < PLACES.length ? setTour(tour + 1) : endTour())}>
+                {tour < PLACES.length ? 'Next' : 'Let’s go'}
+              </button>
+            </div>
+          </>
+        ) : shown ? (
+          <p><b>{about(shown).en}.</b> {about(shown).says}</p>
+        ) : (
+          <p>
+            <b><span lang="ne">नमस्ते</span>, {first}!</b>{' '}
+            {days !== null && days >= 0 ? <>{days === 0 ? `${exam} is today.` : `${days} days to ${exam}.`} </> : null}
+            Tap someone on the bus to go in, or tap me for a tour.
+          </p>
+        )}
+      </div>
+    </foreignObject>
+  );
   return (
     <AppShell fill>
       {ride && <RideToHome guide={user.profile.guide} onDone={endRide} />}
-      <div className={`pv${touring ? ' is-touring' : ''}`} ref={world}>
-        <TownBackdrop />
-        <div className="pv-world">
-          {/* only to look at: the temples at the back, and a street where townspeople walk by, clear of every building */}
-          <span className="pv-decor at-temples" aria-hidden="true"><TempleRow /></span>
-          <div className="pv-street" aria-hidden="true">
-            <Walker lane={1} c="#2F5BB7" /><Walker lane={2} c="#C0504D" skin="#D09A6C" top="#7A2B2B" />
-            <Walker lane={3} c="#3E8E6A" skin="#B9784C" /><Walker lane={4} c="#E0A23B" top="#2B2B33" />
+      <div className={`pv bus${touring ? ' is-touring' : ''}${counter ? ' is-counter' : ''}${trip ? ' is-journey' : ''}`} ref={world}>
+        <Scenery mode={land} travel={!!trip} />
+        <BusScene cam={cam} textScale={portrait ? 1 : Math.min(tk, 1.3)} guide={user.profile.guide} guideTitle={g.title} shown={exit ? 'gate' : shown} touring={touring} doorOpen={exit === 'going'} bubble={bubble}
+            onEnter={enter} onPoint={setPoint} onDoor={() => setExit('ask')} onGuide={() => { setExit(null); setTour(touring ? null : 0); }} />
+        {counter === 'open' && (
+          <div className="counter" role="dialog" aria-label="Ticket counter: pick a subject">
+            <p className="counter-say"><b><span lang="ne">कहाँ जाने</span>, {first}?</b> Here’s a ticket for each of your subjects, Grade {user.profile.grade}. Pick one and we’ll drive you to its Base Camp.</p>
+            <TicketFan subjects={user.profile.subjects} grade={user.profile.grade} picked={picked} onPick={pick} />
+            {!picked && <button type="button" className="counter-back" onClick={() => void fromDriver()}>Back to my seat</button>}
           </div>
-          <Bystander className="by-1" c="#2F5BB7" />
-          <Bystander className="by-2" c="#E0A23B" skin="#B9784C" top="#2B2B33" />
-          {PLACES.map((p) => (
-            <Link key={p.id} to={p.to} data-place={p.id} className={`pv-place at-${p.id}${shown === p.id ? ' is-pointed' : ''}`}
-              aria-label={`${p.en}: ${p.says}`} onClick={(e) => enter(e, p.id, p.to)}
-              onPointerEnter={() => setPoint(p.id)} onPointerLeave={() => setPoint(null)} onFocus={() => setPoint(p.id)} onBlur={() => setPoint(null)}>
-              <PlaceArt id={p.id} />
-              <span className="pl-name"><b>{p.en}</b><span lang="ne">{p.ne}</span></span>
-            </Link>
-          ))}
-
-          {/* the exit gate: going through it logs out, the same as the office's Log out */}
-          <button type="button" data-place="gate" className={`pv-place at-gate${shown === 'gate' ? ' is-pointed' : ''}`} aria-label={`${GATE.en}: ${GATE.says}`}
-            onClick={async () => { await logout(); nav('/'); }}
-            onPointerEnter={() => setPoint('gate')} onPointerLeave={() => setPoint(null)} onFocus={() => setPoint('gate')} onBlur={() => setPoint(null)}>
-            <span className="pl-art pl-gate" aria-hidden="true"><ExitGate /></span>
-            <span className="pl-name"><b>{GATE.en}</b><span lang="ne">{GATE.ne}</span></span>
-          </button>
-
-          <div className="pv-guide">
-            <div className="pv-say" role="status" aria-live="polite" key={touring ? `t${tour}` : shown ?? 'hello'}>
-              {touring ? (
-                <>
-                  {stop ? <p><b>{stop.en}.</b> {stop.says}</p> : <p><b><span lang="ne">नमस्ते</span>, {first}!</b> I’m your {g.title}. Let me show you around PiVerse.</p>}
-                  <div className="say-acts">
-                    <button type="button" className="say-skip" onClick={endTour}>Skip</button>
-                    <span className="say-dots" aria-hidden="true">{PLACES.map((p, i) => <i key={p.id} className={i < tour ? 'on' : ''} />)}</span>
-                    <button type="button" className="btn btn-night sm" onClick={() => (tour < PLACES.length ? setTour(tour + 1) : endTour())}>
-                      {tour < PLACES.length ? 'Next' : 'Let’s go'}
-                    </button>
-                  </div>
-                </>
-              ) : shown ? (
-                <p><b>{about(shown).en}.</b> {about(shown).says}</p>
-              ) : (
-                <p>
-                  <b><span lang="ne">नमस्ते</span>, {first}!</b>{' '}
-                  {days !== null && days >= 0 ? <>{days === 0 ? `${exam} is today.` : `${days} days to ${exam}.`} </> : null}
-                  Tap a place to go in, or tap me for a tour.
-                </p>
-              )}
-            </div>
-            <button type="button" className="pv-me" ref={me} onClick={() => setTour(touring ? null : 0)} aria-label={`Talk to ${g.title}`}>
-              <Student id={user.profile.guide} />
-              <span className="pv-me-name">{g.title}</span>
-            </button>
-            <GuidePlatform />
+        )}
+        {trip && (
+          <div className="route-board" role="status" style={{ ['--ride' as string]: `${trip.home ? 3.6 : TRIP.out / 1000}s` }}>
+            <span className="rb-row"><span>{trip.home ? `${SUBJECTS[trip.to].en} Base Camp` : 'PiVerse'}</span><span>{trip.home ? 'PiVerse' : 'Base Camp'}</span></span>
+            <span className="rb-to">{trip.home ? 'Back to the valley' : `${SUBJECTS[trip.to].en} Base Camp`}<span lang="ne">{trip.home ? 'उपत्यका फर्कंदै' : `${SUBJECTS[trip.to].ne} बेस क्याम्प`}</span></span>
+            <span className="rb-line"><i /></span>
           </div>
-        </div>
+        )}
+        {trip && !trip.home && <button type="button" className="ride-skip" onClick={() => nav(`/piverse/climb/${trip.to}`, { state: { arrive: true } })}>Skip the ride</button>}
       </div>
     </AppShell>
   );
 }
-

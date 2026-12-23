@@ -1,23 +1,10 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { authApi } from './client';
 import { broadcast, onAuthMessage } from './session';
 import type { LoginPayload, SignupPayload, User } from './types';
 
-type Status = 'loading' | 'signed-in' | 'signed-out';
-type AuthValue = {
-  user: User | null;
-  status: Status;
-  /** Creates the account and sends a code. The student is signed in by verifyEmail. */
-  signup: (p: SignupPayload) => Promise<{ email: string }>;
-  verifyEmail: (email: string, code: string) => Promise<User>;
-  login: (p: LoginPayload) => Promise<User>;
-  logout: () => Promise<void>;
-  addXp: (amount: number, reason: string) => Promise<void>;
-  setPhoto: (jpeg: Blob) => Promise<void>;
-};
-
-const Ctx = createContext<AuthValue | null>(null);
+import { Ctx, type Status, useAuth } from './useAuth';
 
 /*
  * Beta XP: XP earned in the app (like the sign-up warm-up) is kept in this browser per student until a progress API exists.
@@ -77,11 +64,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-export function useAuth() {
-  const v = useContext(Ctx);
-  if (!v) throw new Error('useAuth must be used inside <AuthProvider>');
-  return v;
-}
 
 /** Wrap a page that needs an account. Signed-out visitors go to /login and come back afterwards. */
 export function RequireAuth({ children }: { children: ReactNode }) {

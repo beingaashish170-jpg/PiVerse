@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Student } from '../../../illustrations/Students';
-import { prefersReduced } from '../../ui';
+import { prefersReduced } from '../../motion';
 import Words from '../Words';
 
 /*

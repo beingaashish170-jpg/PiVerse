@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { prefersReduced } from '../ui';
+import { prefersReduced } from '../motion';
 import { Wordmark } from '../Logo';
 import {
   FLAT, FOLD_EASE, FOLD_MS, SETTLE_MS, TIMING, UNFOLD_MS, backside, crease, drop, held, order, packIn, packOut, settle, shade, type Panel,

@@ -1,10 +1,9 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-export const prefersReduced = () =>
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { prefersReduced } from './motion';
 
 /** True once the element has entered the viewport (or, with `once: false`, while it is in view). */
-export function useInView<T extends Element>(opts: { once?: boolean; margin?: string; threshold?: number } = {}) {
+function useInView<T extends Element>(opts: { once?: boolean; margin?: string; threshold?: number } = {}) {
   const { once = true, margin = '0px 0px -10% 0px', threshold = 0.15 } = opts;
   const ref = useRef<T>(null);
   const [inView, setInView] = useState(false);

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="260" viewBox="0 0 1800 260">
+<!-- bare rocky slopes above the tree line, a few patches of snow; repeats edge to edge -->
+<path d="M0 120 C300 70 500 100 800 110 S1300 60 1800 120 V260 H0z" fill="#9C9384"/>
+<path d="M0 150l60 -21 30 39z" fill="#8A8478"/><path d="M140 150l50 -22 45 22z" fill="#8A8478"/><path d="M280 150l53 -29 40 24z" fill="#8A8478"/><path d="M420 150l32 -22 44 37z" fill="#8A8478"/><path d="M560 150l41 -43 31 48z" fill="#8A8478"/><path d="M700 150l59 -43 53 42z" fill="#8A8478"/><path d="M840 150l34 -45 60 49z" fill="#8A8478"/><path d="M980 150l40 -31 32 41z" fill="#8A8478"/><path d="M1120 150l45 -48 32 47z" fill="#8A8478"/><path d="M1260 150l57 -33 60 45z" fill="#8A8478"/><path d="M1400 150l30 -47 45 38z" fill="#8A8478"/><path d="M1540 150l30 -39 51 32z" fill="#8A8478"/><path d="M1680 150l42 -38 30 39z" fill="#8A8478"/>
+<path d="M120 100l40 -20 40 20z M900 96l50 -24 50 24z M1500 104l36 -18 36 18z" fill="#fff" opacity=".9"/>
+<path d="M0 170 C400 150 800 180 1200 165 S1600 155 1800 170 V260 H0z" fill="#B4AA98"/>
+</svg>

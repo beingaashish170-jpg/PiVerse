@@ -6,6 +6,7 @@ import LoginPage from './pages/auth/LoginPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import PiVersePage from './pages/piverse/PiVersePage';
 import TicketCounterPage from './pages/piverse/TicketCounterPage';
+import MountainPage from './pages/piverse/MountainPage';
 import { LeaderboardPage, MedalsPage, OfficePage, TeaShopPage } from './pages/piverse/PlacePages';
 import NotYetPage from './pages/NotYetPage';
 
@@ -20,6 +21,7 @@ export default function App() {
       {/* PiVerse: the square, and the places around it */}
       <Route path="/piverse" element={<RequireAuth><PiVersePage /></RequireAuth>} />
       <Route path="/piverse/tickets" element={<RequireAuth><TicketCounterPage /></RequireAuth>} />
+      <Route path="/piverse/climb/:subject" element={<RequireAuth><MountainPage /></RequireAuth>} />
       <Route path="/piverse/leaderboard" element={<RequireAuth><LeaderboardPage /></RequireAuth>} />
       <Route path="/piverse/chiya-pasal" element={<RequireAuth><TeaShopPage /></RequireAuth>} />
       <Route path="/piverse/medals" element={<RequireAuth><MedalsPage /></RequireAuth>} />

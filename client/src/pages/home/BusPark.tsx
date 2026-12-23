@@ -5,7 +5,7 @@ import { LEVELS, SUBJECTS, levelFor, ne, type SubjectId } from '../../data/curri
 
 const GRADES = LEVELS.flatMap((l) => l.grades);
 /** Only Grade 11 Mathematics is open in this release. */
-export const isOpen = (grade: number, s: SubjectId) => grade === 11 && s === 'maths';
+const isOpen = (grade: number, s: SubjectId) => grade === 11 && s === 'maths';
 
 /**
  * The bus park: every grade's subjects as routes. Only Grade 11 Mathematics runs today; the rest are marked

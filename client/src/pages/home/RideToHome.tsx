@@ -38,33 +38,32 @@ function Skyline() {
 }
 
 /**
- * After log-in or sign-up: the student's character rides the microbus through Kathmandu to the Home stop,
- * then the bus door opens into the home page. About 3 seconds; Skip, Escape or a click ends it early.
+ * After log-in or sign-up: the PiVerse bus pulls away through Kathmandu with the student's guide at the window, and
+ * without stopping the camera flies in through its back window and lets go, so you are already in the last seat as
+ * the bus drives on (the bus interior is underneath, moving). About 2.5 seconds; Skip, Escape or a click ends it early.
  */
 export default function RideToHome({ guide, onDone }: { guide: GuideId; onDone: () => void }) {
-  const [phase, setPhase] = useState<'drive' | 'arrive' | 'open'>('drive');
+  const [phase, setPhase] = useState<'drive' | 'boarding'>('drive');
   const done = useRef(false);
   const finish = () => { if (done.current) return; done.current = true; onDone(); };
 
   useEffect(() => {
-    const t1 = window.setTimeout(() => setPhase('arrive'), 2050);
-    const t2 = window.setTimeout(() => setPhase('open'), 2450);
-    const t3 = window.setTimeout(finish, 3200);
+    const t1 = window.setTimeout(() => setPhase('boarding'), 1400);
+    const t2 = window.setTimeout(finish, 2500);
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') finish(); };
     window.addEventListener('keydown', esc);
     document.documentElement.classList.add('locked');
-    return () => { [t1, t2, t3].forEach(clearTimeout); window.removeEventListener('keydown', esc); document.documentElement.classList.remove('locked'); };
+    return () => { [t1, t2].forEach(clearTimeout); window.removeEventListener('keydown', esc); document.documentElement.classList.remove('locked'); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <div className={`ride ${phase}`} role="dialog" aria-modal="true" aria-label="Riding to PiVerse">
-      <p className="sr-only" aria-live="polite">{phase === 'drive' ? 'Riding to PiVerse' : 'Arrived at PiVerse'}</p>
+      <p className="sr-only" aria-live="polite">{phase === 'drive' ? 'The PiVerse bus is leaving' : 'You are on the bus'}</p>
       <div className="ride-sun" aria-hidden="true" />
       <div className="ride-layer ride-far" aria-hidden="true"><Skyline /><Skyline /><Skyline /></div>
       <div className="ride-layer ride-near" aria-hidden="true">
         <Street /><Street /><Street />
-        <div className="ride-stop"><span className="rs-board"><b>PIVERSE</b><span lang="ne">पाइभर्स</span></span><i /></div>
       </div>
       <div className="ride-road" aria-hidden="true"><i /></div>
 
@@ -89,7 +88,7 @@ export default function RideToHome({ guide, onDone }: { guide: GuideId; onDone: 
         </div>
       </div>
 
-      <p className="ride-caption" aria-hidden="true"><span lang="ne">{phase === 'drive' ? 'अर्को स्टप: पाइभर्स' : 'पाइभर्समा स्वागत छ!'}</span>{phase === 'drive' ? 'Next stop: PiVerse' : 'Welcome to PiVerse'}</p>
+      <p className="ride-caption" aria-hidden="true"><span lang="ne">{phase === 'drive' ? 'बस छुट्यो!' : 'पछाडिको सिटमा बस्नुहोस्'}</span>{phase === 'drive' ? 'The PiVerse bus is leaving' : 'Hop on, take the back seat'}</p>
       <button className="skip" onClick={finish}>Skip</button>
     </div>
   );

@@ -1,9 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Mark, Wordmark } from './Logo';
 
-const KEY = 'piverse:intro-done';
-export const introSeen = () => { try { return sessionStorage.getItem(KEY) === '1'; } catch { return false; } };
-const remember = () => { try { sessionStorage.setItem(KEY, '1'); } catch { /* storage unavailable */ } };
+import { rememberIntro as remember } from './motion';
 
 /** Timeline (ms) of the code-drawn fallback, and of the tear that follows either intro. */
 const T = { open: 1750, reveal: 70, done: 950, skipDone: 700, startWait: 5000 };

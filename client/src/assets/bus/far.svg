@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="220" viewBox="0 0 1600 220">
+<!-- the far Himalaya: a range in haze with snow on the higher peaks; it repeats edge to edge -->
+<path d="M0 150 L111 59 L231 123 L307 49 L445 52 L561 114 L638 104 L735 44 L816 95 L939 48 L1039 51 L1179 94 L1256 112 L1341 68 L1491 120 L1600 150 V220 H0z" fill="#B9A7CE"/>
+<path d="M111 59l-28 30 15 -6 12 8 15 -4z" fill="#fff" opacity=".9"/><path d="M307 49l-33 36 18 -6 15 8 18 -4z" fill="#fff" opacity=".9"/><path d="M445 52l-31 34 17 -6 14 8 17 -4z" fill="#fff" opacity=".9"/><path d="M735 44l-36 39 19 -6 16 8 19 -4z" fill="#fff" opacity=".9"/><path d="M939 48l-34 37 18 -6 15 8 18 -4z" fill="#fff" opacity=".9"/><path d="M1039 51l-32 35 17 -6 14 8 17 -4z" fill="#fff" opacity=".9"/><path d="M1179 94l-8 9 4 -6 4 8 4 -4z" fill="#fff" opacity=".9"/><path d="M1341 68l-23 25 12 -6 10 8 12 -4z" fill="#fff" opacity=".9"/>
+<path d="M0 170 Q200 140 400 165 T800 160 T1200 168 T1600 170 V220 H0z" fill="#9C8BB8" opacity=".7"/>
+</svg>

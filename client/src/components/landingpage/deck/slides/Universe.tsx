@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LEVELS, OFFICIAL, SUBJECTS, levelFor, ne } from '../../../../data/curriculum';
 import SubjectMark from '../../SubjectMark';
-import { prefersReduced } from '../../ui';
+import { prefersReduced } from '../../motion';
 import Words from '../Words';
 
 const GRADES = LEVELS.flatMap((l) => l.grades);

@@ -221,48 +221,41 @@ a.park-tile { transition: transform .2s var(--ease-out), box-shadow .2s; }
 .notyet p, .home-error p { color: var(--quiet); }
 
 /* ---------- the ride to Home ---------- */
-@property --hole { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .ride { position: fixed; inset: 0; z-index: 400; overflow: hidden; background: linear-gradient(180deg, #A9CBF5 0%, var(--sky) 62%, #B9D3F6 100%);
-  --bus-w: min(80vw, 540px); --road: 13%;
-  -webkit-mask-image: radial-gradient(circle at 50% calc(100% - var(--road) - var(--bus-w) * .18), transparent var(--hole), #000 calc(var(--hole) + 1px));
-  mask-image: radial-gradient(circle at 50% calc(100% - var(--road) - var(--bus-w) * .18), transparent var(--hole), #000 calc(var(--hole) + 1px)); }
-.ride.open { animation: hole .75s var(--ease-io) .1s forwards; }
-@keyframes hole { to { --hole: 160vmax; } }
+  --bus-w: min(80vw, 540px); --road: 13%; }
+/* boarding: the camera flies in through the bus's back window while the bus keeps driving, then the street lets go */
+.ride.boarding { animation: board-out .45s var(--ease-io) .6s forwards; } /* let go once the window fills the screen */
+@keyframes board-out { to { opacity: 0; visibility: hidden; } }
+.ride.boarding .ride-bus { transition: transform .95s cubic-bezier(.5, 0, .75, .15); transform: scale(10); transform-origin: 16% 36%; } /* into the back window */
 .ride-sun { position: absolute; right: 12%; top: 14%; width: clamp(90px, 16vw, 180px); aspect-ratio: 1; border-radius: 50%; background: var(--glow); }
 .ride-layer { position: absolute; left: 0; display: flex; width: 300vw; }
 .ride-layer svg { flex: none; width: 100vw; height: 100%; }
-.ride-far { bottom: calc(var(--road) + 6%); height: 26vh; animation: drive-far 2.05s cubic-bezier(.4, .02, .2, 1) both; }
-.ride-near { bottom: var(--road); height: 40vh; animation: drive 2.05s cubic-bezier(.4, .02, .2, 1) both; }
-@keyframes drive { from { transform: translateX(0); } to { transform: translateX(-200vw); } }
-@keyframes drive-far { from { transform: translateX(0); } to { transform: translateX(-70vw); } }
+.ride-far { bottom: calc(var(--road) + 6%); height: 26vh; animation: drive-far 6s linear infinite; }
+.ride-near { bottom: var(--road); height: 40vh; animation: drive 1.6s linear infinite; }
+/* the street is three identical stretches: sliding by one and starting again never shows a seam, and the bus never stops */
+@keyframes drive { from { transform: translateX(0); } to { transform: translateX(-100vw); } }
+@keyframes drive-far { from { transform: translateX(0); } to { transform: translateX(-100vw); } }
 .skyline .far { fill: rgba(61, 75, 160, .22); }
 .street .h1 { fill: #C9714F; } .street .h2 { fill: #B8624A; } .street .h3 { fill: #D58A62; }
 .street .win { fill: rgba(23, 32, 90, .55); }
 .street .pole { fill: #6B5B53; }
 .street .wires { fill: none; stroke: rgba(23, 32, 90, .55); stroke-width: 1.6; }
-.ride-stop { position: absolute; bottom: 0; left: calc(200vw + 50vw + var(--bus-w) / 2 + 36px); display: grid; justify-items: center; }
-.ride-stop i { width: 6px; height: clamp(90px, 18vh, 170px); border-radius: 3px; background: #4B5480; }
-.rs-board { display: grid; justify-items: center; padding: 8px 12px; border-radius: 10px; background: var(--night); color: #fff; box-shadow: inset 0 0 0 2px var(--glow); }
-.rs-board b { font: 700 .8rem/1 var(--display); letter-spacing: .02em; }
-.rs-board span { font: 700 1rem/1.25 var(--deva); color: var(--glow); white-space: nowrap; }
 .ride-road { position: absolute; left: 0; right: 0; bottom: 0; height: var(--road); background: var(--night); overflow: hidden; }
-.ride-road i { position: absolute; left: 0; top: 38%; width: 300vw; height: 4px; background: repeating-linear-gradient(90deg, rgba(238, 237, 249, .6) 0 28px, transparent 28px 56px); animation: drive 2.05s cubic-bezier(.4, .02, .2, 1) both; }
+.ride-road i { position: absolute; left: 0; top: 38%; width: 300vw; height: 4px; background: repeating-linear-gradient(90deg, rgba(238, 237, 249, .6) 0 28px, transparent 28px 56px); animation: road-dash .4s linear infinite; }
+@keyframes road-dash { to { transform: translateX(-56px); } }
 .ride-bus { position: absolute; left: 50%; bottom: calc(var(--road) - 2.2%); width: var(--bus-w); translate: -50% 0; }
 .rb-shake { position: relative; animation: rumble-bus .18s linear infinite; }
-.ride.arrive .rb-shake, .ride.open .rb-shake { animation: settle .35s var(--ease-out); }
 @keyframes rumble-bus { 50% { transform: translateY(-2px) rotate(-.25deg); } }
 @keyframes settle { 40% { transform: translateY(2px) rotate(.4deg); } }
 .rb-svg { display: block; width: 100%; height: auto; overflow: visible; }
-.rb-wheel { transform-box: fill-box; transform-origin: center; animation: spin 2.05s cubic-bezier(.4, .02, .2, 1) both; }
-@keyframes spin { to { transform: rotate(2520deg); } }
+.rb-wheel { transform-box: fill-box; transform-origin: center; animation: spin .5s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .rb-wheel .spoke { stroke: #1B1B22; stroke-width: 3; }
-.rb-door { transition: transform .4s var(--ease-out); }
-.ride.open .rb-door { transform: translateX(-52px); }
 .rb-window { position: absolute; left: 62.7%; top: 22.7%; width: 14.7%; height: 21.3%; border-radius: 6px; overflow: hidden; background: #CFE0F8; }
 .rb-window .character { position: absolute; width: 150%; left: -25%; top: -16%; }
 .ride-caption { position: absolute; left: 0; right: 0; top: 12%; display: grid; justify-items: center; gap: 4px; text-align: center; font: 600 1rem var(--display); color: var(--night); }
 .ride-caption span { font: 700 clamp(1.6rem, 4vw, 2.4rem)/1.1 var(--deva); }
-.ride.arrive .ride-caption, .ride.open .ride-caption { animation: fade-in .3s var(--ease-out); }
+.ride.boarding .ride-caption { animation: fade-in .3s var(--ease-out); }
 .ride .skip { background: var(--night); color: #fff; border-color: var(--night); }
 @media (max-width: 600px) { .ride { --road: 16%; } .ride-near { height: 30vh; } .ride-far { height: 20vh; } }
 

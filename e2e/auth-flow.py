@@ -67,7 +67,7 @@ async def signup(page, email, name='Pema Sherpa', verify=True, photo=False):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}))
-        ctx = await b.new_context(viewport={'width':1280,'height':860})
+        ctx = await b.new_context(viewport={'width':1280,'height':860}, reduced_motion='reduce')  # the bus rocks and its passengers sway; reduced motion holds them still to click
         page = await ctx.new_page()
         errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
 
@@ -79,13 +79,42 @@ async def main():
         await page.wait_for_url('**/piverse')
         await expect(page.get_by_text('नमस्ते, Pema!')).to_be_visible(timeout=10000)
         ok('signup → verify → PiVerse', True)
-        ok('PiVerse is one screen: five places and the exit gate around the guide, no scroll', await page.locator('a.pv-place').count() == 5 and await page.locator('[data-place="gate"]').count() == 1
-           and await page.evaluate('document.documentElement.scrollHeight <= innerHeight') and await page.locator('.pv-me').count() == 1)
+        ok('PiVerse is the bus: five passengers to visit and the door, no scroll', await page.locator('a.bus-pax').count() == 5 and await page.locator('[data-place="gate"]').count() == 1
+           and await page.evaluate('document.documentElement.scrollHeight <= innerHeight') and await page.locator('.bus-guide-hit').count() == 1)
         if await page.get_by_role('button', name='Skip').count(): await page.get_by_role('button', name='Skip').click()
-        await page.locator('[data-place="tickets"]').click(); await page.wait_for_url('**/piverse/tickets')
+        await page.locator('[data-place="tea"]').click(); await page.wait_for_url('**/piverse/chiya-pasal')
         await page.get_by_role('link', name='PiVerse').click(); await page.wait_for_url('**/piverse')
-        await expect(page.locator('a.pv-place')).to_have_count(5)
+        await expect(page.locator('a.bus-pax')).to_have_count(5)
         ok('a place opens with a zoom and Back returns to PiVerse', True)
+        # the driver: tickets come from the profile, never a fixed list
+        subs = psql("select array_to_string(subjects, ',') from users where email='pema@example.com'").split(',')
+        await page.locator('[data-place="tickets"]').click()
+        await expect(page.locator('.tk')).to_have_count(len(subs))
+        ok('the driver deals one ticket per profile subject, in the bus', '/piverse' == page.url[-8:] and len(subs) >= 1)
+        await page.get_by_role('button', name='Back to my seat').click(); await expect(page.locator('.tk')).to_have_count(0)
+        await page.locator('[data-place="tickets"]').click()
+        await page.locator('.tk').first.click(); await page.wait_for_url(f'**/piverse/climb/{subs[0]}', timeout=10000)
+        await expect(page.locator('a.camp')).to_have_count(5)
+        labels = await page.locator('a.camp').evaluate_all('els => els.map(e => e.getAttribute("aria-label"))')
+        ok('a subject with no chapters yet shows only labelled sample camps', len(labels) == 5 and all(l.startswith('Sample camp') for l in labels))
+        await page.get_by_role('button', name='Back to the bus').click(); await page.wait_for_url('**/piverse')
+        psql("update users set subjects = array_append(subjects, 'maths') where email='pema@example.com'")
+        await page.reload(); await expect(page.locator('a.bus-pax')).to_have_count(5)
+        if await page.get_by_role('button', name='Skip').count(): await page.get_by_role('button', name='Skip').click()
+        await page.locator('[data-place="tickets"]').click()
+        await page.get_by_role('button', name='Mathematics, Grade 11').click(); await page.wait_for_url('**/piverse/climb/maths', timeout=10000)
+        camps = page.locator('a.camp')
+        await expect(camps.first).to_be_visible(timeout=10000)
+        ok('a ticket rides to one mountain with a camp per real chapter', await camps.count() >= 20
+           and await page.evaluate('document.documentElement.scrollHeight <= innerHeight'))
+        await page.get_by_role('button', name='Skip').click()
+        await page.locator('.mt-guide').click(); await expect(page.locator('.mt-say')).to_be_visible()
+        await page.locator('.mt-say-x').click(); await expect(page.locator('.mt-say')).to_have_count(0)
+        await page.locator('a.camp.is-current').click(); await page.get_by_role('button', name='Enter camp').click(); await page.wait_for_url('**/chapters/**')
+        await page.go_back(); await page.wait_for_url('**/piverse/climb/maths')
+        await page.locator('a.mt-bus').click(); await page.wait_for_url('**/piverse')
+        await expect(page.locator('a.bus-pax')).to_have_count(5)
+        ok('guide talks, a camp opens its chapter, and the parked bus rides you back', True)
         ok('guide, exam date and photo saved', psql("select guide||'|'||(exam_date - current_date between 85 and 95)::text||'|'||exam_date_exact::text||'|'||(octet_length(photo) between 2000 and 65536)::text from users where email='pema@example.com'") == 'newar|true|false|true')
         ok('phone stored normalised, not verified', psql("select phone||'|'||coalesce(phone_verified_at::text,'null') from users where email='pema@example.com'") == '+9779812345678|null')
         await page.screenshot(path='/tmp/e2e/2-home.png')
@@ -147,11 +176,16 @@ async def main():
         await expect(page.locator('.form-error')).to_be_visible(); ok('old password rejected', True)
         await page.get_by_label('Password').fill('newroute2084'); await page.get_by_role('button', name='Log in').click()
         await page.wait_for_url('**/piverse'); ok('new password works', True)
-        # the exit gate logs out, like the office's Log out
+        # the bus door asks first, then logs out, like the office's Log out
         try: await page.get_by_role('button', name='Skip').first.click(timeout=6000)
         except Exception: pass
-        await page.locator('[data-place="gate"]').click(); await page.wait_for_url(lambda u: not u.rstrip('/').endswith('/piverse'))
-        ok('exit gate logs out (session revoked)', psql("select count(*) from sessions where revoked_at is null") == '0')
+        door = page.locator('[data-place="gate"]'); box = await door.bounding_box()
+        at_top = {'x': box['width'] / 2, 'y': box['height'] * .2}  # the seats in front hide the door's lower half, as on a real bus
+        await door.click(position=at_top)
+        await page.get_by_role('button', name='Stay on').click(); ok('door asks before logging out, and Stay on keeps you', '/piverse' in page.url)
+        await door.click(position=at_top); await page.get_by_role('button', name='Get off').click()
+        await page.wait_for_url(lambda u: not u.rstrip('/').endswith('/piverse'))
+        ok('getting off the bus logs out (session revoked)', psql("select count(*) from sessions where revoked_at is null") == '0')
         await page.goto(APP + '/piverse'); await page.wait_for_url('**/login**')
         await page.get_by_label('Email').fill('pema@example.com'); await page.get_by_label('Password').fill('newroute2084'); await page.get_by_role('button', name='Log in').click()
         await page.wait_for_url('**/piverse')

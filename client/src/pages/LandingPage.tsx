@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
-import Intro, { introSeen } from '../components/landingpage/Intro';
-import { prefersReduced } from '../components/landingpage/ui';
+import Intro from '../components/landingpage/Intro';
+import { introSeen } from '../components/landingpage/motion';
+import { prefersReduced } from '../components/landingpage/motion';
 import Deck, { type SlideRender } from '../components/landingpage/deck/Deck';
 import Dawn from '../components/landingpage/deck/slides/Dawn';
 import Universe from '../components/landingpage/deck/slides/Universe';

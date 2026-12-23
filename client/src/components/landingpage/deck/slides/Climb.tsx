@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { BOSS_PASS_MARK, LEVEL_STEPS } from '../../../../data/grade11Maths';
 import { Student } from '../../../illustrations/Students';
-import { Star, prefersReduced } from '../../ui';
+import { Star } from '../../ui';
+import { prefersReduced } from '../../motion';
 import Words from '../Words';
 
 /*

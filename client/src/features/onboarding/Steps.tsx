@@ -218,7 +218,7 @@ export function StepAccount({ d, act, errors }: { d: Draft; act: Act; errors: Re
 
 /* ---------- 6 First stop: one warm-up question from a chosen subject ---------- */
 const CHAPTER_FOR: Partial<Record<Draft['subjects'][number], string>> = { science: 'science', physics: 'science', nepali: 'nepali', accountancy: 'accounts', accounts: 'accounts', maths: 'maths', optMaths: 'maths' };
-export function pickWarmup(d: Draft) {
+function pickWarmup(d: Draft) {
   const id = d.subjects.map((s) => CHAPTER_FOR[s]).find(Boolean) ?? 'science';
   return CHAPTERS.find((c) => c.id === id)!;
 }
