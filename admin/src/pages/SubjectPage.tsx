@@ -256,6 +256,11 @@ function OutlineItem(p: {
           {!live && <span className="pill off">Retired</span>}
           {summary && <span className="summary">{summary}</span>}
         </button>
+        {live && (n.kind === 'topic' || n.kind === 'chapter') && (
+          <Link className="btn ghost small level-link" to={`/curriculum/levels/${n.id}`} aria-label={`${n.kind === 'topic' ? 'Level content' : 'Final level'} for ${n.title}`}>
+            {n.kind === 'topic' ? 'Level content' : 'Final level'}
+          </Link>
+        )}
       </div>
       {p.selected && <ItemEditor id={panelId} node={n} first={at <= 0} last={at === -1 || at === p.siblings.length - 1} onSave={p.onSave} onMove={p.onMove} onRetire={p.onRetire} onClose={p.onSelect} />}
       {p.isOpen && p.children}

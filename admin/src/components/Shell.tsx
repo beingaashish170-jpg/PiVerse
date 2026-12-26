@@ -30,6 +30,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="nav">
           <NavLink to="/" end><Icon name="home" />Home</NavLink>
           <NavLink to="/curriculum"><Icon name="curriculum" />Curriculum</NavLink>
+          <NavLink to="/converter"><Icon name="convert" />Converter</NavLink>
           {staff.role === 'admin' && <NavLink to="/team"><Icon name="team" />Team</NavLink>}
         </div>
         <div className="me">

@@ -44,7 +44,7 @@ export type LoginPayload = { email: string; password: string };
 /** Error codes the server sends (server/src/utils/errors.ts) plus 'network' for when it can't be reached. */
 export type ApiErrorCode =
   | 'email_taken' | 'invalid_credentials' | 'email_not_verified' | 'invalid_code' | 'validation'
-  | 'unauthorized' | 'rate_limited' | 'csrf' | 'not_found' | 'network' | 'server';
+  | 'unauthorized' | 'rate_limited' | 'csrf' | 'not_found' | 'forbidden' | 'network' | 'server';
 
 export class ApiError extends Error {
   code: ApiErrorCode;

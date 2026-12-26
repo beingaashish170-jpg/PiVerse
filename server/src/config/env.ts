@@ -26,6 +26,16 @@ const schema = z
     SMTP_USER: z.string().optional(),
     SMTP_PASS: z.string().optional(),
     MAIL_FROM: z.string().default('PIVERSE <no-reply@localhost>'),
+    /** Where uploaded files go when no S3 storage is set: a folder, relative to where the server runs. */
+    MEDIA_DIR: z.string().min(1).default('uploads'),
+    /** Largest video upload, in megabytes. Images are capped at 15 MB and other files at 50 MB. */
+    MEDIA_MAX_VIDEO_MB: z.coerce.number().int().min(10).max(10_000).default(1024),
+    /** S3-compatible storage (SeaweedFS in development, any S3 later). Set S3_BUCKET to switch from the folder to it. */
+    S3_ENDPOINT: z.string().optional(),
+    S3_REGION: z.string().default('us-east-1'),
+    S3_BUCKET: z.string().optional(),
+    S3_ACCESS_KEY: z.string().optional(),
+    S3_SECRET_KEY: z.string().optional(),
   })
   .transform((e, ctx) => {
     const origins = e.CLIENT_ORIGIN.split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean);
@@ -45,6 +55,9 @@ const schema = z
       ? { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS }
       : null;
     if (prod && !smtp) ctx.addIssue({ code: 'custom', path: ['SMTP_HOST'], message: 'production needs SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASS' });
+    const s3 = e.S3_BUCKET ? { endpoint: e.S3_ENDPOINT?.trim() || undefined, region: e.S3_REGION, bucket: e.S3_BUCKET, accessKey: e.S3_ACCESS_KEY ?? '', secretKey: e.S3_SECRET_KEY ?? '' } : null;
+    if (s3 && (!s3.accessKey || !s3.secretKey)) ctx.addIssue({ code: 'custom', path: ['S3_ACCESS_KEY'], message: 'S3_BUCKET is set, so S3_ACCESS_KEY and S3_SECRET_KEY are needed too' });
+    if (s3?.endpoint && !URL.canParse(s3.endpoint)) ctx.addIssue({ code: 'custom', path: ['S3_ENDPOINT'], message: `not a URL: ${s3.endpoint}` });
     if (prod && e.MAIL_FROM.includes('@localhost')) ctx.addIssue({ code: 'custom', path: ['MAIL_FROM'], message: 'set MAIL_FROM to your real sender address' });
     return {
       NODE_ENV: e.NODE_ENV,
@@ -64,6 +77,7 @@ const schema = z
       LOG_LEVEL: e.LOG_LEVEL,
       smtp,
       MAIL_FROM: e.MAIL_FROM,
+      media: { dir: e.MEDIA_DIR, maxVideoBytes: e.MEDIA_MAX_VIDEO_MB * 1024 * 1024, s3 },
     };
   });
 

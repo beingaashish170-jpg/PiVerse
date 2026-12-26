@@ -4,7 +4,7 @@ import type { GuideId } from '../../features/auth';
 import type { ChapterStatus } from '../../features/learning';
 import { baseCamp, campScale, campSpots, type Frame, type Pt, radius, road, runs, surf } from './path';
 
-export type Camp = { id: string; code: string; title: string; status: ChapterStatus; unit: string; sample?: boolean };
+export type Camp = { id: string; code: string; title: string; status: ChapterStatus; unit: string; sample?: boolean; soon?: boolean };
 
 /** A repeatable pseudo-random number in [0, 1) for seed i, so trees and rocks stay put between renders. */
 const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -20,7 +20,7 @@ function CampMark({ c, at, k, pk, kind, on, onPick, onPoint }: { c: Camp; at: Pt
   const locked = c.status === 'locked', done = c.status === 'done', cur = c.status === 'current';
   const wall = locked ? '#B9B4AA' : '#E9D2A8', roof = locked ? '#8E8A82' : done ? '#2F9A5B' : cur ? '#D3283A' : '#7A4A36';
   const win = cur ? '#FFE29A' : '#9BC7E8', door = locked ? '#6E6A62' : '#4A2E26';
-  const state = locked ? 'locked' : done ? 'passed' : cur ? 'your current camp' : 'open';
+  const state = c.soon ? 'coming soon' : locked ? 'locked' : done ? 'passed' : cur ? 'your current camp' : 'open';
   return (
     <a href={`#camp-${c.code}`} className={`camp is-${c.status}${on ? ' is-on' : ''}`} data-camp={c.id}
       aria-label={`${c.sample ? 'Sample camp' : 'Camp'} ${c.code}, ${c.title}: ${state}`}

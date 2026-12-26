@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, count, type Grade, type SubjectFields, type SubjectSummary } from '../api';
+import { api, count, STUDENT_SUBJECTS, type Grade, type SubjectFields, type SubjectSummary } from '../api';
 import { ConfirmDialog } from '../components/Dialog';
 import { Field } from '../components/Field';
 import { Icon } from '../components/Icon';
@@ -12,7 +12,7 @@ import { message } from '../utils';
 type GradeWithSubjects = Grade & { subjects: SubjectSummary[] };
 type Confirm = { title: string; body: string; confirm: string; run: () => Promise<unknown>; done: string };
 
-const NO_SUBJECT: SubjectFields = { name: '', nameNe: '', kind: 'compulsory', code: '', choiceGroup: '', marks: '', note: '' };
+const NO_SUBJECT: SubjectFields = { name: '', nameNe: '', kind: 'compulsory', code: '', choiceGroup: '', marks: '', note: '', appKey: '' };
 
 /** What each grade teaches: its compulsory and optional subjects, with a link to each subject's outline. */
 export default function CurriculumPage() {
@@ -205,7 +205,7 @@ function SubjectDialog(p: { gradeName: string; start: { id: string | null; field
   const [f, setF] = useState<SubjectFields>({ ...NO_SUBJECT, ...p.start.fields });
   const { error, busy, save, fieldError } = useSave(p.onSave);
   const set = (k: keyof SubjectFields) => (v: string) => setF({ ...f, [k]: v });
-  const pick = (({ name, nameNe, kind, code, choiceGroup, marks, note }: SubjectFields): SubjectFields => ({ name, nameNe, kind, code, choiceGroup, marks, note }));
+  const pick = (({ name, nameNe, kind, code, choiceGroup, marks, note, appKey }: SubjectFields): SubjectFields => ({ name, nameNe, kind, code, choiceGroup, marks, note, appKey }));
   return (
     <dialog ref={ref} onCancel={onCancel} aria-labelledby="subject-h" className="wide">
       <form className="dialog-body" onSubmit={(e) => void save(e, pick(f))} noValidate>
@@ -231,6 +231,16 @@ function SubjectDialog(p: { gradeName: string; start: { id: string | null; field
         </div>
         <Field id="s-choice" label="Choose-one group" value={f.choiceGroup} onChange={set('choiceGroup')} error={fieldError('choiceGroup')} maxLength={80}
           hint="Subjects with the same words here are a choice: students take one of them. For example: Social Studies or Mathematics." />
+        <div className="field">
+          <label htmlFor="s-app">Subject in the student app <span className="quiet">(optional)</span></label>
+          <select id="s-app" className="input" value={f.appKey} onChange={(e) => setF({ ...f, appKey: e.target.value })}
+            aria-invalid={fieldError('appKey') ? true : undefined} aria-describedby={fieldError('appKey') ? 's-app-err' : 's-app-hint'}>
+            <option value="">Not linked: students don’t see it yet</option>
+            {Object.entries(STUDENT_SUBJECTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <span className="hint" id="s-app-hint">Students who chose this subject at sign-up see this subject’s chapters on their mountain.</span>
+          {fieldError('appKey') && <span className="err" id="s-app-err">{fieldError('appKey')}</span>}
+        </div>
         <Field id="s-note" label="Note" value={f.note} onChange={set('note')} error={fieldError('note')} maxLength={120} hint="For example: Curriculum 2082." />
         <div className="dialog-foot">
           <button type="button" className="btn ghost" onClick={p.onClose}>Cancel</button>

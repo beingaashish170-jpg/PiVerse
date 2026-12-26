@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Pool } from 'pg';
 import request from 'supertest';
 import type TestAgent from 'supertest/lib/agent.js';
@@ -44,6 +46,7 @@ export const testEnv = loadEnv({
   CLIENT_ORIGIN: ORIGIN,
   JWT_SECRET: 'test-jwt-secret-0123456789abcdefghijklmnop',
   CODE_SECRET: 'test-code-secret-0123456789abcdefghijklmno',
+  MEDIA_DIR: join(tmpdir(), `piverse-test-media-${process.pid}`),
 });
 
 /** Fresh schema, fresh app, in-memory mail. High limits unless a test asks for real ones. */

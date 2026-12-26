@@ -1,13 +1,15 @@
-import { Router, type RequestHandler } from 'express';
+import express, { Router, type RequestHandler } from 'express';
 import type { createAdminController } from '../controllers/adminController.js';
+import type { createContentController } from '../controllers/contentController.js';
 import type { createCurriculumController } from '../controllers/curriculumController.js';
 import { credentialLimiter } from '../middleware/rateLimits.js';
 
 type Controller = ReturnType<typeof createAdminController>;
 type Curriculum = ReturnType<typeof createCurriculumController>;
+type Content = ReturnType<typeof createContentController>;
 
 /** The admin panel's API, mounted at /admin. Everything outside /admin/auth needs a signed-in staff member. */
-export function adminRoutes(c: Controller, cur: Curriculum, csrfIssue: RequestHandler, requireStaff: RequestHandler, sensitiveLimit: number): Router {
+export function adminRoutes(c: Controller, cur: Curriculum, content: Content, csrfIssue: RequestHandler, requireStaff: RequestHandler, sensitiveLimit: number): Router {
   const r = Router();
   const limited = () => credentialLimiter(sensitiveLimit);
 
@@ -35,5 +37,10 @@ export function adminRoutes(c: Controller, cur: Curriculum, csrfIssue: RequestHa
   r.post('/curriculum/subjects/:id/nodes', requireStaff, cur.createNode);
   r.put('/curriculum/nodes/:id', requireStaff, cur.updateNode);
   r.post('/curriculum/nodes/:id/move', requireStaff, cur.moveNode);
+
+  r.get('/content/:id', requireStaff, content.level);
+  r.put('/content/:id', requireStaff, express.json({ limit: '3mb' }), content.saveDraft); // a whole level arrives in one save
+  r.post('/content/:id/publish', requireStaff, content.publish);
+  r.post('/media', requireStaff, content.upload);
   return r;
 }

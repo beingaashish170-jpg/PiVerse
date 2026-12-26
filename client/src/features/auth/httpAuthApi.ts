@@ -85,5 +85,6 @@ export function createHttpAuthApi(baseUrl: string): AuthApi {
     forgotPassword: (email) => post<void>('/auth/forgot-password', { email }),
     verifyResetCode: async (email, code) => (await post<{ resetToken: string }>('/auth/verify-reset-code', { email, code })).resetToken,
     resetPassword: (resetToken, password) => post<void>('/auth/reset-password', { resetToken, password }),
+    call: <T,>(path: string, body?: unknown) => (body === undefined ? request<T>(path) : post<T>(path, body)),
   };
 }

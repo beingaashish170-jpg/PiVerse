@@ -168,4 +168,16 @@ describe('curriculum', () => {
     const res = await admin.put(`/admin/curriculum/subjects/${nepali.id}`).send({ name: 'Nepali language' }).expect(400);
     expect(res.body.message).toMatch(/Grade 10 is retired/);
   });
+
+  it('links a subject to the student app’s subject, once per grade', async () => {
+    const m = await subjectOf(admin, 'Mathematics');
+    expect((await admin.get(`/admin/curriculum/subjects/${m.id}`).expect(200)).body.subject.appKey).toBe('maths');
+    const g10 = await grade10(admin);
+    const res = await admin.post('/admin/curriculum/subjects').send({ gradeId: g10.id, name: 'Maths again', kind: 'optional', appKey: 'maths' }).expect(400);
+    expect(res.body).toMatchObject({ field: 'appKey' });
+    expect(res.body.message).toMatch(/Mathematics/);
+    const health = await admin.post('/admin/curriculum/subjects').send({ gradeId: g10.id, name: 'Health', kind: 'optional', appKey: 'hpca' }).expect(201);
+    expect((health.body as { subject: { appKey: string } }).subject.appKey).toBe('hpca');
+    await admin.put(`/admin/curriculum/subjects/${m.id}`).send({ appKey: 'nope' }).expect(400);
+  });
 });

@@ -4,7 +4,7 @@ import type { NodeKind } from '../validators/curriculumSchemas.js';
 export type GradeRow = { id: string; level: number; name: string; note: string; retired_at: Date | null };
 export type SubjectRow = {
   id: string; grade_id: string; name: string; name_ne: string; kind: 'compulsory' | 'optional'; code: string;
-  choice_group: string; marks: string; note: string; position: number; retired_at: Date | null;
+  choice_group: string; marks: string; note: string; position: number; retired_at: Date | null; app_key: string;
 };
 export type NodeRow = {
   id: string; subject_id: string; parent_id: string | null; kind: NodeKind; title: string; title_ne: string;
@@ -19,7 +19,7 @@ function one<T>(rows: T[]): T {
   return row;
 }
 
-const SUBJECT = 'id, grade_id, name, name_ne, kind, code, choice_group, marks, note, position, retired_at';
+const SUBJECT = 'id, grade_id, name, name_ne, kind, code, choice_group, marks, note, position, retired_at, app_key';
 const NODE = 'id, subject_id, parent_id, kind, title, title_ne, marks, position, retired_at';
 
 export const listGrades = async (db: Db) => (await db.query<GradeRow>('SELECT id, level, name, note, retired_at FROM grades ORDER BY level')).rows;
@@ -63,13 +63,13 @@ export async function findSubject(db: Db, id: string, lock = false): Promise<Sub
   return rows[0] ?? null;
 }
 
-export type SubjectFields = { name: string; nameNe: string; kind: 'compulsory' | 'optional'; code: string; choiceGroup: string; marks: string; note: string };
+export type SubjectFields = { name: string; nameNe: string; kind: 'compulsory' | 'optional'; code: string; choiceGroup: string; marks: string; note: string; appKey: string };
 
 export async function insertSubject(db: Db, gradeId: string, s: SubjectFields): Promise<SubjectRow> {
   const { rows } = await db.query<SubjectRow>(`
-    INSERT INTO subjects (grade_id, name, name_ne, kind, code, choice_group, marks, note, position)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, (SELECT COALESCE(max(position), 0) + 1 FROM subjects WHERE grade_id = $1))
-    RETURNING ${SUBJECT}`, [gradeId, s.name, s.nameNe, s.kind, s.code, s.choiceGroup, s.marks, s.note]);
+    INSERT INTO subjects (grade_id, name, name_ne, kind, code, choice_group, marks, note, app_key, position)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT COALESCE(max(position), 0) + 1 FROM subjects WHERE grade_id = $1))
+    RETURNING ${SUBJECT}`, [gradeId, s.name, s.nameNe, s.kind, s.code, s.choiceGroup, s.marks, s.note, s.appKey]);
   return one(rows);
 }
 
@@ -81,9 +81,10 @@ export async function updateSubject(db: Db, id: string, s: Partial<SubjectFields
         THEN (SELECT COALESCE(max(position), 0) + 1 FROM subjects s2 WHERE s2.grade_id = subjects.grade_id AND s2.kind = $4) ELSE position END,
       name = COALESCE($2, name), name_ne = COALESCE($3, name_ne), kind = COALESCE($4, kind),
       code = COALESCE($5, code), choice_group = COALESCE($6, choice_group), marks = COALESCE($7, marks), note = COALESCE($8, note),
+      app_key = COALESCE($10, app_key),
       retired_at = CASE WHEN $9::boolean IS NULL THEN retired_at WHEN $9 THEN COALESCE(retired_at, now()) ELSE NULL END
     WHERE id = $1 RETURNING ${SUBJECT}`,
-    [id, s.name ?? null, s.nameNe ?? null, s.kind ?? null, s.code ?? null, s.choiceGroup ?? null, s.marks ?? null, s.note ?? null, s.retired ?? null]);
+    [id, s.name ?? null, s.nameNe ?? null, s.kind ?? null, s.code ?? null, s.choiceGroup ?? null, s.marks ?? null, s.note ?? null, s.retired ?? null, s.appKey ?? null]);
   return rows[0] ?? null;
 }
 
@@ -147,4 +148,11 @@ export async function lockNodeSiblings(db: Db, subjectId: string, parentId: stri
 
 export async function setNodePosition(db: Db, id: string, position: number): Promise<void> {
   await db.query('UPDATE curriculum_nodes SET position = $2 WHERE id = $1', [id, position]);
+}
+
+/** The live subject of a grade already linked to this student-app subject, if any. */
+export async function subjectWithAppKey(db: Db, gradeId: string, appKey: string, except: string | null): Promise<SubjectRow | null> {
+  const { rows } = await db.query<SubjectRow>(`SELECT ${SUBJECT} FROM subjects
+    WHERE grade_id = $1 AND app_key = $2 AND app_key <> '' AND retired_at IS NULL AND id IS DISTINCT FROM $3`, [gradeId, appKey, except]);
+  return rows[0] ?? null;
 }

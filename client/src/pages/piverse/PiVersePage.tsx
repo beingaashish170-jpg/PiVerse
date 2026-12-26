@@ -14,6 +14,7 @@ import { walkToDriver } from '../../components/bus/dolly';
 import Scenery, { type Landscape } from '../../components/bus/Scenery';
 import TicketFan from '../../components/bus/TicketFan';
 import { SUBJECTS, type SubjectId } from '../../data/curriculum';
+import { learn } from '../../features/learning/content';
 
 const tourKey = (id: string) => `piverse:tour-done:${id}`;
 /** Tall screens get the raised camera from the high back seat. */
@@ -60,6 +61,12 @@ export default function PiVersePage() {
   const [point, setPoint] = useState<PlaceId | 'gate' | null>(null);
   const world = useRef<HTMLDivElement>(null); // the whole square, sky and all: it zooms as one
   const [exit, setExit] = useState<'ask' | 'going' | null>(null);
+  const [openSubjects, setOpenSubjects] = useState<ReadonlySet<string>>(new Set()); // subjects whose camps admins have published
+  useEffect(() => {
+    let live = true;
+    learn.openSubjects().then((r) => { if (live) setOpenSubjects(new Set(r.open)); }, () => {}); // tickets just say "coming soon" if this fails
+    return () => { live = false; };
+  }, []);
   const ratio = useSyncExternalStore(onResize, aspect, () => 1.6);
   const portrait = ratio <= 1;
   const tk = useSyncExternalStore(onResize, textScale, () => 1); // landscape only: on a phone held sideways the scene is small
@@ -250,7 +257,7 @@ export default function PiVersePage() {
         {counter === 'open' && (
           <div className="counter" role="dialog" aria-label="Ticket counter: pick a subject">
             <p className="counter-say"><b><span lang="ne">कहाँ जाने</span>, {first}?</b> Here’s a ticket for each of your subjects, Grade {user.profile.grade}. Pick one and we’ll drive you to its Base Camp.</p>
-            <TicketFan subjects={user.profile.subjects} grade={user.profile.grade} picked={picked} onPick={pick} />
+            <TicketFan subjects={user.profile.subjects} grade={user.profile.grade} open={openSubjects} picked={picked} onPick={pick} />
             {!picked && <button type="button" className="counter-back" onClick={() => void fromDriver()}>Back to my seat</button>}
           </div>
         )}

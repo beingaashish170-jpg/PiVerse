@@ -9,6 +9,7 @@ import type { Logger } from 'pino';
 import type { Env } from './config/env.js';
 import { createAdminController } from './controllers/adminController.js';
 import { createAuthController } from './controllers/authController.js';
+import { createContentController, createLearnController, mediaHandler } from './controllers/contentController.js';
 import { createCurriculumController } from './controllers/curriculumController.js';
 import type { Mailer } from './emails/mailer.js';
 import { createCsrf } from './middleware/csrf.js';
@@ -18,11 +19,14 @@ import { requireAuth } from './middleware/requireAuth.js';
 import { adminOriginOnly, requireStaff } from './middleware/requireStaff.js';
 import { adminRoutes } from './routes/adminRoutes.js';
 import { authRoutes } from './routes/authRoutes.js';
+import { learnRoutes } from './routes/learnRoutes.js';
 import { createAuthService } from './services/authService.js';
 import { createCodeService } from './services/codeService.js';
+import { createContentService } from './services/contentService.js';
 import { createCurriculumService } from './services/curriculumService.js';
 import { createStaffService } from './services/staffService.js';
 import { ADMIN_TOKENS, createTokenService } from './services/tokenService.js';
+import { createStorage } from './storage/storage.js';
 
 /** Requests per 15 minutes: `auth` per IP across /auth, `credential` per IP+email on each sensitive route. */
 export type AppLimits = { auth: number; credential: number };
@@ -35,6 +39,8 @@ export function createApp({ env, pool, mailer, log, limits = env.limits }: AppDe
   const auth = createAuthService({ pool, mailer, log, codes, tokens });
   const controller = createAuthController(auth, env);
   const csrf = createCsrf(env);
+  const storage = createStorage(env.media);
+  const content = createContentService({ pool, storage, maxVideoBytes: env.media.maxVideoBytes });
 
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY);
@@ -59,7 +65,11 @@ export function createApp({ env, pool, mailer, log, limits = env.limits }: AppDe
       maxAge: 600,
     }),
   );
-  app.use(express.json({ limit: '20kb' }));
+  app.use(express.json({
+    limit: '20kb',
+    // a level's content (up to 3 MB) is read later, only once a staff member is signed in (see adminRoutes)
+    type: (req) => /^application\/json\b/i.test(req.headers['content-type'] ?? '') && !(req.method === 'PUT' && req.url?.startsWith('/admin/content/')),
+  }));
   app.use(cookieParser());
 
   app.get('/health', async (_req, res) => {
@@ -67,15 +77,18 @@ export function createApp({ env, pool, mailer, log, limits = env.limits }: AppDe
     res.status(db === 'ok' ? 200 : 503).json({ status: db === 'ok' ? 'ok' : 'degraded', db, timestamp: new Date().toISOString() });
   });
 
+  app.get('/media/:id', mediaHandler(content, storage));
+
   app.use(csrf.protect);
   app.use('/auth', authLimiter(limits.auth), authRoutes(controller, csrf.issue, requireAuth(tokens), limits.credential));
+  app.use('/learn', learnRoutes(createLearnController(content), requireAuth(tokens)));
   if (env.adminOrigin) {
     // the admin panel: its own tokens, cookies and origin check (see 003_staff.sql)
     const adminTokens = createTokenService(pool, env.JWT_SECRET, ADMIN_TOKENS);
     const staff = createStaffService({ pool, mailer, log, tokens: adminTokens, adminOrigin: env.adminOrigin });
     app.use('/admin/auth', authLimiter(limits.auth)); // sign-in calls only; everyday panel work is not rate limited per IP
     app.use('/admin', adminOriginOnly(env.adminOrigin),
-      adminRoutes(createAdminController(staff, env), createCurriculumController(createCurriculumService({ pool })), csrf.issue, requireStaff(adminTokens, staff), limits.credential));
+      adminRoutes(createAdminController(staff, env), createCurriculumController(createCurriculumService({ pool })), createContentController(content), csrf.issue, requireStaff(adminTokens, staff), limits.credential));
   }
   app.use(notFound);
   app.use(errorHandler);

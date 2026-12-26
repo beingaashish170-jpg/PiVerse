@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SUBJECT_IDS } from './authSchemas.js';
 
 export const NODE_KINDS = ['unit', 'chapter', 'topic', 'concept', 'problem_type'] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
@@ -27,6 +28,8 @@ const subjectFields = {
   choiceGroup: optionalText(80),
   marks: optionalText(20),
   note: optionalText(120),
+  /** The student app's subject id this is (users pick these at sign-up), or '' for none. */
+  appKey: z.enum(['', ...SUBJECT_IDS], { error: 'Choose a subject from the student app’s list.' }),
 };
 
 export const subjectCreateSchema = z.strictObject({
@@ -38,13 +41,14 @@ export const subjectCreateSchema = z.strictObject({
   choiceGroup: subjectFields.choiceGroup.default(''),
   marks: subjectFields.marks.default(''),
   note: subjectFields.note.default(''),
+  appKey: subjectFields.appKey.default(''),
 });
 
 export const subjectUpdateSchema = z
   .strictObject({
     name: subjectFields.name.optional(), nameNe: subjectFields.nameNe.optional(), kind: subjectFields.kind.optional(),
     code: subjectFields.code.optional(), choiceGroup: subjectFields.choiceGroup.optional(), marks: subjectFields.marks.optional(),
-    note: subjectFields.note.optional(), retired: retired.optional(),
+    note: subjectFields.note.optional(), appKey: subjectFields.appKey.optional(), retired: retired.optional(),
   })
   .refine(somethingToChange, 'Nothing to change.');
 

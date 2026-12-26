@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
 import { SUBJECTS, type SubjectId, ne } from '../../data/curriculum';
-import { courseFor } from '../../data/courses';
 import SubjectMark from '../landingpage/SubjectMark';
 
 /** Each subject's ticket gets its own colour band, so the fan reads at a glance. */
@@ -12,7 +11,7 @@ const BAND = ['#D3283A', '#2F5BB7', '#2F9A5B', '#E08A1E', '#7A4A8E', '#1F8A8A', 
  * destination. Routes whose camps are ready say so; the others say their camps are still being built.
  * Picking one plays the handover (see .tk-fan.has-pick in piverse.css) and then calls onPick.
  */
-export default function TicketFan({ subjects, grade, picked, onPick }: { subjects: SubjectId[]; grade: number; picked: SubjectId | null; onPick: (s: SubjectId) => void }) {
+export default function TicketFan({ subjects, grade, open: openSet, picked, onPick }: { subjects: SubjectId[]; grade: number; open: ReadonlySet<string>; picked: SubjectId | null; onPick: (s: SubjectId) => void }) {
   const n = subjects.length, mid = (n - 1) / 2, step = Math.min(9, 54 / Math.max(1, n - 1));
   return (
     // on narrow screens a ticket is about 30vw wide; the fan's spread shrinks so all n fit inside the screen
@@ -24,7 +23,7 @@ export default function TicketFan({ subjects, grade, picked, onPick }: { subject
         <path d="M58 58q14 0 22 6M56 70q16 0 26 6" stroke="#8A5530" strokeWidth="3" fill="none" strokeLinecap="round" />
       </svg>
       {subjects.map((s, i) => {
-        const open = !!courseFor(s, grade);
+        const open = openSet.has(s); // the subject has at least one published level (GET /learn/subjects)
         return (
           <button key={s} type="button" className={`tk${picked === s ? ' is-picked' : ''}`} disabled={!!picked} onClick={() => onPick(s)}
             style={{ '--a': `${(i - mid) * step}deg`, '--k': i - mid, '--band': BAND[i % BAND.length], '--i': i } as CSSProperties}

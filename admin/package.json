@@ -10,12 +10,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource/mukta": "^5.3.1",
+    "mammoth": "^1.13.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",
-    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
-    "@fontsource-variable/space-grotesk": "^5.3.1",
-    "@fontsource/mukta": "^5.3.1"
+    "read-excel-file": "^9.3.32"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

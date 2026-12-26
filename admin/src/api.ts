@@ -1,5 +1,7 @@
+import type { LevelDoc } from './content/types';
+
 /** The PIVERSE API. Set VITE_API_URL in admin/.env.local for anything but local development (see .env.example). */
-const base = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000' : '')).replace(/\/$/, '');
+export const base = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000' : '')).replace(/\/$/, '');
 if (!base) console.error('VITE_API_URL is not set: the admin panel cannot reach the PIVERSE server.');
 
 export type Role = 'admin' | 'editor' | 'reviewer';
@@ -8,16 +10,26 @@ export type Invite = { id: string; email: string; role: Role; invitedBy: string 
 
 export type NodeKind = 'unit' | 'chapter' | 'topic' | 'concept' | 'problem_type';
 export type Grade = { id: string; level: number; name: string; note: string; retired: boolean };
-export type SubjectFields = { name: string; nameNe: string; kind: 'compulsory' | 'optional'; code: string; choiceGroup: string; marks: string; note: string };
+export type SubjectFields = { name: string; nameNe: string; kind: 'compulsory' | 'optional'; code: string; choiceGroup: string; marks: string; note: string; appKey: string };
 export type Subject = SubjectFields & { id: string; gradeId: string; position: number; retired: boolean };
 export type SubjectSummary = Subject & { counts: Record<NodeKind, number> };
 export type CurriculumNode = { id: string; parentId: string | null; kind: NodeKind; title: string; titleNe: string; marks: string; position: number; retired: boolean };
 export type NodeFields = { title: string; titleNe: string; marks: string };
+export type LevelState = 'empty' | 'draft' | 'changed' | 'published';
+export type LevelInfo = {
+  nodeId: string; code: string; title: string; final: boolean;
+  chapter: { id: string; code: string; title: string };
+  subject: { id: string; name: string; grade: string };
+  draft: LevelDoc; published: LevelDoc | null; changed: boolean;
+  draftAt: string | null; draftBy: string | null; publishedAt: string | null; publishedBy: string | null;
+  levels: { id: string; code: string; title: string; final: boolean; state: LevelState }[];
+};
+export type Media = { id: string; kind: 'image' | 'video' | 'file'; filename: string; mime: string; size: number; url: string };
 
 /** Error codes the server sends (server/src/utils/errors.ts). */
 export type ErrorCode =
   | 'email_taken' | 'invalid_credentials' | 'validation' | 'unauthorized' | 'rate_limited' | 'csrf'
-  | 'not_found' | 'forbidden' | 'account_disabled' | 'invalid_invite' | 'server' | 'network';
+  | 'not_found' | 'forbidden' | 'account_disabled' | 'invalid_invite' | 'conflict' | 'server' | 'network';
 
 export class ApiError extends Error {
   code: ErrorCode;
@@ -110,6 +122,59 @@ export const api = {
     call<{ node: CurriculumNode }>(`/admin/curriculum/subjects/${id(sid)}/nodes`, post(n)),
   updateNode: (nid: string, n: Partial<NodeFields> & { retired?: boolean }) => call<{ node: CurriculumNode }>(`/admin/curriculum/nodes/${id(nid)}`, put(n)),
   moveNode: (nid: string, direction: 'up' | 'down') => call<object>(`/admin/curriculum/nodes/${id(nid)}/move`, post({ direction })),
+
+  level: (nid: string) => call<LevelInfo>(`/admin/content/${id(nid)}`),
+  // draftAt: the draft this page loaded, so the server refuses to save or publish over someone else's newer one
+  saveDraft: (nid: string, doc: LevelDoc, draftAt: string | null) => call<LevelInfo>(`/admin/content/${id(nid)}`, put({ doc, draftAt })),
+  publish: (nid: string, draftAt: string | null) => call<LevelInfo>(`/admin/content/${id(nid)}/publish`, post({ draftAt })),
+  /** Uploads a file straight from the browser, reporting progress (0 to 1) as it goes. */
+  upload: async (file: File, onProgress: (share: number) => void): Promise<Media> => {
+    try {
+      return await uploadOnce(file, onProgress);
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== 'unauthorized') throw err;
+      refreshing ??= send('/admin/auth/refresh', { method: 'POST' }).finally(() => { refreshing = null; });
+      await refreshing.catch(() => { sessionEnded(); throw err; });
+      return uploadOnce(file, onProgress);
+    }
+  },
+};
+
+/** fetch can't report upload progress, so files go up with XMLHttpRequest: the raw file as the body, its name in the address. */
+async function uploadOnce(file: File, onProgress: (share: number) => void): Promise<Media> {
+  const token = await csrfToken();
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `${base}/admin/media?name=${encodeURIComponent(file.name)}`);
+    x.withCredentials = true;
+    x.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    x.setRequestHeader('X-CSRF-Token', token);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onerror = () => reject(new ApiError('network', 'The upload stopped. Check your connection and try again.'));
+    x.onload = () => {
+      let body: { media?: Media; code?: ErrorCode; message?: string } = {};
+      try { body = JSON.parse(x.responseText) as typeof body; } catch { /* not JSON: a proxy error page */ }
+      if (x.status === 201 && body.media) resolve(body.media);
+      else {
+        if (body.code === 'csrf') csrf = null;
+        reject(new ApiError(body.code ?? (x.status === 413 ? 'validation' : 'server'), body.message ?? (x.status === 413 ? 'That file is too big.' : 'The upload didn’t work. Please try again.')));
+      }
+    };
+    x.send(file);
+  });
+}
+
+/** The student app, which shows the live preview of a level (VITE_STUDENT_URL; the local student app in development). */
+export const studentUrl = (import.meta.env.VITE_STUDENT_URL || (import.meta.env.DEV ? 'http://localhost:5173' : '')).replace(/\/$/, '');
+/** Where an uploaded file can be loaded from. */
+export const mediaUrl = (mediaId: string) => `${base}/media/${mediaId}`;
+
+/** The student app's subjects (client/src/data/curriculum.ts): what students pick at sign-up. A subject links to one. */
+export const STUDENT_SUBJECTS: Record<string, string> = {
+  nepali: 'Nepali', english: 'English', maths: 'Mathematics', science: 'Science and Technology', social: 'Social Studies',
+  socialHv: 'Social Studies and Human Values Education', hpca: 'Health, Physical and Creative Arts', optMaths: 'Optional Mathematics',
+  computer: 'Computer Science', accounts: 'Office Management and Accountancy', economics: 'Economics', physics: 'Physics',
+  chemistry: 'Chemistry', biology: 'Biology', business: 'Business Studies', accountancy: 'Accountancy',
 };
 
 /** How each kind of outline item is named in the panel, singular and plural. */

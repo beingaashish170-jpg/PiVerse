@@ -26,8 +26,9 @@ const mustEdit = (a: Actor) => {
 const toGrade = (g: GradeRow) => ({ id: g.id, level: g.level, name: g.name, note: g.note, retired: g.retired_at !== null });
 const toSubject = (s: SubjectRow) => ({
   id: s.id, gradeId: s.grade_id, name: s.name, nameNe: s.name_ne, kind: s.kind, code: s.code, choiceGroup: s.choice_group,
-  marks: s.marks, note: s.note, position: s.position, retired: s.retired_at !== null,
+  marks: s.marks, note: s.note, appKey: s.app_key, position: s.position, retired: s.retired_at !== null,
 });
+const linkTaken = (other: SubjectRow) => invalid(`${other.name} is already linked to that student-app subject in this grade. Unlink it first.`, 'appKey');
 const toNode = (n: NodeRow) => ({
   id: n.id, parentId: n.parent_id, kind: n.kind, title: n.title, titleNe: n.title_ne, marks: n.marks, position: n.position, retired: n.retired_at !== null,
 });
@@ -101,6 +102,9 @@ export function createCurriculumService(deps: { pool: Pool }) {
         const g = await cur.findGrade(c, gradeId);
         if (!g) throw invalid('Choose a grade.', 'gradeId');
         if (g.retired_at) throw invalid(`${g.name} is retired. Restore it before adding subjects.`, 'gradeId');
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`subjects:${gradeId}`]); // one link change per grade at a time
+        const taken = await cur.subjectWithAppKey(c, gradeId, s.appKey, null);
+        if (taken) throw linkTaken(taken);
         const row = await cur.insertSubject(c, gradeId, s);
         await audit(c, { staffId: actor.id, action: 'curriculum.subject.create', target: row.id, detail: { gradeId, name: s.name }, ip });
         return { subject: toSubject(row) };
@@ -114,6 +118,10 @@ export function createCurriculumService(deps: { pool: Pool }) {
         if (!current) throw notFound();
         const g = await cur.findGrade(c, current.grade_id);
         if (g?.retired_at) throw invalid(`${g.name} is retired. Restore it before changing its subjects.`);
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`subjects:${current.grade_id}`]);
+        const key = s.appKey ?? current.app_key;
+        const taken = (s.appKey !== undefined || s.retired === false) && key ? await cur.subjectWithAppKey(c, current.grade_id, key, id) : null;
+        if (taken) throw linkTaken(taken);
         const row = await cur.updateSubject(c, id, s);
         if (!row) throw notFound();
         await audit(c, { staffId: actor.id, action: 'curriculum.subject.update', target: id, detail: s, ip });

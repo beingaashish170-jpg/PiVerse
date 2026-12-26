@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'forbidden'
   | 'account_disabled'
   | 'invalid_invite'
+  | 'conflict'
   | 'server';
 
 /** An error that is safe to show the client. Anything else becomes a generic 500. */

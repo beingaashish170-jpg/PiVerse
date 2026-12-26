@@ -16,6 +16,7 @@ import './styles/auth.css';
 import './styles/home.css';
 import './styles/piverse.css';
 import './styles/deck.css';
+import './styles/level.css';
 import App from './App';
 import { AuthProvider } from './features/auth';
 

@@ -27,4 +27,6 @@ export interface AuthApi {
   forgotPassword(email: string): Promise<void>;
   verifyResetCode(email: string, code: string): Promise<string>;
   resetPassword(resetToken: string, password: string): Promise<void>;
+  /** Any other API call, with the same cookies, CSRF token and session refresh (used by the learning pages). */
+  call<T>(path: string, body?: unknown): Promise<T>;
 }

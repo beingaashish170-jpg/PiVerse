@@ -6,10 +6,10 @@ import { prefersReduced } from '../../components/landingpage/motion';
 import MountainScene, { type Camp } from '../../components/mountain/MountainScene';
 import { baseCamp, campSpots, frameFor } from '../../components/mountain/path';
 import { SUBJECTS, type SubjectId } from '../../data/curriculum';
-import { courseFor } from '../../data/courses';
-import { BOSS_PASS_MARK, LEVELS_PER_CHAPTER } from '../../data/grade11Maths';
 import { useAuth } from '../../features/auth';
-import { useHome } from '../../features/learning';
+import { useCourse } from '../../features/learning/useCourse';
+
+const PASS_MARK = 70; // a final level is passed at 70% (server/src/services/grading.ts)
 
 const size = () => `${window.innerWidth}x${window.innerHeight}`; // a string, so the snapshot is stable
 const onResize = (cb: () => void) => { window.addEventListener('resize', cb); return () => window.removeEventListener('resize', cb); };
@@ -36,7 +36,7 @@ export default function MountainPage() {
   const ratio = Math.round((vw / vh) * 100) / 100, tall = ratio <= 1;
   const f = useMemo(() => frameFor(ratio), [ratio]);
   const unit = tall ? vw / f.w : vh / f.h; // screen pixels per unit of the drawing
-  const home = useHome();
+  const home = useCourse(subject);
   const world = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
@@ -46,15 +46,17 @@ export default function MountainPage() {
   const arrive = Boolean((loc.state as { arrive?: boolean } | null)?.arrive);
 
   const grade = user?.profile.grade ?? 0;
-  const course = subject && user ? courseFor(subject, grade) : null;
-  // the camps: every chapter of this subject and grade, in order, with its state from the learning API
+  // the camps: every chapter the admin set up for this subject and grade, in order, with this student's progress.
+  // Until the subject has chapters, sample camps show how the climb will look.
+  const chapters = useMemo(() => home.data?.units.flatMap((u) => u.chapters.map((c) => ({ ...c, unit: u.title }))) ?? [], [home.data]);
+  const course = home.status !== 'ready' || chapters.length > 0;
   const list: Camp[] = useMemo(() => {
-    if (!course) return SAMPLES;
-    if (!home.data) return [];
-    // a unit that is one of two options (Unit 7) marks its camps with the option's initial, so 7.1C and 7.1M are told apart
-    return home.data.units.flatMap((u) => u.chapters.map((c) => ({ id: c.id, code: u.option ? `${c.code}${u.en[0]}` : c.code, title: c.title, status: c.status, unit: u.option ? `${u.en}, one of the two Unit ${u.n} options` : u.en })));
-  }, [course, home.data]);
-  const stats = course ? home.data?.stats : undefined;
+    if (home.status === 'ready' && chapters.length === 0) return SAMPLES;
+    // a camp with nothing published yet is drawn locked but marked "soon": it never blocks the camps above it
+    return chapters.map((c) => ({ id: c.id, code: c.code, title: c.title, status: c.status === 'soon' ? 'locked' : c.status, unit: c.unit, soon: c.status === 'soon' }));
+  }, [home.status, chapters]);
+  const stars = chapters.reduce((n, c) => n + c.levels.reduce((m, l) => m + l.stars, 0), 0);
+  const stats = course && home.data ? { stars } : undefined;
   const spots = useMemo(() => campSpots(f, list.length).spots, [f, list.length]);
   const current = list.find((c) => c.status === 'current') ?? list.find((c) => c.status === 'open');
   const done = list.filter((c) => c.status === 'done').length;
@@ -97,22 +99,22 @@ export default function MountainPage() {
   const intro: string[] = course ? [
     `This whole mountain is ${sub.en} for Grade ${grade}. The road from here winds round the mountain to the summit, past a camp for every chapter, in the order your course follows: ${list.length || 'all its'} camps.`,
     `Follow the road up. Tap any camp to see its chapter; the open ones let you walk in. ${current ? `Your camp now is ${current.code}, ${current.title}.` : ''}`,
-    `Each camp has ${LEVELS_PER_CHAPTER} levels: theory, video, a worked example and practice. Then a boss test: score ${BOSS_PASS_MARK}% to pass, and the next camp up the road opens.`,
-    `Levels and boss tests earn XP${stats ? `; you have ${stats.xp} XP so far` : ''}. Passed camps fly a flag, the camp you're on glows, and locked camps wait behind a padlock until the one below is passed.`,
+    `Inside each camp there's a level for every topic: notes, videos and practice questions. The last one is the final level: score ${PASS_MARK}% on it to pass, and the next camp up the road opens.`,
+    `Every level you finish earns up to three stars${stats ? `; you have ${stats.stars} so far` : ''}. Passed camps fly a flag, the camp you're on glows, and locked camps wait behind a padlock until the one below is passed.`,
   ] : [
     `This mountain is ${sub.en} for Grade ${grade}. Its chapters aren't ready yet, so the camps you see are samples: they show how the climb will look, round the mountain from here to the summit.`,
     `When the chapters arrive, each becomes a real camp on this road. Until then the bus can take you to any of your other subjects.`,
   ];
   const answers: Record<Ask, string> = course ? {
     start: current ? `Start at Camp ${current.code}, ${current.title}. It's the one glowing on the road.` : `Every camp is passed. You've reached the summit of ${sub.en}!`,
-    climb: `Finish a camp's ${LEVELS_PER_CHAPTER} levels, then pass its boss test with ${BOSS_PASS_MARK}% or more. That opens the next camp up the road.`,
+    climb: `Finish each level in a camp, then pass its final level with ${PASS_MARK}% or more. That opens the next camp up the road.`,
     flags: `A flag means passed. A glow is the camp you're on. A padlock is locked until the camp below it is passed. ${done} of ${list.length} camps passed so far.`,
-    xp: stats ? `You have ${stats.xp} XP, ${stats.xpToday} of it today. Every level and boss test you finish adds to it.` : `Your XP shows here once your progress loads.`,
+    xp: stats ? `You have ${stats.stars} stars. A level earns up to three, for how well you did on its questions.` : `Your stars show here once your progress loads.`,
   } : {
     start: `${sub.en}'s real camps aren't built yet; the ones on the road are samples. The bus can take you to another subject.`,
-    climb: `When this route opens, you'll climb camp by camp: levels first, then a boss test to reach the next camp.`,
+    climb: `When this route opens, you'll climb camp by camp: levels first, then a final level to reach the next camp.`,
     flags: `On the sample camps: a flag means passed, the glow is the camp you'd be on, and a padlock is a camp still locked.`,
-    xp: `XP comes from levels and boss tests. You'll earn it here once ${sub.en}'s camps open.`,
+    xp: `Stars come from levels. You'll earn them here once ${sub.en}'s camps open.`,
   };
   const pick = list.find((c) => c.id === picked);
 
@@ -146,7 +148,7 @@ export default function MountainPage() {
           <div className="mt-asks">
             {(['start', 'climb', 'flags', 'xp'] as Ask[]).map((q) => (
               <button key={q} type="button" className={`mt-ask${ask === q ? ' is-on' : ''}`} onClick={() => setAsk(q)}>
-                {{ start: 'Where do I start?', climb: 'How do I climb?', flags: 'What do the flags mean?', xp: 'My XP' }[q]}
+                {{ start: 'Where do I start?', climb: 'How do I climb?', flags: 'What do the flags mean?', xp: 'My stars' }[q]}
               </button>
             ))}
           </div>
@@ -174,9 +176,9 @@ export default function MountainPage() {
         <div className="mt-hud">
           <button type="button" className="mt-back" onClick={toBus}>Back to the bus</button>
         </div>
-        <div className="mt-gauge" role="img" aria-label={`${sub.en} Grade ${grade}${sample ? ', sample camps' : ''}: ${done} of ${list.length} camps passed, ${stats?.xp ?? 0} XP`}>
+        <div className="mt-gauge" role="img" aria-label={`${sub.en} Grade ${grade}${sample ? ', sample camps' : ''}: ${done} of ${list.length} camps passed, ${stats?.stars ?? 0} stars`}>
           <b>{sub.en} {grade}</b>
-          <span className="mt-gauge-n">{done}/{list.length || '…'}{!sample && <> · {stats?.xp ?? 0} XP</>}{sample && ' · sample'}</span>
+          <span className="mt-gauge-n">{done}/{list.length || '…'}{!sample && <> · {stats?.stars ?? 0} stars</>}{sample && ' · sample'}</span>
           <span className="mt-gauge-track">
             <i className="mt-gauge-fill" style={{ transform: `scaleY(${climbed})` }} />
             {list.map((c, i) => spots[i] && <i key={c.id} className={`mt-gauge-tick is-${c.status}`} style={{ bottom: `${spots[i].h * 100}%` }} />)}
@@ -191,7 +193,8 @@ export default function MountainPage() {
             <b className="mt-card-h">{pick.title}</b>
             {(() => {
               if (pick.sample) return <p className="mt-card-p">A sample camp, to show how the climb will look. {sub.en}'s chapters aren't ready yet, so there's nothing to enter here.</p>;
-              const ch = home.data?.units.flatMap((u) => u.chapters).find((c) => c.id === pick.id);
+              const ch = chapters.find((c) => c.id === pick.id);
+              if (pick.soon) return <p className="mt-card-p">Coming soon. Its levels aren’t ready yet, so you can climb on past it.</p>;
               if (pick.status === 'locked') {
                 const i = list.findIndex((c) => c.id === pick.id), prev = list[i - 1];
                 return <p className="mt-card-p">Locked. {prev ? `Pass the boss test at Camp ${prev.code} to open this camp.` : 'This camp opens soon.'}</p>;
@@ -199,8 +202,8 @@ export default function MountainPage() {
               return (
                 <>
                   <p className="mt-card-p">{pick.status === 'done' ? 'Passed. Come back any time to practise.' : pick.status === 'current' ? 'Your current camp.' : 'Open.'}
-                    {ch ? ` ${ch.levelsDone} of ${ch.levels} levels done · ${ch.stars} of ${ch.levels * 3} stars.` : ''}</p>
-                  <button type="button" className="btn btn-night" onClick={() => nav(`/chapters/${pick.id}`)}>{pick.status === 'done' ? 'Revisit camp' : 'Enter camp'}</button>
+                    {ch ? ` ${ch.levels.filter((l) => l.status === 'done').length} of ${ch.levels.length} levels done · ${ch.levels.reduce((n, l) => n + l.stars, 0)} of ${ch.levels.length * 3} stars.` : ''}</p>
+                  <button type="button" className="btn btn-night" onClick={() => nav(`/piverse/climb/${subject}/camp/${pick.id}`)}>{pick.status === 'done' ? 'Revisit camp' : 'Enter camp'}</button>
                 </>
               );
             })()}

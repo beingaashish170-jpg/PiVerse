@@ -9,6 +9,9 @@ import TicketCounterPage from './pages/piverse/TicketCounterPage';
 import MountainPage from './pages/piverse/MountainPage';
 import { LeaderboardPage, MedalsPage, OfficePage, TeaShopPage } from './pages/piverse/PlacePages';
 import NotYetPage from './pages/NotYetPage';
+import CampPage from './pages/learn/CampPage';
+import LevelPage from './pages/learn/LevelPage';
+import PreviewPage from './pages/learn/PreviewPage';
 
 /** All routes. Pages that need an account are wrapped in <RequireAuth>. */
 export default function App() {
@@ -22,6 +25,10 @@ export default function App() {
       <Route path="/piverse" element={<RequireAuth><PiVersePage /></RequireAuth>} />
       <Route path="/piverse/tickets" element={<RequireAuth><TicketCounterPage /></RequireAuth>} />
       <Route path="/piverse/climb/:subject" element={<RequireAuth><MountainPage /></RequireAuth>} />
+      <Route path="/piverse/climb/:subject/camp/:chapterId" element={<RequireAuth><CampPage /></RequireAuth>} />
+      <Route path="/piverse/climb/:subject/level/:levelId" element={<RequireAuth><LevelPage /></RequireAuth>} />
+      {/* the admin panel's live preview of a level; it gets its content from the admin page that frames it */}
+      <Route path="/preview/level" element={<PreviewPage />} />
       <Route path="/piverse/leaderboard" element={<RequireAuth><LeaderboardPage /></RequireAuth>} />
       <Route path="/piverse/chiya-pasal" element={<RequireAuth><TeaShopPage /></RequireAuth>} />
       <Route path="/piverse/medals" element={<RequireAuth><MedalsPage /></RequireAuth>} />
