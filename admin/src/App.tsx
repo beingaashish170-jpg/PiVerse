@@ -2,8 +2,10 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import AcceptInvitePage from './pages/AcceptInvitePage';
+import CurriculumPage from './pages/CurriculumPage';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
+import SubjectPage from './pages/SubjectPage';
 import TeamPage from './pages/TeamPage';
 import { useSession } from './useSession';
 
@@ -23,6 +25,8 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/invite" element={<AcceptInvitePage />} />
       <Route path="/" element={<Private><HomePage /></Private>} />
+      <Route path="/curriculum" element={<Private><CurriculumPage /></Private>} />
+      <Route path="/curriculum/subjects/:id" element={<Private><SubjectPage /></Private>} />
       <Route path="/team" element={<Private adminOnly><TeamPage /></Private>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

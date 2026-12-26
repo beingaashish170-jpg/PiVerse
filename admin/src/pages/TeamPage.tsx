@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiError, ROLES, roleInSentence, type Invite, type Role, type Staff } from '../api';
+import { ConfirmDialog } from '../components/Dialog';
+import { useModal } from '../useModal';
 import { useSession } from '../useSession';
+import { message } from '../utils';
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const message = (err: unknown) => (err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
 
 /** Who can use the admin panel: members, waiting invitations, and inviting someone new. Admins only. */
 export default function TeamPage() {
@@ -134,38 +136,6 @@ export default function TeamPage() {
         />
       )}
     </>
-  );
-}
-
-/** A native <dialog>: Escape closes it, focus is trapped and returns to the button that opened it. */
-function useModal(onClose: () => void) {
-  const ref = useRef<HTMLDialogElement>(null);
-  // read during the first render, before the dialog takes focus (an effect runs twice in StrictMode and would see the dialog)
-  const [opener] = useState(() => document.activeElement as HTMLElement | null);
-  useEffect(() => {
-    const d = ref.current;
-    d?.showModal();
-    return () => {
-      d?.close();
-      if (opener?.isConnected) opener.focus(); // the dialog unmounts, so the browser can't restore focus itself
-    };
-  }, [opener]);
-  return { ref, onClose, onCancel: (e: SyntheticEvent) => { e.preventDefault(); onClose(); } };
-}
-
-function ConfirmDialog(p: { title: string; body: string; keep: string; confirm: string; tone?: 'danger' | 'primary'; onClose: () => void; onConfirm: () => void }) {
-  const { ref, onCancel } = useModal(p.onClose);
-  return (
-    <dialog ref={ref} onCancel={onCancel} aria-labelledby="confirm-h">
-      <div className="dialog-body">
-        <h2 id="confirm-h">{p.title}</h2>
-        <p>{p.body}</p>
-        <div className="dialog-foot">
-          <button type="button" className="btn ghost" onClick={p.onClose} autoFocus>{p.keep}</button>
-          <button type="button" className={p.tone === 'primary' ? 'btn' : 'btn danger'} onClick={p.onConfirm}>{p.confirm}</button>
-        </div>
-      </div>
-    </dialog>
   );
 }
 

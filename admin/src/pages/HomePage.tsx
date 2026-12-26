@@ -1,29 +1,40 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ROLES, roleInSentence } from '../api';
+import { api, count, ROLES, roleInSentence, type SubjectSummary } from '../api';
 import { useSession } from '../useSession';
 
-type Counts = { members: number; pending: number };
+type Team = { members: number; pending: number };
+/** Grade 10 Mathematics' fixed id from 004_curriculum.sql, so renaming it doesn't lose it. */
+const MATHS_10 = '05a8cffe-fdf1-41fd-adc8-bcebfba652f7';
+type Setup = { grades: number; subjects: number; maths10: SubjectSummary | null };
 
-/** The front page after sign-in: who you are, what your role can do, and the order PiVerse gets set up in. */
+/** The front page after sign-in: who you are, what your role can do, and how far PiVerse is set up. */
 export default function HomePage() {
   const session = useSession();
   const staff = session.status === 'in' ? session.staff : null;
   const isAdmin = staff?.role === 'admin';
-  const [counts, setCounts] = useState<Counts | null>(null);
+  const [team, setTeam] = useState<Team | null>(null);
+  const [setup, setSetup] = useState<Setup | null>(null);
 
   useEffect(() => {
-    if (!isAdmin) return;
     let live = true;
-    api.team().then(
-      ({ members, invites }) => { if (live) setCounts({ members: members.filter((m) => m.active).length, pending: invites.filter((i) => !i.expired).length }); },
-      () => {}, // the checklist still works without the numbers
-    );
+    // the checklist still works without the numbers, so failures here are quiet
+    if (isAdmin) api.team().then(({ members, invites }) => { if (live) setTeam({ members: members.filter((m) => m.active).length, pending: invites.filter((i) => !i.expired).length }); }, () => {});
+    api.curriculum().then(({ grades }) => {
+      if (!live) return;
+      const open = grades.filter((g) => !g.retired);
+      const subjects = open.flatMap((g) => g.subjects.filter((s) => !s.retired));
+      const maths10 = subjects.find((s) => s.id === MATHS_10) ?? null;
+      setSetup({ grades: open.length, subjects: subjects.length, maths10 });
+    }, () => {});
     return () => { live = false; };
   }, [isAdmin]);
 
   if (!staff) return null;
-  const teamStarted = counts !== null && counts.members + counts.pending > 1;
+  const teamStarted = team !== null && team.members + team.pending > 1;
+  const curriculumStarted = setup !== null && setup.subjects > 0;
+  const m = setup?.maths10;
+  const mathsStarted = !!m && m.counts.chapter > 0;
 
   return (
     <>
@@ -34,51 +45,41 @@ export default function HomePage() {
         </div>
       </div>
 
-      {isAdmin && (
-        <section className="panel" aria-labelledby="team-h">
-          <div className="panel-head"><h2 id="team-h">Your team</h2><Link to="/team">Manage the team</Link></div>
-          <div className="facts">
-            <div><b>{counts?.members ?? '–'}</b><span>active {counts?.members === 1 ? 'account' : 'accounts'}</span></div>
-            <div><b>{counts?.pending ?? '–'}</b><span>{counts?.pending === 1 ? 'invitation' : 'invitations'} waiting</span></div>
-          </div>
-        </section>
-      )}
-
       <section className="panel" aria-labelledby="setup-h">
         <div className="panel-head"><h2 id="setup-h">Setting up PiVerse</h2><span>The panel opens up in this order.</span></div>
         <ol className="steps">
           {isAdmin && (
-            <li className={teamStarted ? 'done' : undefined}>
-              <div>
-                <h3>Invite your team</h3>
-                <p>Add the teachers and editors who will write and check lessons.</p>
-              </div>
-              <Link className="btn ghost small" to="/team" state={{ invite: true }}>{teamStarted ? 'Invite more' : 'Invite someone'}</Link>
-            </li>
+            <Step done={teamStarted} title="Invite your team" action={<Link className="btn ghost small" to="/team" state={{ invite: true }}>{teamStarted ? 'Invite more' : 'Invite someone'}</Link>}>
+              {team ? `${team.members} active ${team.members === 1 ? 'account' : 'accounts'}${team.pending ? `, ${team.pending} ${team.pending === 1 ? 'invitation' : 'invitations'} waiting` : ''}. ` : ''}
+              Add the teachers and editors who will write and check lessons.
+            </Step>
           )}
-          <li>
-            <div>
-              <h3>Grades, streams and subjects</h3>
-              <p>Set up Grade 10, 11 and 12 with their compulsory and optional subjects.</p>
-            </div>
-            <span className="later">Coming next</span>
-          </li>
-          <li>
-            <div>
-              <h3>Chapters for Grade 10 Mathematics</h3>
-              <p>Units, chapters and topics, following the Secondary Education Curriculum.</p>
-            </div>
-            <span className="later">Coming next</span>
-          </li>
-          <li>
-            <div>
-              <h3>Videos, notes and quizzes</h3>
-              <p>Upload lesson videos, notes from the teacher templates, and question files.</p>
-            </div>
-            <span className="later">Later</span>
-          </li>
+          <Step done={curriculumStarted} title="Grades and subjects" action={<Link className="btn ghost small" to="/curriculum">Open the curriculum</Link>}>
+            {setup ? `${setup.grades} ${setup.grades === 1 ? 'grade' : 'grades'} and ${setup.subjects} ${setup.subjects === 1 ? 'subject' : 'subjects'} are set up. ` : ''}
+            Check them against the CDC curriculum, and add or retire subjects when it changes.
+          </Step>
+          <Step done={mathsStarted} title="Chapters for Grade 10 Mathematics"
+            action={m ? <Link className="btn ghost small" to={`/curriculum/subjects/${m.id}`}>Open the outline</Link> : <span className="later">Add the subject first</span>}>
+            {m && mathsStarted ? `${count(m.counts.chapter, 'chapter')}, ${count(m.counts.topic, 'topic')} and ${count(m.counts.concept, 'concept')}. ` : ''}
+            Units, chapters, topics and concepts, as in the Secondary Education Curriculum.
+          </Step>
+          <Step done={false} title="Videos, notes and quizzes" action={<span className="later">Coming next</span>}>
+            Upload lesson videos, notes from the teacher templates, and question files for each concept.
+          </Step>
         </ol>
       </section>
     </>
+  );
+}
+
+function Step(p: { done: boolean; title: string; action: ReactNode; children: ReactNode }) {
+  return (
+    <li className={p.done ? 'done' : undefined}>
+      <div>
+        <h3>{p.title}{p.done && <span className="sr-only"> (done)</span>}</h3>
+        <p>{p.children}</p>
+      </div>
+      {p.action}
+    </li>
   );
 }

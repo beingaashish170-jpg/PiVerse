@@ -9,6 +9,7 @@ import type { Logger } from 'pino';
 import type { Env } from './config/env.js';
 import { createAdminController } from './controllers/adminController.js';
 import { createAuthController } from './controllers/authController.js';
+import { createCurriculumController } from './controllers/curriculumController.js';
 import type { Mailer } from './emails/mailer.js';
 import { createCsrf } from './middleware/csrf.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
@@ -19,6 +20,7 @@ import { adminRoutes } from './routes/adminRoutes.js';
 import { authRoutes } from './routes/authRoutes.js';
 import { createAuthService } from './services/authService.js';
 import { createCodeService } from './services/codeService.js';
+import { createCurriculumService } from './services/curriculumService.js';
 import { createStaffService } from './services/staffService.js';
 import { ADMIN_TOKENS, createTokenService } from './services/tokenService.js';
 
@@ -73,7 +75,7 @@ export function createApp({ env, pool, mailer, log, limits = env.limits }: AppDe
     const staff = createStaffService({ pool, mailer, log, tokens: adminTokens, adminOrigin: env.adminOrigin });
     app.use('/admin/auth', authLimiter(limits.auth)); // sign-in calls only; everyday panel work is not rate limited per IP
     app.use('/admin', adminOriginOnly(env.adminOrigin),
-      adminRoutes(createAdminController(staff, env), csrf.issue, requireStaff(adminTokens, staff), limits.credential));
+      adminRoutes(createAdminController(staff, env), createCurriculumController(createCurriculumService({ pool })), csrf.issue, requireStaff(adminTokens, staff), limits.credential));
   }
   app.use(notFound);
   app.use(errorHandler);

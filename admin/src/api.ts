@@ -6,6 +6,14 @@ export type Role = 'admin' | 'editor' | 'reviewer';
 export type Staff = { id: string; email: string; name: string; role: Role; active: boolean; lastLoginAt: string | null; createdAt: string };
 export type Invite = { id: string; email: string; role: Role; invitedBy: string | null; expiresAt: string; expired: boolean };
 
+export type NodeKind = 'unit' | 'chapter' | 'topic' | 'concept' | 'problem_type';
+export type Grade = { id: string; level: number; name: string; note: string; retired: boolean };
+export type SubjectFields = { name: string; nameNe: string; kind: 'compulsory' | 'optional'; code: string; choiceGroup: string; marks: string; note: string };
+export type Subject = SubjectFields & { id: string; gradeId: string; position: number; retired: boolean };
+export type SubjectSummary = Subject & { counts: Record<NodeKind, number> };
+export type CurriculumNode = { id: string; parentId: string | null; kind: NodeKind; title: string; titleNe: string; marks: string; position: number; retired: boolean };
+export type NodeFields = { title: string; titleNe: string; marks: string };
+
 /** Error codes the server sends (server/src/utils/errors.ts). */
 export type ErrorCode =
   | 'email_taken' | 'invalid_credentials' | 'validation' | 'unauthorized' | 'rate_limited' | 'csrf'
@@ -75,6 +83,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
 }
 
+const put = (body: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(body) });
+const id = encodeURIComponent;
 const post = (body?: unknown): RequestInit => ({ method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const api = {
@@ -88,7 +98,34 @@ export const api = {
   revokeInvite: (id: string) => call<void>(`/admin/team/invites/${encodeURIComponent(id)}/revoke`, post()),
   changeMember: (id: string, change: { role?: Role; active?: boolean }) =>
     call<{ member: Staff }>(`/admin/team/members/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(change) }),
+
+  curriculum: () => call<{ grades: (Grade & { subjects: SubjectSummary[] })[] }>('/admin/curriculum'),
+  createGrade: (g: { level: number; name: string; note: string }) => call<{ grade: Grade }>('/admin/curriculum/grades', post(g)),
+  updateGrade: (gid: string, g: Partial<Pick<Grade, 'name' | 'note' | 'retired'>>) => call<{ grade: Grade }>(`/admin/curriculum/grades/${id(gid)}`, put(g)),
+  createSubject: (gradeId: string, s: SubjectFields) => call<{ subject: Subject }>('/admin/curriculum/subjects', post({ gradeId, ...s })),
+  updateSubject: (sid: string, s: Partial<SubjectFields> & { retired?: boolean }) => call<{ subject: Subject }>(`/admin/curriculum/subjects/${id(sid)}`, put(s)),
+  moveSubject: (sid: string, direction: 'up' | 'down') => call<object>(`/admin/curriculum/subjects/${id(sid)}/move`, post({ direction })),
+  subject: (sid: string) => call<{ grade: Grade; subject: Subject; nodes: CurriculumNode[] }>(`/admin/curriculum/subjects/${id(sid)}`),
+  createNode: (sid: string, n: NodeFields & { parentId: string | null; kind: NodeKind }) =>
+    call<{ node: CurriculumNode }>(`/admin/curriculum/subjects/${id(sid)}/nodes`, post(n)),
+  updateNode: (nid: string, n: Partial<NodeFields> & { retired?: boolean }) => call<{ node: CurriculumNode }>(`/admin/curriculum/nodes/${id(nid)}`, put(n)),
+  moveNode: (nid: string, direction: 'up' | 'down') => call<object>(`/admin/curriculum/nodes/${id(nid)}/move`, post({ direction })),
 };
+
+/** How each kind of outline item is named in the panel, singular and plural. */
+export const KINDS: Record<NodeKind, { one: string; many: string }> = {
+  unit: { one: 'Unit', many: 'units' },
+  chapter: { one: 'Chapter', many: 'chapters' },
+  topic: { one: 'Topic', many: 'topics' },
+  concept: { one: 'Concept', many: 'concepts' },
+  problem_type: { one: 'Problem type', many: 'problem types' },
+};
+/** What may be added directly under each kind (null: the top of a subject). Mirrors server/src/services/curriculumService.ts. */
+export const CHILD_KINDS: Record<NodeKind | 'top', NodeKind[]> = {
+  top: ['unit'], unit: ['chapter'], chapter: ['topic', 'problem_type'], topic: ['concept'], concept: [], problem_type: [],
+};
+/** "3 chapters", "1 chapter". */
+export const count = (n: number, kind: NodeKind) => `${n} ${n === 1 ? KINDS[kind].one.toLowerCase() : KINDS[kind].many}`;
 
 /** How each role is described everywhere in the panel. */
 export const ROLES: Record<Role, { label: string; does: string }> = {

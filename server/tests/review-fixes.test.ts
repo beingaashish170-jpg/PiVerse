@@ -45,7 +45,7 @@ describe('review fixes', () => {
     const pool = createPool(TEST_DATABASE_URL);
     try {
       await resetSchema(pool);
-      expect(await pendingMigrations(pool)).toEqual(['001_auth.sql', '002_guide_exam_photo.sql', '003_staff.sql']);
+      expect(await pendingMigrations(pool)).toEqual(['001_auth.sql', '002_guide_exam_photo.sql', '003_staff.sql', '004_curriculum.sql']);
       const { rows } = await pool.query("SELECT to_regclass('public.schema_migrations') AS t");
       expect(rows[0].t).toBeNull();
     } finally {

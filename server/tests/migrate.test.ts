@@ -10,7 +10,7 @@ afterAll(() => pool.end());
 describe('migrations', () => {
   it('applies every migration once, then nothing', async () => {
     await resetSchema(pool);
-    expect(await migrate(pool)).toEqual(['001_auth.sql', '002_guide_exam_photo.sql', '003_staff.sql']);
+    expect(await migrate(pool)).toEqual(['001_auth.sql', '002_guide_exam_photo.sql', '003_staff.sql', '004_curriculum.sql']);
     expect(await migrate(pool)).toEqual([]);
   });
 
@@ -36,7 +36,7 @@ describe('migrations', () => {
     await pool.query("INSERT INTO schema_migrations (name) VALUES ('001_auth.sql')");
     await pool.query(`INSERT INTO users (email, password_hash, name, avatar, grade, daily_minutes, goal)
       VALUES ('old@b.co', 'x', 'Old', 'pangden', 9, 45, 'keep-up'), ('old2@b.co', 'x', 'Old', 'dhaka', 9, 15, 'keep-up')`);
-    expect(await migrate(pool)).toEqual(['002_guide_exam_photo.sql', '003_staff.sql']);
+    expect(await migrate(pool)).toEqual(['002_guide_exam_photo.sql', '003_staff.sql', '004_curriculum.sql']);
     const { rows } = await pool.query("SELECT email, guide, exam_date, exam_date_exact, photo FROM users ORDER BY email");
     expect(rows).toEqual([
       { email: 'old2@b.co', guide: 'bahun', exam_date: null, exam_date_exact: false, photo: null },
