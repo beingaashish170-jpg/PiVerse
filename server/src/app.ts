@@ -7,16 +7,20 @@ import type { Pool } from 'pg';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
 import type { Env } from './config/env.js';
+import { createAdminController } from './controllers/adminController.js';
 import { createAuthController } from './controllers/authController.js';
 import type { Mailer } from './emails/mailer.js';
 import { createCsrf } from './middleware/csrf.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { authLimiter } from './middleware/rateLimits.js';
 import { requireAuth } from './middleware/requireAuth.js';
+import { adminOriginOnly, requireStaff } from './middleware/requireStaff.js';
+import { adminRoutes } from './routes/adminRoutes.js';
 import { authRoutes } from './routes/authRoutes.js';
 import { createAuthService } from './services/authService.js';
 import { createCodeService } from './services/codeService.js';
-import { createTokenService } from './services/tokenService.js';
+import { createStaffService } from './services/staffService.js';
+import { ADMIN_TOKENS, createTokenService } from './services/tokenService.js';
 
 /** Requests per 15 minutes: `auth` per IP across /auth, `credential` per IP+email on each sensitive route. */
 export type AppLimits = { auth: number; credential: number };
@@ -46,7 +50,7 @@ export function createApp({ env, pool, mailer, log, limits = env.limits }: AppDe
   app.use(helmet());
   app.use(
     cors({
-      origin: env.origins,
+      origin: env.allOrigins,
       credentials: true,
       methods: ['GET', 'POST', 'PUT'],
       allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
@@ -63,6 +67,14 @@ export function createApp({ env, pool, mailer, log, limits = env.limits }: AppDe
 
   app.use(csrf.protect);
   app.use('/auth', authLimiter(limits.auth), authRoutes(controller, csrf.issue, requireAuth(tokens), limits.credential));
+  if (env.adminOrigin) {
+    // the admin panel: its own tokens, cookies and origin check (see 003_staff.sql)
+    const adminTokens = createTokenService(pool, env.JWT_SECRET, ADMIN_TOKENS);
+    const staff = createStaffService({ pool, mailer, log, tokens: adminTokens, adminOrigin: env.adminOrigin });
+    app.use('/admin/auth', authLimiter(limits.auth)); // sign-in calls only; everyday panel work is not rate limited per IP
+    app.use('/admin', adminOriginOnly(env.adminOrigin),
+      adminRoutes(createAdminController(staff, env), csrf.issue, requireStaff(adminTokens, staff), limits.credential));
+  }
   app.use(notFound);
   app.use(errorHandler);
   return app;

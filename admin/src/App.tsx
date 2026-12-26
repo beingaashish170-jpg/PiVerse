@@ -1,0 +1,30 @@
+import type { ReactNode } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Shell } from './components/Shell';
+import AcceptInvitePage from './pages/AcceptInvitePage';
+import HomePage from './pages/HomePage';
+import LoginPage from './pages/LoginPage';
+import TeamPage from './pages/TeamPage';
+import { useSession } from './useSession';
+
+/** Pages for signed-in staff; Team only for admins. Anyone else goes to the login page, and back here after. */
+function Private({ children, adminOnly = false }: { children: ReactNode; adminOnly?: boolean }) {
+  const session = useSession();
+  const location = useLocation();
+  if (session.status === 'loading') return <div className="loading" role="status">Loading…</div>;
+  if (session.status === 'out') return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (adminOnly && session.staff.role !== 'admin') return <Navigate to="/" replace />;
+  return <Shell>{children}</Shell>;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/invite" element={<AcceptInvitePage />} />
+      <Route path="/" element={<Private><HomePage /></Private>} />
+      <Route path="/team" element={<Private adminOnly><TeamPage /></Private>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="220" viewBox="0 0 1600 220">
+<!-- the Himalaya closer now: taller peaks, more snow; repeats edge to edge -->
+<path d="M0 120 L147 81 L296 67 L451 85 L565 33 L720 70 L890 88 L1003 22 L1150 48 L1258 21 L1416 15 L1582 60 L1600 120 V220 H0z" fill="#A7B6D6"/><path d="M147 81l-29 36 17 -8 12 10 17 -6z" fill="#fff"/><path d="M296 67l-37 47 22 -8 15 10 22 -6z" fill="#fff"/><path d="M451 85l-27 33 15 -8 11 10 15 -6z" fill="#fff"/><path d="M565 33l-58 72 33 -8 24 10 33 -6z" fill="#fff"/><path d="M720 70l-36 45 21 -8 15 10 21 -6z" fill="#fff"/><path d="M890 88l-25 31 14 -8 10 10 14 -6z" fill="#fff"/><path d="M1003 22l-64 81 37 -8 27 10 37 -6z" fill="#fff"/><path d="M1150 48l-49 61 28 -8 20 10 28 -6z" fill="#fff"/><path d="M1258 21l-65 81 38 -8 27 10 38 -6z" fill="#fff"/><path d="M1416 15l-69 86 40 -8 28 10 40 -6z" fill="#fff"/><path d="M1582 60l-42 52 24 -8 17 10 24 -6z" fill="#fff"/>
+<path d="M0 160 Q200 130 400 155 T800 150 T1200 158 T1600 160 V220 H0z" fill="#8FA2C6" opacity=".8"/>
+</svg>

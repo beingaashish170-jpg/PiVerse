@@ -1,4 +1,4 @@
-/** Error codes the frontend understands. Keep in sync with client/src/features/auth/types.ts (ApiErrorCode). */
+/** Error codes the frontends understand. Keep in sync with client/src/features/auth/types.ts and admin/src/api.ts. */
 export type ErrorCode =
   | 'email_taken'
   | 'invalid_credentials'
@@ -9,6 +9,9 @@ export type ErrorCode =
   | 'rate_limited'
   | 'csrf'
   | 'not_found'
+  | 'forbidden'
+  | 'account_disabled'
+  | 'invalid_invite'
   | 'server';
 
 /** An error that is safe to show the client. Anything else becomes a generic 500. */
@@ -27,3 +30,4 @@ export class AppError extends Error {
 
 export const invalidCode = () => new AppError(400, 'invalid_code', 'That code is wrong or has expired. Ask for a new one.', 'code');
 export const unauthorized = () => new AppError(401, 'unauthorized', 'Please log in again.');
+export const forbidden = () => new AppError(403, 'forbidden', 'Only an admin can do that.');

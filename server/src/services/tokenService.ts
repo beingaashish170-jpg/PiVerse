@@ -1,21 +1,29 @@
 import { jwtVerify, SignJWT } from 'jose';
 import type { Pool } from 'pg';
 import { tx, type Db } from '../database/pool.js';
-import * as sessions from '../repositories/sessionRepository.js';
-import type { SessionMeta } from '../repositories/sessionRepository.js';
+import { sessionsIn, type SessionMeta, type SessionTable } from '../repositories/sessionRepository.js';
 import { randomToken, sha256 } from '../utils/crypto.js';
 import { unauthorized } from '../utils/errors.js';
 
 export const ACCESS_TTL_SECONDS = 15 * 60;
 export const REFRESH_TTL_DAYS = 30;
 const ISSUER = 'piverse';
-const AUDIENCE = 'piverse-web';
+
+/** Staff sessions are shorter and use their own audience and table: a student token never opens the admin panel, nor the reverse. */
+export const ADMIN_ACCESS_TTL_SECONDS = 10 * 60;
+export const ADMIN_REFRESH_TTL_DAYS = 7;
+export const ADMIN_TOKENS = { audience: 'piverse-admin', table: 'staff_sessions', accessTtlSeconds: ADMIN_ACCESS_TTL_SECONDS, refreshTtlDays: ADMIN_REFRESH_TTL_DAYS } as const;
+
+type TokenOptions = { audience: string; table: SessionTable; accessTtlSeconds: number; refreshTtlDays: number };
+const STUDENT_TOKENS: TokenOptions = { audience: 'piverse-web', table: 'sessions', accessTtlSeconds: ACCESS_TTL_SECONDS, refreshTtlDays: REFRESH_TTL_DAYS };
 
 export type Tokens = { access: string; refresh: string };
 export type AccessClaims = { userId: string; sessionId: string };
 
-export function createTokenService(pool: Pool, jwtSecret: string) {
+export function createTokenService(pool: Pool, jwtSecret: string, opts: TokenOptions = STUDENT_TOKENS) {
   const key = new TextEncoder().encode(jwtSecret);
+  const AUDIENCE = opts.audience;
+  const sessions = sessionsIn(opts.table);
 
   const signAccess = (userId: string, sessionId: string) =>
     new SignJWT({ sid: sessionId })
@@ -24,12 +32,12 @@ export function createTokenService(pool: Pool, jwtSecret: string) {
       .setIssuer(ISSUER)
       .setAudience(AUDIENCE)
       .setIssuedAt()
-      .setExpirationTime(`${ACCESS_TTL_SECONDS}s`)
+      .setExpirationTime(`${opts.accessTtlSeconds}s`)
       .sign(key);
 
   async function newSession(db: Db, userId: string, familyId: string | null, meta: SessionMeta) {
     const refresh = randomToken();
-    const row = await sessions.insertSession(db, { userId, familyId, tokenHash: sha256(refresh), ttlDays: REFRESH_TTL_DAYS, ...meta });
+    const row = await sessions.insertSession(db, { userId, familyId, tokenHash: sha256(refresh), ttlDays: opts.refreshTtlDays, ...meta });
     return { id: row.id, tokens: { access: await signAccess(userId, row.id), refresh } };
   }
 
@@ -73,7 +81,7 @@ export function createTokenService(pool: Pool, jwtSecret: string) {
       } catch {
         throw unauthorized(); // invalid, expired or tampered
       }
-      // outside the try: a database failure must surface as a 500, not sign the student out
+      // outside the try: a database failure must surface as a 500, not sign anyone out
       if (typeof userId === 'string' && typeof sessionId === 'string' && (await sessions.isActive(pool, sessionId, userId))) {
         return { userId, sessionId };
       }

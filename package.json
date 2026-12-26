@@ -1,0 +1,18 @@
+{
+  "name": "piverse-workspace",
+  "private": true,
+  "description": "Runs the PiVerse API, student app and admin panel together. Each app keeps its own package.json and lockfile.",
+  "scripts": {
+    "setup": "npm install && npm --prefix server install && npm --prefix client install && npm --prefix admin install",
+    "dev": "concurrently -k -n api,student,admin -c blue,green,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\" \"npm --prefix admin run dev\"",
+    "migrate": "npm --prefix server run migrate -- --apply",
+    "admin:invite": "npm --prefix server run admin:invite --",
+    "lint": "npm --prefix server run lint && npm --prefix client run lint && npm --prefix admin run lint",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client exec tsc -- -b && npm --prefix admin exec tsc -- -b",
+    "test": "npm --prefix server test",
+    "build": "npm --prefix server run build && npm --prefix client run build && npm --prefix admin run build"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

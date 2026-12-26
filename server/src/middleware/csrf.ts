@@ -41,7 +41,7 @@ export function createCsrf(env: Env) {
     const origin = originOf(req);
     const header = req.get('x-csrf-token') ?? '';
     const cookie = readCookie(req.cookies, CSRF_COOKIE) ?? '';
-    const ok = origin !== null && env.origins.includes(origin) && header.length > 0 && safeEqual(header, cookie) && isValid(cookie);
+    const ok = origin !== null && env.allOrigins.includes(origin) && header.length > 0 && safeEqual(header, cookie) && isValid(cookie);
     next(ok ? undefined : new AppError(403, 'csrf', 'Your session expired. Refresh the page and try again.'));
   };
 

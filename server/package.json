@@ -10,7 +10,8 @@
     "start": "node --env-file-if-exists=.env dist/server.js",
     "migrate": "tsx --env-file-if-exists=.env src/database/migrateCli.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "admin:invite": "tsx --env-file-if-exists=.env src/scripts/inviteAdmin.ts"
   },
   "keywords": [],
   "author": "",

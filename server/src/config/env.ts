@@ -9,6 +9,8 @@ const schema = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     /** Comma-separated list of frontend origins allowed to call the API with cookies. */
     CLIENT_ORIGIN: z.string().min(1),
+    /** The admin panel's origin. Leave empty in production to keep the admin API switched off. */
+    ADMIN_ORIGIN: z.string().optional(),
     JWT_SECRET: secret('JWT_SECRET'),
     CODE_SECRET: secret('CODE_SECRET'),
     COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
@@ -31,6 +33,11 @@ const schema = z
       if (!URL.canParse(o)) ctx.addIssue({ code: 'custom', path: ['CLIENT_ORIGIN'], message: `not a URL: ${o}` });
     }
     const prod = e.NODE_ENV === 'production';
+    // development and tests get the local admin app by default; production only when it is set
+    const adminOrigin = (e.ADMIN_ORIGIN?.trim() || (prod ? '' : 'http://localhost:5174')).replace(/\/$/, '') || null;
+    if (adminOrigin && (!URL.canParse(adminOrigin) || new URL(adminOrigin).origin !== adminOrigin)) ctx.addIssue({ code: 'custom', path: ['ADMIN_ORIGIN'], message: `must be just scheme://host[:port], got ${adminOrigin}` });
+    if (adminOrigin && origins.includes(adminOrigin)) ctx.addIssue({ code: 'custom', path: ['ADMIN_ORIGIN'], message: 'must differ from CLIENT_ORIGIN, or the admin origin check means nothing' });
+    if (prod && adminOrigin && !adminOrigin.startsWith('https://')) ctx.addIssue({ code: 'custom', path: ['ADMIN_ORIGIN'], message: 'production origins must use https' });
     if (prod && origins.some((o) => !o.startsWith('https://'))) {
       ctx.addIssue({ code: 'custom', path: ['CLIENT_ORIGIN'], message: 'production origins must use https' });
     }
@@ -44,6 +51,9 @@ const schema = z
       PORT: e.PORT,
       DATABASE_URL: e.DATABASE_URL,
       origins,
+      adminOrigin,
+      /** Every origin allowed to call the API with cookies: the student app's and the admin panel's. */
+      allOrigins: adminOrigin ? [...origins, adminOrigin] : origins,
       JWT_SECRET: e.JWT_SECRET,
       CODE_SECRET: e.CODE_SECRET,
       COOKIE_SAMESITE: e.COOKIE_SAMESITE,

@@ -12,6 +12,11 @@ const base = {
 };
 
 describe('loadEnv', () => {
+  it('accepts ADMIN_ORIGIN only as a bare origin different from the student app', () => {
+    expect(loadEnv({ ...base, ADMIN_ORIGIN: 'http://localhost:5174/' }).adminOrigin).toBe('http://localhost:5174');
+    expect(() => loadEnv({ ...base, ADMIN_ORIGIN: 'http://localhost:5174/admin' })).toThrow(/ADMIN_ORIGIN/);
+    expect(() => loadEnv({ ...base, ADMIN_ORIGIN: 'http://localhost:5173' })).toThrow(/ADMIN_ORIGIN/);
+  });
   it('fills defaults in development', () => {
     const env = loadEnv(base);
     expect(env.PORT).toBe(4000);
