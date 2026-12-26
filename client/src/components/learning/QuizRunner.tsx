@@ -1,0 +1,271 @@
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import type { Answer, Checked, Completed, FullQuestion } from '../../features/learning/content';
+import { answered, type QuestionBlock } from '../../features/learning/levelParts';
+import Icon from '../app/Icon';
+import { CountUp } from '../landingpage/ui';
+import RichText from './RichText';
+
+type Props = {
+  questions: QuestionBlock[];
+  /** practice: each answer is checked before the next question. exam (a final level): marked together at the end. */
+  mode: 'practice' | 'exam';
+  passMark: number;
+  check: (questionId: string, a: Answer) => Promise<Checked>;
+  finish: (answers: Record<string, Answer>) => Promise<Completed>;
+  /** What to offer once the level is finished (next level, back to the camp…). */
+  after: (done: Completed) => ReactNode;
+};
+
+const LETTERS = 'ABCDEFGH';
+// the gold sparks of a right answer: angle and distance of each (the brand's "click" moment)
+const SPARKS = [[-80, 34], [-38, 42], [0, 38], [40, 44], [82, 34], [-120, 26], [120, 28], [180, 22]] as const;
+
+/** A level's questions, one at a time, with a moment for each answer. */
+export default function QuizRunner({ questions, mode, passMark, check, finish, after }: Props) {
+  const exam = mode === 'exam';
+  const n = questions.length;
+  const [started, setStarted] = useState(!exam);
+  const [at, setAt] = useState(0); // n = the summary (practice) or review (exam) screen
+  const [dir, setDir] = useState(1);
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [results, setResults] = useState<Record<string, Checked>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<Completed | null>(null);
+  const head = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
+
+  // a new question: its heading takes focus (screen readers announce it) and comes into view if it is off screen
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    const el = head.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    // clear the sticky top bar and switcher
+    const cover = document.querySelector('.lx-trail')?.getBoundingClientRect().bottom ?? document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const top = el.getBoundingClientRect().top;
+    if (top < cover + 8) window.scrollTo({ top: window.scrollY + top - cover - 16, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }, [at, started, done]);
+
+  const go = (i: number) => { setDir(i >= at ? 1 : -1); setAt(Math.max(0, Math.min(n, i))); setError(null); };
+  const setAnswer = (id: string, a: Answer) => setAnswers((s) => ({ ...s, [id]: a }));
+  const fail = (e: unknown, fallback: string) => setError(e instanceof Error && e.message ? e.message : fallback);
+
+  async function checkOne(id: string) {
+    setBusy(true);
+    try { const r = await check(id, answers[id] ?? ''); setResults((s) => ({ ...s, [id]: r })); }
+    catch (e) { fail(e, 'That answer couldn’t be checked. Please try again.'); }
+    setBusy(false);
+  }
+  async function send() {
+    setBusy(true);
+    // every question's result, so the review explains skipped ones too (a failed final level only says right or wrong)
+    try { const r = await finish(answers); setDone(r); setResults((s) => ({ ...r.results, ...s })); setDir(1); setAt(n); }
+    catch (e) { fail(e, 'Your answers didn’t send. Please try again.'); }
+    setBusy(false);
+  }
+  const retry = () => { setAnswers({}); setResults({}); setDone(null); setDir(-1); setAt(0); setStarted(!exam); };
+
+  // ---- the final level's first screen
+  if (!started) {
+    const marks = questions.reduce((s, q) => s + (q.question.kind === 'written' ? 0 : q.question.marks), 0);
+    return (
+      <section className="qz-start" ref={head} tabIndex={-1} aria-labelledby="qz-start-h">
+        <span className="qz-start-peak" aria-hidden="true"><Icon name="boss" size={34} /></span>
+        <h2 id="qz-start-h" className="qz-start-h">Final quiz</h2>
+        <p className="qz-start-p">{n} {n === 1 ? 'question' : 'questions'} · {marks} {marks === 1 ? 'mark' : 'marks'} · you need {passMark}% to pass and open the next camp.</p>
+        <p className="qz-start-small">One question at a time. You can go back and change any answer before you send them. Your score comes at the end.</p>
+        <button type="button" className="btn btn-glow" onClick={() => setStarted(true)}>Start the final quiz<Icon name="arrow" size={18} className="arrow" /></button>
+      </section>
+    );
+  }
+
+  const state = (q: QuestionBlock) => {
+    const r = results[q.id];
+    if (r) return r.correct === null ? (r.answer ? 'seen' : 'unmarked') : r.correct ? 'right' : 'wrong';
+    return answered(answers[q.id]) ? 'answered' : 'empty';
+  };
+  const unanswered = questions.filter((q) => !answered(answers[q.id])).length;
+  const cur = Math.min(at, n); // the admin preview can remove questions while this screen is open
+
+  return (
+    <div className="qz">
+      <div className="qz-top">
+        <p className="qz-count">{cur < n ? <>Question <b>{at + 1}</b> of {n}</> : exam && !done ? 'Check and send' : done ? 'Your result' : 'All done'}</p>
+        <ol className="qz-pips" aria-label="Questions">
+          {questions.map((q, i) => (
+            <li key={q.id}>
+              <button type="button" className={`qz-pip is-${state(q)}${i === cur ? ' is-now' : ''}`} onClick={() => go(i)}
+                aria-label={`Question ${i + 1}: ${{ right: 'right', wrong: 'wrong', seen: 'model answer shown', unmarked: 'not marked', answered: 'answered', empty: 'no answer yet' }[state(q)]}`}
+                aria-current={i === cur ? 'step' : undefined} />
+            </li>
+          ))}
+          <li><button type="button" className={`qz-pip is-end${cur === n ? ' is-now' : ''}`} onClick={() => go(n)} aria-label={exam ? 'Check and send' : 'Finish'} /></li>
+        </ol>
+      </div>
+
+      {error && <p className="lp-err qz-err" role="alert">{error}</p>}
+
+      {cur < n && questions[cur] && (
+        <QuestionCard key={questions[cur].id} n={cur + 1} q={questions[cur].question} dir={dir} exam={exam} headRef={head}
+          answer={answers[questions[cur].id]} result={results[questions[cur].id]} locked={Boolean(done) || (!exam && Boolean(results[questions[cur].id]))}
+          busy={busy} onAnswer={(a) => setAnswer(questions[cur]!.id, a)} onCheck={() => void checkOne(questions[cur]!.id)}
+          onBack={cur > 0 ? () => go(cur - 1) : undefined} onNext={() => go(cur + 1)} isLast={cur === n - 1} />
+      )}
+
+      {cur === n && !done && (
+        <section className="qz-card qz-sum" style={{ '--dir': dir } as CSSProperties} ref={head} tabIndex={-1} aria-label={exam ? 'Check and send' : 'Finish the level'}>
+          {exam ? (
+            <>
+              <h2 className="qz-sum-h">{unanswered ? `${unanswered} ${unanswered === 1 ? 'question has' : 'questions have'} no answer yet` : 'Every question has an answer'}</h2>
+              <p className="qz-sum-p">{unanswered ? 'Questions with no answer count as wrong. Tap a dot above to go back to any question.' : 'Tap a dot above to look at any answer again, or send them now.'}</p>
+            </>
+          ) : (
+            <>
+              <h2 className="qz-sum-h">{(() => {
+                const marked = questions.filter((q) => results[q.id] && results[q.id]!.correct !== null);
+                const right = marked.filter((q) => results[q.id]!.correct).length;
+                return marked.length ? `You got ${right} of ${marked.length} right` : 'Ready to finish';
+              })()}</h2>
+              <p className="qz-sum-p">{unanswered ? `${unanswered} ${unanswered === 1 ? 'question is' : 'questions are'} still open. You can finish now or go back to ${unanswered === 1 ? 'it' : 'them'}.` : 'Finish the level to open the next one.'}</p>
+            </>
+          )}
+          <div className="qz-acts">
+            <button type="button" className="btn btn-glow" aria-disabled={busy || undefined} onClick={() => { if (!busy) void send(); }}>{busy ? 'Sending…' : exam ? 'Send my answers' : 'Finish level'}</button>
+            <button type="button" className="btn btn-line" onClick={() => go(n - 1)}><Icon name="chevron" size={18} className="flip" />Back</button>
+          </div>
+        </section>
+      )}
+
+      {cur === n && done && (
+        <Result done={done} exam={exam} passMark={passMark} headRef={head} onReview={() => go(0)} onRetry={retry}>{after(done)}</Result>
+      )}
+    </div>
+  );
+}
+
+type CardProps = {
+  n: number; q: FullQuestion; dir: number; exam: boolean; headRef: React.RefObject<HTMLDivElement | null>;
+  answer: Answer | undefined; result: Checked | undefined; locked: boolean; busy: boolean; isLast: boolean;
+  onAnswer: (a: Answer) => void; onCheck: () => void; onBack?: () => void; onNext: () => void;
+};
+
+function QuestionCard({ n, q, dir, exam, headRef, answer, result, locked, busy, isLast, onAnswer, onCheck, onBack, onNext }: CardProps) {
+  const uid = useId();
+  const [hadResult] = useState(Boolean(result)); // reviewing an answer later: no replayed shake or sparks
+  const fresh = Boolean(result) && !hadResult;
+  const options = q.kind === 'truefalse' ? ['True', 'False'] : q.options ?? [];
+  const isPicked = (i: number) => (q.kind === 'truefalse' ? answer === (i === 0) : Array.isArray(answer) ? answer.includes(i) : answer === i);
+  const pick = (i: number) => {
+    if (locked) return;
+    if (q.kind === 'truefalse') onAnswer(i === 0);
+    else if (q.kind === 'multi') { const cur = Array.isArray(answer) ? answer : []; onAnswer(cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i].sort((x, y) => x - y)); }
+    else onAnswer(i);
+  };
+  const has = answered(answer);
+  const verdict = result ? (result.correct === null ? (result.answer ? 'seen' : 'unmarked') : result.correct ? 'right' : 'wrong') : '';
+  const said = verdict ? { right: 'That’s right.', wrong: 'Not quite.', seen: 'Model answer', unmarked: 'Not marked' }[verdict] : '';
+  // practice: check first, then next. exam: just next (marked at the end)
+  const primary = !exam && !result && q.kind !== 'written' && has ? { label: busy ? 'Checking…' : 'Check', run: onCheck }
+    : !exam && !result && q.kind === 'written' && has ? { label: busy ? 'Checking…' : 'Show the model answer', run: onCheck }
+    : { label: isLast ? (exam ? 'Review and send' : 'See how you did') : has || result ? 'Next question' : 'Skip for now', run: onNext };
+
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    const t = e.target as HTMLElement;
+    const typing = t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type === 'text');
+    // Enter never skips: an unanswered question moves on only with a click on "Skip for now"
+    if (e.key === 'Enter' && !e.shiftKey && t.tagName !== 'TEXTAREA' && t.tagName !== 'BUTTON' && !busy) { e.preventDefault(); if (has || result) primary.run(); return; }
+    if (typing || e.altKey || e.ctrlKey || e.metaKey) return;
+    const key = e.key.toUpperCase();
+    const k = /^[1-8]$/.test(e.key) ? Number(e.key) - 1 : q.kind === 'truefalse' ? 'TF'.indexOf(key) : key.length === 1 ? LETTERS.indexOf(key) : -1;
+    if (k >= 0 && k < options.length) { e.preventDefault(); pick(k); }
+  };
+
+  return (
+    <section className={`qz-card${verdict ? ` is-${verdict}` : ''}${fresh ? ' is-fresh' : ''}`} style={{ '--dir': dir } as CSSProperties} onKeyDown={onKey} aria-labelledby={`${uid}-h`}>
+      <div className="qz-q" ref={headRef} tabIndex={-1}>
+        <p className="qz-k" id={`${uid}-h`}>Question {n}{q.marks > 1 ? <span> · {q.marks} marks</span> : null}</p>
+        <div className="qz-prompt"><RichText text={q.prompt} /></div>
+        {q.kind === 'multi' && <p className="qz-hint">Choose all that are right.</p>}
+      </div>
+
+      {options.length > 0 && (
+        <div className={`qz-opts${q.kind === 'truefalse' ? ' is-pair' : ''}`} role={q.kind === 'multi' ? 'group' : 'radiogroup'} aria-labelledby={`${uid}-h`}>
+          {options.map((o, i) => {
+            const right = result?.correctOptions?.includes(i) || (q.kind === 'truefalse' && result?.answer === o);
+            const wrongPick = Boolean(result && result.correct === false && isPicked(i) && !right);
+            return (
+              <label key={i} className={`qz-opt${isPicked(i) ? ' is-picked' : ''}${result && right ? ' is-answer' : ''}${wrongPick ? ' is-miss' : ''}`}>
+                <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} name={`${uid}-o`} checked={isPicked(i)} disabled={locked} onChange={() => pick(i)} />
+                <span className="qz-letter" aria-hidden="true">{result && right ? <Icon name="check" size={16} /> : wrongPick ? <Icon name="cross" size={16} /> : q.kind === 'truefalse' ? (i === 0 ? 'T' : 'F') : LETTERS[i]}</span>
+                <span className="qz-opt-t"><RichText text={o} /></span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {q.kind === 'short' && (
+        <input className="qz-input" aria-labelledby={`${uid}-h`} value={typeof answer === 'string' ? answer : ''} disabled={locked}
+          onChange={(e) => onAnswer(e.target.value)} placeholder="Type your answer" autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="done" />
+      )}
+      {q.kind === 'written' && (
+        <textarea className="qz-input" rows={5} aria-labelledby={`${uid}-h`} value={typeof answer === 'string' ? answer : ''} disabled={locked}
+          onChange={(e) => onAnswer(e.target.value)} placeholder={exam ? 'Write your answer. This one isn’t marked; you’ll see a model answer after you pass.' : 'Write your answer, then compare it with the model answer.'} />
+      )}
+
+      {result && (
+        <div className={`qz-r is-${verdict}`}>
+          {verdict === 'right' && fresh && (
+            <span className="qz-stamp" aria-hidden="true">
+              {SPARKS.map(([a, r], i) => <i key={i} style={{ '--a': `${a}deg`, '--r': `${r}px` } as CSSProperties} />)}
+              Bhayo!
+            </span>
+          )}
+          <p className="qz-r-h">{said}</p>
+          {verdict === 'unmarked' && <div className="qz-r-x">Written answers aren’t marked. You’ll see a model answer once you pass.</div>}
+          {verdict === 'wrong' && result.answer && <div className="qz-r-a">Right answer: <RichText text={result.answer} /></div>}
+          {verdict === 'seen' && result.answer && <div className="qz-r-a"><RichText text={result.answer} /></div>}
+          {result.explanation && <div className="qz-r-x"><RichText text={result.explanation} /></div>}
+        </div>
+      )}
+
+      <p className="sr-only" role="status">{fresh ? `${said}${verdict === 'wrong' && result?.answer ? ` Right answer: ${result.answer}` : ''}` : ''}</p>
+
+      <div className="qz-acts">
+        {/* never disabled while checking: a disabled button drops keyboard focus, and Enter would stop working */}
+        <button type="button" className={`btn ${primary.run === onNext ? (has || result ? 'btn-night' : 'btn-line') : 'btn-glow'}`} aria-disabled={busy || undefined} onClick={() => { if (!busy) primary.run(); }}>
+          {primary.label}{primary.run === onNext && <Icon name="arrow" size={18} className="arrow" />}
+        </button>
+        {onBack && <button type="button" className="qz-back" onClick={onBack}><Icon name="chevron" size={18} className="flip" />Back</button>}
+      </div>
+      {options.length > 1 && <p className="qz-keys" aria-hidden="true">Tip: press {q.kind === 'truefalse' ? 'T or F' : `A to ${LETTERS[options.length - 1]}`} to choose, and Enter to go on.</p>}
+    </section>
+  );
+}
+
+function Result({ done, exam, passMark, headRef, onReview, onRetry, children }: {
+  done: Completed; exam: boolean; passMark: number; headRef: React.RefObject<HTMLDivElement | null>; onReview: () => void; onRetry: () => void; children: ReactNode;
+}) {
+  return (
+    <section className={`qz-card qz-res${done.passed ? ' is-pass' : ' is-fail'}`} ref={headRef} tabIndex={-1} aria-live="polite">
+      {done.passed && <span className="qz-res-peak" aria-hidden="true"><svg viewBox="0 0 120 60"><path d="M4 56 38 18l12 13L70 6l46 50z" /><path className="tip" d="M70 6 58 22h24z" /></svg></span>}
+      <p className="qz-res-k">{exam ? (done.passed ? 'Click bhayo? Bhayo!' : 'Not passed yet') : 'Level finished'}</p>
+      {done.possible > 0 && <p className="qz-res-n"><CountUp to={done.percent} suffix="%" duration={900} /></p>}
+      <p className="qz-res-p">
+        {done.possible > 0 && `${done.earned} of ${done.possible} marks. `}
+        {exam ? (done.passed ? 'You passed, and the next camp is open. Tap a dot above to see every answer explained.' : `You need ${passMark}% to pass. The dots above show which answers were wrong. Go back over this camp’s levels, then try again.`) : 'The next level is open.'}
+      </p>
+      {done.passed && (
+        <span className="qz-stars" aria-label={`${done.stars} of 3 stars`}>
+          {[0, 1, 2].map((i) => <span key={i} className={i < done.stars ? 'on' : ''} style={{ '--i': i } as CSSProperties}><Icon name="star" size={30} /></span>)}
+        </span>
+      )}
+      <div className="qz-acts">
+        {!done.passed && <button type="button" className="btn btn-night" onClick={onRetry}><Icon name="retry" size={18} />Try again</button>}
+        {children}
+        <button type="button" className="btn btn-line" onClick={onReview}>Look at my answers</button>
+        {done.passed && !exam && <button type="button" className="qz-back" onClick={onRetry}><Icon name="retry" size={16} />Try the questions again</button>}
+      </div>
+    </section>
+  );
+}

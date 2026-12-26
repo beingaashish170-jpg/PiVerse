@@ -1,0 +1,157 @@
+/* The quiz: one question at a time, one card that slides in from the side you're moving to.
+   A right answer earns the brand's click moment (a gold "Bhayo!" with sparks); a wrong pick shakes once, then shows the
+   answer. Everything sits on one 46rem column so options, buttons and feedback share one left edge. */
+
+.qz { max-width: 46rem; display: grid; gap: 16px; }
+.qz-top { display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; min-height: 44px; }
+.qz-count { font: 600 1rem/1.2 var(--display); color: var(--quiet); }
+.qz-count b { color: var(--night); font-variant-numeric: tabular-nums; }
+
+/* one dot per question: the open one is wider; colours say answered, right, wrong; the gold peak at the end is "finish" */
+.qz-pips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0; }
+.qz-pip { position: relative; display: grid; place-items: center; width: 26px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: width .32s var(--ease-out); }
+.qz-pip::after { content: ''; width: 10px; height: 10px; border-radius: 999px; background: var(--line); transition: width .32s var(--ease-out), background-color .25s, transform .2s var(--ease-out); }
+.qz-pip.is-now { width: 38px; }
+.qz-pip.is-now::after { width: 26px; box-shadow: 0 0 0 3px rgba(255, 181, 52, .45); }
+.qz-pip.is-answered::after { background: var(--night); }
+.qz-pip.is-right::after { background: var(--ok); }
+.qz-pip.is-wrong::after { background: var(--lali); }
+.qz-pip.is-seen::after, .qz-pip.is-unmarked::after { background: var(--sky-deep); }
+.qz-pip.is-end::after { width: 14px; height: 12px; border-radius: 0; background: var(--glow); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.qz-pip.is-end.is-now::after { width: 18px; height: 15px; box-shadow: none; }
+.qz-pip:active::after { transform: scale(.85); }
+.qz-pip:focus-visible { outline: 3px solid var(--glow); outline-offset: -2px; border-radius: 8px; }
+@media (hover: hover) and (pointer: fine) { .qz-pip:not(.is-now):hover::after { transform: scale(1.25); } }
+.qz-err { margin: 0; }
+
+/* ---- the card */
+.qz-card { position: relative; display: grid; gap: 18px; padding: clamp(20px, 4vw, 32px); border-radius: 28px; border: 1.5px solid var(--line); background: #fff;
+  box-shadow: 0 26px 50px -38px rgba(23, 32, 90, .6); animation: qz-in .36s var(--ease-out); }
+@keyframes qz-in { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 36px)); } }
+.qz-card:focus, .qz-q:focus { outline: none; }
+.qz-card:focus-visible, .qz-q:focus-visible { outline: 3px solid var(--glow); outline-offset: 4px; border-radius: 16px; }
+.qz-q { display: grid; gap: 8px; scroll-margin-top: calc(var(--lx-top, 65px) + 100px); }
+.qz-k { font: 700 .9rem/1.2 var(--display); color: var(--dusk); }
+.qz-k span { color: var(--quiet); font-weight: 600; }
+.qz-prompt { font: 600 clamp(1.12rem, 2.3vw, 1.32rem)/1.5 var(--body); color: var(--night); overflow-wrap: anywhere; }
+.qz-hint { font-size: .92rem; color: var(--quiet); }
+
+.qz-opts { display: grid; gap: 10px; }
+.qz-opts.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qz-opt { position: relative; display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 12px 16px 12px 12px; border-radius: 18px; border: 1.5px solid var(--line); background: #fff; cursor: pointer; line-height: 1.45;
+  transition: border-color .18s, background-color .18s, box-shadow .22s var(--ease-out), transform .16s var(--ease-out); -webkit-tap-highlight-color: transparent; }
+/* the real radio or checkbox covers the whole row: keyboard, screen readers and taps all work on it */
+.qz-opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.qz-opt:active { transform: scale(.985); }
+.qz-opt:has(input:focus-visible) { outline: 3px solid var(--glow); outline-offset: 2px; }
+.qz-opt:has(input:disabled) { cursor: default; }
+.qz-opt:has(input:disabled):active { transform: none; }
+@media (hover: hover) and (pointer: fine) { .qz-opt:not(:has(input:disabled)):hover { border-color: var(--night); } }
+.qz-letter { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--snow); color: var(--night); font: 700 .95rem/1 var(--display);
+  transition: background-color .18s, color .18s, transform .32s var(--ease-pop); }
+.qz-letter .ico { stroke-width: 3; }
+.qz-opt-t { min-width: 0; overflow-wrap: anywhere; }
+.qz-opt.is-picked { border-color: var(--night); background: #F7F6FD; box-shadow: 0 10px 20px -16px rgba(23, 32, 90, .7); }
+.qz-opt.is-picked .qz-letter { background: var(--night); color: var(--glow); transform: scale(1.08); }
+.qz-opt.is-answer { border-color: var(--ok); background: #EEF8F2; }
+.qz-opt.is-answer .qz-letter { background: var(--ok); color: #fff; }
+.qz-opt.is-miss { border-color: #E3A3A7; background: #FDF1F2; }
+.is-fresh .qz-opt.is-miss { animation: qz-shake .42s ease-in-out; } /* only right after checking, not when reviewing */
+.qz-opt.is-miss .qz-letter { background: var(--lali); color: #fff; }
+@keyframes qz-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+
+.qz-input { width: 100%; min-height: 58px; padding: 14px 16px; border-radius: 18px; border: 1.5px solid var(--line); background: #fff; color: var(--night); font: 500 1.12rem/1.5 var(--body); resize: vertical;
+  transition: border-color .18s, box-shadow .2s; }
+.qz-input:focus { outline: none; border-color: var(--night); box-shadow: 0 0 0 4px rgba(255, 181, 52, .45); }
+.qz-input:disabled { background: var(--snow); }
+textarea.qz-input { font-size: 1.02rem; }
+.qz-card.is-wrong .qz-input { border-color: #E3A3A7; }
+.qz-card.is-wrong.is-fresh .qz-input { animation: qz-shake .42s ease-in-out; }
+.qz-card.is-right .qz-input { border-color: var(--ok); }
+
+/* ---- after checking */
+.qz-r { position: relative; display: grid; gap: 6px; padding: 16px 18px; border-radius: 18px; background: var(--snow); }
+.is-fresh .qz-r { animation: qz-r-in .32s var(--ease-out); }
+.qz-r.is-right { background: #EEF8F2; }
+.qz-r.is-wrong { background: #FDF1F2; }
+@keyframes qz-r-in { from { opacity: 0; transform: translateY(-6px); } }
+.qz-r-h { font: 700 1.08rem/1.2 var(--display); }
+.qz-r.is-right .qz-r-h { color: #1F7A51; }
+.qz-r.is-wrong .qz-r-h { color: #A3222A; }
+.qz-r-a { font-weight: 600; }
+.qz-r-a p, .qz-r-a ul { display: inline; }
+.qz-r-x { color: var(--quiet); }
+.qz-stamp { position: absolute; right: 16px; top: -20px; padding: 7px 16px; border-radius: 999px; background: var(--glow); color: var(--night); font: 700 1.02rem/1 var(--display); letter-spacing: -.01em;
+  box-shadow: 0 10px 20px -10px rgba(176, 116, 0, .8); animation: qz-stamp .5s var(--ease-pop) both; }
+@keyframes qz-stamp { from { opacity: 0; transform: scale(.55) rotate(-10deg); } }
+.qz-stamp i { position: absolute; left: 50%; top: 50%; width: 9px; height: 8px; background: var(--glow); clip-path: polygon(50% 0, 100% 100%, 0 100%); opacity: 0; pointer-events: none;
+  animation: qz-spark .7s var(--ease-out) .1s; }
+@keyframes qz-spark {
+  from { opacity: 1; transform: translate(-50%, -50%) rotate(var(--a)) translateY(0) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(-1 * var(--r) - 14px)) scale(.4); }
+}
+
+.qz-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.qz-acts .btn { white-space: normal; text-align: center; line-height: 1.25; }
+.qz-acts .btn:disabled, .qz-acts .btn[aria-disabled] { opacity: .6; cursor: default; transform: none; box-shadow: none; }
+.qz-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--quiet); font: 600 .95rem/1 var(--display); cursor: pointer; }
+.qz .flip { rotate: 180deg; }
+@media (hover: hover) and (pointer: fine) { .qz-back:hover { color: var(--night); } }
+.qz-keys { font-size: .82rem; color: var(--quiet); margin-top: -6px; }
+@media (hover: none), (pointer: coarse) { .qz-keys { display: none; } }
+
+/* ---- summary and the final level's send screen */
+.qz-sum-h { font: 700 clamp(1.3rem, 2.6vw, 1.55rem)/1.2 var(--display); letter-spacing: -.02em; }
+.qz-sum-p { color: var(--quiet); margin-top: -8px; }
+
+/* ---- the final quiz's first screen: the boss of the camp, on night like the final level in the camp list */
+.qz-start { max-width: 46rem; display: grid; justify-items: start; gap: 12px; padding: clamp(24px, 5vw, 40px); border-radius: 30px; background: var(--night) var(--lattice); background-size: 18px 18px; color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 30px 60px -40px rgba(13, 15, 26, .9); animation: qz-in .4s var(--ease-out); position: relative; overflow: hidden; }
+.qz-start::before { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(23, 32, 90, .55), var(--night) 60%); }
+.qz-start > * { position: relative; }
+.qz-start:focus { outline: none; }
+.qz-start-peak { width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; background: var(--glow); color: var(--night); }
+.qz-start-h { font: 700 clamp(1.6rem, 4vw, 2.2rem)/1.1 var(--display); letter-spacing: -.02em; color: #fff; }
+.qz-start-p { font-size: 1.08rem; }
+.qz-start-small { color: var(--quiet-dk); max-width: 52ch; }
+.qz-start .btn { margin-top: 8px; }
+
+/* ---- the result */
+.qz-res { justify-items: start; text-align: left; gap: 10px; overflow: hidden; }
+.qz-res:focus { outline: none; }
+.qz-res.is-pass { border-color: var(--ok); }
+.qz-res-peak { width: 120px; height: 60px; margin-bottom: 4px; }
+.qz-res-peak svg { width: 100%; height: 100%; overflow: visible; }
+.qz-res-peak path { fill: var(--night); }
+.qz-res-peak .tip { fill: var(--glow); transform-box: fill-box; transform-origin: 50% 0; animation: qz-tip .6s var(--ease-pop) .35s both; }
+@keyframes qz-tip { from { transform: scale(0); } }
+.qz-res-k { font: 700 1.05rem/1.2 var(--display); color: var(--dusk); }
+.qz-res.is-pass .qz-res-k { color: #1F7A51; }
+.qz-res-n { font: 700 clamp(3rem, 10vw, 4.6rem)/1 var(--display); letter-spacing: -.04em; color: var(--night); font-variant-numeric: tabular-nums; }
+.qz-res.is-fail .qz-res-n { color: var(--quiet); }
+.qz-res-p { color: var(--quiet); max-width: 52ch; }
+.qz-stars { display: inline-flex; gap: 8px; margin: 4px 0 6px; color: rgba(23, 32, 90, .16); }
+.qz-stars > span { display: grid; animation: qz-star .45s var(--ease-pop) calc(.55s + var(--i) * .14s) both; }
+.qz-stars .on { color: #C98200; }
+.qz-stars .on .ico { fill: var(--glow); }
+@keyframes qz-star { from { opacity: 0; transform: scale(.3) rotate(-25deg); } }
+.qz-res .qz-acts { margin-top: 8px; }
+
+@media (max-width: 600px) {
+  .qz-card { border-radius: 22px; gap: 16px; }
+  .qz-opt { min-height: 56px; gap: 12px; }
+  .qz-letter { width: 32px; height: 32px; border-radius: 10px; }
+  .qz-pip { width: 24px; }
+  .qz-pip.is-now { width: 34px; }
+  .qz-acts .btn { flex: 1 1 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qz-card, .qz-start, .qz-r { animation: fade-in .2s linear; }
+  .qz-opt.is-miss, .qz-card.is-wrong .qz-input { animation: none; }
+  .qz-stamp { animation: none; }
+  .qz-stamp i { display: none; }
+  .qz-res-peak .tip, .qz-stars > span { animation: none; }
+  .qz-pip, .qz-pip::after, .qz-letter, .qz-opt { transition: background-color .2s, border-color .2s; }
+  .qz-opt.is-picked .qz-letter { transform: none; }
+}

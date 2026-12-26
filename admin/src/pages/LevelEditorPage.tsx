@@ -178,7 +178,7 @@ function Editor({ nodeId }: { nodeId: string }) {
           <h1>{info.code} {info.title}</h1>
           <p>{info.final
             ? 'The final level of this chapter. Add the questions students must pass (70%) to open the next camp: any mix of question types.'
-            : `A level for this topic: notes, pictures, videos, formulas, worked examples and a few practice questions.`}
+            : 'A level for this topic. Students see it in three parts: videos under Watch, questions under Quiz (one at a time), and everything else under Read, in the order you put it here.'}
             {!canEdit && ' You can read and publish it; an admin or editor changes it.'}</p>
         </div>
         <div className="row-actions">

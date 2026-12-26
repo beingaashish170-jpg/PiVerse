@@ -49,7 +49,10 @@ function createS3Storage(s3: NonNullable<Env['media']['s3']>): Storage {
   const sdk = Promise.all([import('@aws-sdk/client-s3'), import('@aws-sdk/s3-request-presigner')]).then(([c, p]) => ({
     ...c, getSignedUrl: p.getSignedUrl,
     client: new c.S3Client({ endpoint: s3.endpoint, region: s3.region, forcePathStyle: Boolean(s3.endpoint), credentials: { accessKeyId: s3.accessKey, secretAccessKey: s3.secretKey } }),
-  }));
+  }), (cause: unknown) => {
+    // stops the server at start with a plain message instead of a module-resolution stack trace
+    throw new Error('S3_BUCKET is set, but the S3 packages are not installed. Run "npm run setup" in the project folder, then start again.', { cause });
+  });
   return {
     async put(key, tempPath, mime, size) {
       const { client, PutObjectCommand } = await sdk;
