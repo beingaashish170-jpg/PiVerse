@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Block } from '../../features/learning/content';
 import { exampleSteps } from '../../features/learning/levelParts';
+import type { GuideId } from '../../features/auth/types';
 import Icon from '../app/Icon';
+import { guideOf } from '../illustrations/studentIds';
 import MathText from './MathText';
+import { GuideHead } from './Trail';
 import RichText from './RichText';
 
 type Props = {
@@ -10,10 +13,11 @@ type Props = {
   blocks: Block[];
   /** Turns an uploaded file's id into a link the browser can load. */
   media: (id: string) => string;
+  /** The student's guide: notes are things the guide tells them. */
+  guide: GuideId;
 };
 
-const TONE = { tip: 'Tip', remember: 'Remember', warning: 'Careful' } as const;
-const TONE_ICON = { tip: 'info', remember: 'star', warning: 'info' } as const;
+const TONE = { remember: 'Remember this', warning: 'Careful here' } as const;
 
 /** The level's contents list, from its headings: any number, at three depths. The one you're reading is marked. */
 export function Contents({ blocks }: { blocks: Block[] }) {
@@ -76,7 +80,8 @@ function Example({ title, text }: { title: string; text: string }) {
 }
 
 /** Everything a teacher wrote for reading, in order, sized to the screen whatever its length. */
-export default function LevelContent({ blocks, media }: Props) {
+export default function LevelContent({ blocks, media, guide }: Props) {
+  const who = guideOf(guide).title;
   return (
     <div className="lv-flow">
       {blocks.map((b) => {
@@ -89,9 +94,10 @@ export default function LevelContent({ blocks, media }: Props) {
             return <div key={b.id} className="lv-text"><RichText text={b.text} /></div>;
           case 'note':
             return (
+              // the guide says it: their face, and a speech bubble
               <aside key={b.id} className={`lv-note is-${b.tone}`}>
-                <span className="lv-note-i" aria-hidden="true"><Icon name={TONE_ICON[b.tone]} size={18} /></span>
-                <div><b className="lv-note-k">{TONE[b.tone]}</b><RichText text={b.text} /></div>
+                <GuideHead id={guide} className="lv-note-me" />
+                <div className="lv-note-say"><b className="lv-note-k">{b.tone === 'tip' ? `${who}’s tip` : `${who}: ${TONE[b.tone]}`}</b><RichText text={b.text} /></div>
               </aside>
             );
           case 'example':

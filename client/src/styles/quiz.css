@@ -7,21 +7,6 @@
 .qz-count { font: 600 1rem/1.2 var(--display); color: var(--quiet); }
 .qz-count b { color: var(--night); font-variant-numeric: tabular-nums; }
 
-/* one dot per question: the open one is wider; colours say answered, right, wrong; the gold peak at the end is "finish" */
-.qz-pips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0; }
-.qz-pip { position: relative; display: grid; place-items: center; width: 26px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: width .32s var(--ease-out); }
-.qz-pip::after { content: ''; width: 10px; height: 10px; border-radius: 999px; background: var(--line); transition: width .32s var(--ease-out), background-color .25s, transform .2s var(--ease-out); }
-.qz-pip.is-now { width: 38px; }
-.qz-pip.is-now::after { width: 26px; box-shadow: 0 0 0 3px rgba(255, 181, 52, .45); }
-.qz-pip.is-answered::after { background: var(--night); }
-.qz-pip.is-right::after { background: var(--ok); }
-.qz-pip.is-wrong::after { background: var(--lali); }
-.qz-pip.is-seen::after, .qz-pip.is-unmarked::after { background: var(--sky-deep); }
-.qz-pip.is-end::after { width: 14px; height: 12px; border-radius: 0; background: var(--glow); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.qz-pip.is-end.is-now::after { width: 18px; height: 15px; box-shadow: none; }
-.qz-pip:active::after { transform: scale(.85); }
-.qz-pip:focus-visible { outline: 3px solid var(--glow); outline-offset: -2px; border-radius: 8px; }
-@media (hover: hover) and (pointer: fine) { .qz-pip:not(.is-now):hover::after { transform: scale(1.25); } }
 .qz-err { margin: 0; }
 
 /* ---- the card */
@@ -141,8 +126,6 @@ textarea.qz-input { font-size: 1.02rem; }
   .qz-card { border-radius: 22px; gap: 16px; }
   .qz-opt { min-height: 56px; gap: 12px; }
   .qz-letter { width: 32px; height: 32px; border-radius: 10px; }
-  .qz-pip { width: 24px; }
-  .qz-pip.is-now { width: 34px; }
   .qz-acts .btn { flex: 1 1 auto; }
 }
 
@@ -152,6 +135,6 @@ textarea.qz-input { font-size: 1.02rem; }
   .qz-stamp { animation: none; }
   .qz-stamp i { display: none; }
   .qz-res-peak .tip, .qz-stars > span { animation: none; }
-  .qz-pip, .qz-pip::after, .qz-letter, .qz-opt { transition: background-color .2s, border-color .2s; }
+  .qz-letter, .qz-opt { transition: background-color .2s, border-color .2s; }
   .qz-opt.is-picked .qz-letter { transform: none; }
 }

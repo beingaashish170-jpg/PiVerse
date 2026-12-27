@@ -4,6 +4,7 @@ import AppShell from '../../components/app/AppShell';
 import Icon from '../../components/app/Icon';
 import LevelPlayer from '../../components/learning/LevelPlayer';
 import { apiBase } from '../../features/auth/client';
+import { useAuth } from '../../features/auth';
 import { ApiError } from '../../features/auth/types';
 import { learn, type Completed, type LevelView } from '../../features/learning/content';
 
@@ -19,6 +20,7 @@ export default function LevelRoute() {
 function LevelPage() {
   const { subject = '', levelId = '' } = useParams();
   const nav = useNavigate();
+  const { user } = useAuth();
   const [level, setLevel] = useState<LevelView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,12 +59,9 @@ function LevelPage() {
     <AppShell>
       <div className="lp lv">
         <Link className="lp-back" to={camp}><Icon name="chevron" size={18} className="flip" />Camp {level.chapter.code} · {level.chapter.title}</Link>
-        <header className="lp-head">
-          <h1 className="lp-h1"><span className="lp-code">{level.code}</span> {level.title}</h1>
-          <p className="lp-sub">{level.final ? `The final level of camp ${level.chapter.code}. Pass it to open the next camp.` : `${level.subject.name} · Camp ${level.chapter.code}`}
-            {level.progress?.passed && (level.final ? ` You’ve passed this before: ${level.progress.percent}%.` : ' You’ve finished this level before.')}</p>
-        </header>
-        <LevelPlayer doc={level.doc} final={level.final} passMark={level.passMark ?? 70} media={media}
+        <LevelPlayer doc={level.doc} guide={user?.profile.guide ?? 'gurung'} name={user?.name.split(' ')[0] ?? ''}
+          head={{ code: level.code, title: level.title, sub: <>{level.final ? `The final level of camp ${level.chapter.code}.` : `${level.subject.name} · Camp ${level.chapter.code}, ${level.chapter.title}`}
+            {level.progress?.passed && (level.final ? ` You’ve passed it before: ${level.progress.percent}%.` : ' You’ve finished it before.')}</> }} final={level.final} passMark={level.passMark ?? 70} media={media}
           check={(id, a) => learn.check(levelId, id, a)} finish={(answers) => learn.complete(levelId, answers)} after={after} />
       </div>
     </AppShell>

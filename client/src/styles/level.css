@@ -72,10 +72,6 @@ a.cp-row:active { transform: scale(.99); }
 .lv-flow p, .lv-flow li { overflow-wrap: anywhere; }
 
 .lv-note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 18px; border-radius: 18px; background: #E8F1FD; }
-.lv-note-i { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--dusk); margin-top: 2px; }
-.lv-note.is-remember .lv-note-i { color: #B07400; }
-.lv-note.is-remember .lv-note-i .ico { fill: var(--glow); }
-.lv-note.is-warning .lv-note-i { color: #A3222A; }
 .lv-note-k { display: block; }
 .lv-note.is-remember { background: #FFF2D9; }
 .lv-note.is-warning { background: #FDEDEE; }
@@ -142,43 +138,6 @@ a.cp-row:active { transform: scale(.99); }
 .lx-next-read:empty { display: none; }
 .lx-preview-note { color: var(--quiet); font-size: .95rem; }
 
-/* ---- where to start: two real previews, the level's first video and its sections */
-.lx-choose { max-width: 58rem; }
-.lx-choose-h { font-size: clamp(1.35rem, 2.6vw, 1.7rem); line-height: 1.2; }
-.lx-choose-p { color: var(--quiet); margin-top: 6px; max-width: 46ch; }
-.lx-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
-.lx-card { display: grid; gap: 14px; align-content: start; padding: 12px 12px 18px; border-radius: 28px; border: 1.5px solid var(--line); background: #fff; color: var(--night); text-align: left; cursor: pointer; font: inherit;
-  transition: transform .22s var(--ease-out), border-color .2s, box-shadow .25s var(--ease-out); -webkit-tap-highlight-color: transparent; animation: card-in .45s var(--ease-out) both; }
-.lx-card.is-read { animation-delay: .06s; }
-@keyframes card-in { from { opacity: 0; transform: translateY(14px); } }
-.lx-card:active { transform: scale(.98); }
-.lx-card:focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; }
-@media (hover: hover) and (pointer: fine) {
-  .lx-card:hover { transform: translateY(-4px); border-color: var(--night); box-shadow: 0 22px 40px -28px rgba(23, 32, 90, .75); }
-  .lx-card:hover .lx-play { transform: scale(1.1); }
-  .lx-card:hover .lx-page { transform: rotate(-1.2deg) translateY(-2px); }
-}
-.lx-thumb { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, #26307A, var(--night) 70%); }
-.lx-thumb::before { content: ''; position: absolute; inset: 0; background: var(--lattice); background-size: 18px 18px; opacity: .18; }
-.lx-thumb::after { content: ''; position: absolute; inset: auto 0 0; height: 55%; background: linear-gradient(transparent, rgba(13, 15, 26, .7)); }
-.lx-thumb > * { z-index: 1; }
-.lx-thumb-n { position: absolute; left: 14px; top: 14px; font: 700 .8rem/1 var(--display); padding: 6px 10px; border-radius: 999px; background: rgba(13, 15, 26, .55); color: var(--glow); }
-.lx-thumb-t { position: absolute; left: 16px; right: 16px; bottom: 14px; font: 700 1.05rem/1.25 var(--display); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lx-play { position: absolute; inset: 0; margin: auto; width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; background: var(--glow); color: var(--night); box-shadow: 0 12px 26px -8px rgba(0, 0, 0, .5); transition: transform .3s var(--ease-pop); }
-.lx-play .ico { fill: currentColor; margin-left: 3px; }
-.lx-page { display: flex; flex-direction: column; gap: 8px; aspect-ratio: 16 / 9; padding: 18px 22px; border-radius: 20px; overflow: hidden; background: var(--snow) var(--lattice-soft); background-size: 18px 18px; transition: transform .35s var(--ease-out); }
-.lx-page-h { font: 600 .98rem/1.25 var(--display); color: var(--night); padding: 5px 10px; border-radius: 10px; background: #fff; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lx-page-h:first-child { font-size: 1.08rem; background: var(--night); color: #fff; }
-.lx-page-more { font: 600 .82rem/1 var(--display); color: var(--quiet); padding-left: 4px; }
-.lx-page-lines { display: grid; gap: 6px; margin-top: auto; }
-.lx-page-lines i { display: block; height: 7px; border-radius: 4px; background: rgba(23, 32, 90, .12); }
-.lx-page-lines i:nth-child(2) { width: 82%; }
-.lx-page-lines i:nth-child(3) { width: 56%; }
-.lx-card-t { display: grid; gap: 2px; padding: 0 8px; }
-.lx-card-t b { font: 700 1.3rem/1.2 var(--display); letter-spacing: -.02em; }
-.lx-card-t span { color: var(--quiet); font-size: .95rem; }
-.lx-skip { margin-top: 14px; }
-
 /* ---- Watch: the player, and the list of videos beside it when there are several */
 .lx-watch { display: grid; gap: 18px; align-items: start; }
 @media (min-width: 1040px) {
@@ -207,20 +166,6 @@ a.cp-row:active { transform: scale(.99); }
 /* the admin panel's preview: no top bar, so a little less space above */
 .lv.is-preview { padding-top: 20px; --lx-top: 0px; }
 
-@media (max-width: 720px) {
-  .lx-cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .lx-card { grid-template-columns: 132px minmax(0, 1fr); align-items: center; padding: 10px; border-radius: 22px; gap: 14px; }
-  .lx-thumb, .lx-page { border-radius: 14px; }
-  .lx-page { padding: 10px; gap: 5px; }
-  .lx-page-h { font-size: .72rem !important; padding: 3px 6px; border-radius: 6px; }
-  .lx-page-h:nth-child(n + 3), .lx-page-more { display: none; }
-  .lx-page-lines i { height: 5px; }
-  .lx-play { width: 44px; height: 44px; }
-  .lx-thumb-n, .lx-thumb-t { display: none; }
-  .lx-play .ico { width: 20px; height: 20px; }
-  .lx-card-t { padding: 0; }
-  .lx-card-t b { font-size: 1.12rem; }
-}
 @media (max-width: 600px) {
   .lp { padding-top: 16px; }
   .lx-tab { min-height: 52px; gap: 7px; font-size: .95rem; }
@@ -231,9 +176,8 @@ a.cp-row:active { transform: scale(.99); }
   .lv-flow { font-size: 1.02rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cp-row, .lx-mark, .lx-card, .lx-page, .lx-play, .lx-item { transition: none; }
-  .lx-panel:not([hidden]), .lx-card, .lv-step, .lv-step-end { animation: fade-in .2s linear; }
+  .cp-row, .lx-mark, .lx-item { transition: none; }
+  .lx-panel:not([hidden]), .lv-step, .lv-step-end { animation: fade-in .2s linear; }
   .lx-tick { animation: none; }
-  .lx-card:hover, .lx-card:hover .lx-page, .lx-card:hover .lx-play { transform: none; }
 }
 @keyframes fade-in { from { opacity: 0; } }

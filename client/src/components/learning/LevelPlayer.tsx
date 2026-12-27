@@ -1,12 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import type { GuideId } from '../../features/auth/types';
 import type { Answer, Checked, Completed, LevelDoc } from '../../features/learning/content';
+import { FORK, greeting, partLine } from '../../features/learning/guideTalk';
 import { readingMinutes, splitLevel, type Part } from '../../features/learning/levelParts';
 import Icon from '../app/Icon';
+import { GuideLine, LevelScene, ReadTrail, TrailFork } from './Trail';
 import LevelContent, { Contents } from './LevelContent';
 import QuizRunner from './QuizRunner';
 import WatchPanel from './WatchPanel';
 
 type Props = {
+  /** the level's title and the line under it, shown on its banner */
+  head: { code: string; title: string; sub: ReactNode };
+  /** the student's guide and first name: the guide walks the level with them */
+  guide: GuideId;
+  name: string;
   doc: LevelDoc;
   final: boolean;
   passMark: number;
@@ -23,7 +31,7 @@ const NAMES: Record<Part, string> = { watch: 'Watch', read: 'Read', quiz: 'Quiz'
  * Inside a level: watch the videos, read the lesson (with its pictures), then the quiz. Students choose whether to start
  * by watching or reading, and can switch between the parts any time; each part keeps its place.
  */
-export default function LevelPlayer({ doc, final, passMark, media, check, finish, after }: Props) {
+export default function LevelPlayer({ head, guide, name, doc, final, passMark, media, check, finish, after }: Props) {
   const { videos, read, questions, parts } = splitLevel(doc);
   const both = parts.includes('watch') && parts.includes('read');
   // a final level opens on its quiz; a level with videos and reading asks where to start; otherwise its first part
@@ -34,6 +42,7 @@ export default function LevelPlayer({ doc, final, passMark, media, check, finish
   const scrollAt = useRef<Partial<Record<Part, number>>>({});
   const anchor = useRef<HTMLDivElement>(null); // not sticky, so it measures where the switcher sits in the page
   const readEnd = useRef<HTMLDivElement>(null);
+  const readBody = useRef<HTMLElement>(null);
   const shown = part && parts.includes(part) ? part : parts[0] ?? null; // the editor can remove a part while previewing
 
   const mark = (p: Part) => setSeen((s) => (s.has(p) ? s : new Set(s).add(p)));
@@ -67,7 +76,9 @@ export default function LevelPlayer({ doc, final, passMark, media, check, finish
     return r;
   }
 
-  if (parts.length === 0) return <p className="lp-wait">Nothing in this level yet.</p>;
+  const facts = { code: head.code, final, videos: videos.length, minutes: read.length ? readingMinutes(read) : 0, questions: questions.length, passMark, examples: read.filter((b) => b.type === 'example').length };
+  const scene = <LevelScene guide={guide} title={head.title} code={head.code} sub={head.sub} greeting={greeting(name || null, facts)} facts={facts} high={final} />;
+  if (parts.length === 0) return <>{scene}<p className="lp-wait">Nothing in this level yet.</p></>;
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!shown || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
@@ -95,6 +106,7 @@ export default function LevelPlayer({ doc, final, passMark, media, check, finish
 
   return (
     <div className="lx">
+      {scene}
       <div ref={anchor} />
       {shown && !choosing && parts.length > 1 && (
         <div className="lx-trail">
@@ -110,21 +122,23 @@ export default function LevelPlayer({ doc, final, passMark, media, check, finish
           </div>
         </div>
       )}
-      {choosing && <Chooser videos={videos} read={read} quiz={questions.length} minutes={readingMinutes(read)} onPick={(p) => open(p, true)} />}
+      {choosing && <Chooser guide={guide} videos={videos} read={read} quiz={questions.length} minutes={readingMinutes(read)} onPick={(p) => open(p, true)} />}
 
       {!choosing && parts.map((p) => (
         <section key={p} id={`lx-panel-${p}`} className={`lx-panel is-${p}`} role={parts.length > 1 ? 'tabpanel' : undefined} aria-labelledby={parts.length > 1 ? `lx-tab-${p}` : undefined} hidden={p !== shown}>
+          {p !== 'quiz' && <GuideLine id={guide}>{partLine(p, facts)}</GuideLine>}
           {p === 'watch' && <WatchPanel videos={videos} media={media} active={shown === 'watch'} onAllWatched={() => mark('watch')} next={nextButton('watch')} />}
           {p === 'read' && (
             <div className="lv-grid">
               <Contents blocks={read} />
-              <article className="lv-body">
-                <LevelContent blocks={read} media={media} />
+              <article className="lv-body" ref={readBody}>
+                <ReadTrail guide={guide} body={readBody} active={shown === 'read'} />
+                <LevelContent blocks={read} media={media} guide={guide} />
                 <div className="lx-next lx-next-read" ref={readEnd}>{nextButton('read')}</div>
               </article>
             </div>
           )}
-          {p === 'quiz' && <QuizRunner questions={questions} mode={final ? 'exam' : 'practice'} passMark={passMark} check={check} finish={finishNow} after={after} />}
+          {p === 'quiz' && <QuizRunner guide={guide} line={partLine('quiz', facts)} questions={questions} mode={final ? 'exam' : 'practice'} passMark={passMark} check={check} finish={finishNow} after={after} />}
         </section>
       ))}
     </div>
@@ -148,38 +162,21 @@ function FinishHere({ onFinish }: { onFinish: () => Promise<unknown> }) {
   );
 }
 
-/** Where to start: real previews of the level's first video and its sections, not just two labels. */
-function Chooser({ videos, read, quiz, minutes, onPick }: {
-  videos: ReturnType<typeof splitLevel>['videos']; read: ReturnType<typeof splitLevel>['read']; quiz: number; minutes: number; onPick: (p: Part) => void;
+/** Where to start: a fork in the trail, a signpost for each way in, previews of what's down each path. */
+function Chooser({ guide, videos, read, quiz, minutes, onPick }: {
+  guide: GuideId; videos: ReturnType<typeof splitLevel>['videos']; read: ReturnType<typeof splitLevel>['read']; quiz: number; minutes: number; onPick: (p: Part) => void;
 }) {
-  const v = videos[0];
-  const heads = read.filter((b) => b.type === 'heading').map((b) => ('text' in b ? b.text : '')).slice(0, 4);
+  const heads = read.filter((b) => b.type === 'heading').map((b) => ('text' in b ? b.text : ''));
   const pictures = read.filter((b) => b.type === 'image').length;
-  const more = read.filter((b) => b.type === 'heading').length - heads.length;
   return (
-    <section className="lx-choose" aria-labelledby="lx-choose-h">
-      <h2 id="lx-choose-h" className="lx-choose-h">How do you want to start?</h2>
-      <p className="lx-choose-p">Both teach the same lesson. You can switch between them any time{quiz ? ', then try the quiz' : ''}.</p>
-      <div className="lx-cards">
-        <button type="button" className="lx-card is-watch" onClick={() => onPick('watch')}>
-          {/* nothing is downloaded until the student picks: phones on mobile data, and no request to YouTube before they choose it */}
-          <span className="lx-thumb" aria-hidden="true">
-            {videos.length > 1 && <span className="lx-thumb-n">{videos.length} videos</span>}
-            {v?.caption && <span className="lx-thumb-t">{v.caption}</span>}
-            <span className="lx-play"><Icon name="play" size={26} /></span>
-          </span>
-          <span className="lx-card-t"><b>Watch first</b><span>{videos.length} {videos.length === 1 ? 'video' : 'videos'}{v?.caption ? ` · ${v.caption}` : ''}</span></span>
-        </button>
-        <button type="button" className="lx-card is-read" onClick={() => onPick('read')}>
-          <span className="lx-page" aria-hidden="true">
-            {heads.length ? heads.map((h, i) => <span key={i} className="lx-page-h">{h}</span>) : <span className="lx-page-h">The lesson</span>}
-            {more > 0 && <span className="lx-page-more">+{more} more</span>}
-            <span className="lx-page-lines"><i /><i /><i /></span>
-          </span>
-          <span className="lx-card-t"><b>Read first</b><span>{minutes} min read{pictures ? ` · ${pictures} ${pictures === 1 ? 'picture' : 'pictures'}` : ''}</span></span>
-        </button>
-      </div>
-      {quiz > 0 && <button type="button" className="lv-linkbtn lx-skip" onClick={() => onPick('quiz')}>Know it already? Go straight to the quiz<Icon name="arrow" size={16} /></button>}
-    </section>
+    <TrailFork guide={guide} line={FORK} onPick={onPick}
+      signs={[
+        { part: 'watch', title: 'Watch first', detail: `${videos.length} ${videos.length === 1 ? 'video' : 'videos'}`,
+          preview: <>{videos.slice(0, 3).map((v, i) => <span key={v.id} className="tf-row"><Icon name="play" size={13} />{v.caption || `Video ${i + 1}`}</span>)}{videos.length > 3 && <span className="tf-more">+{videos.length - 3} more</span>}</> },
+        { part: 'read', title: 'Read first', detail: `${minutes} min read${pictures ? ` · ${pictures} ${pictures === 1 ? 'picture' : 'pictures'}` : ''}`,
+          // the first heading is usually the level's own title, so the sections start after it (when there are any)
+          preview: <>{(heads.length > 1 ? heads.slice(1, 4) : [heads[0] ?? 'The lesson']).map((h, i) => <span key={i} className="tf-row">{h}</span>)}{heads.length > 4 && <span className="tf-more">+{heads.length - 4} more</span>}</> },
+      ]}
+      skip={quiz > 0 ? <button type="button" className="lv-linkbtn tf-skip" onClick={() => onPick('quiz')}>Know it already? Go straight to the bridge (the quiz)<Icon name="arrow" size={16} /></button> : undefined} />
   );
 }

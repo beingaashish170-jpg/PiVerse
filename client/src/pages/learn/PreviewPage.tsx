@@ -34,12 +34,9 @@ export default function PreviewPage() {
 
   return (
     <div className="lp lv is-preview">
-      <header className="lp-head">
-        <p className="lp-sub">{level.chapter}</p>
-        <h1 className="lp-h1"><span className="lp-code">{level.code}</span> {level.title}</h1>
-      </header>
-      {doc.blocks.length === 0 ? <p className="lp-wait">Nothing in this level yet. Add a block in the editor and it appears here.</p> : (
-        <LevelPlayer doc={doc} final={level.final} passMark={70} media={media}
+      {doc.blocks.length === 0 ? <><h1 className="lp-h1"><span className="lp-code">{level.code}</span> {level.title}</h1><p className="lp-wait">Nothing in this level yet. Add a block in the editor and it appears here.</p></> : (
+        // students see their own guide and name here; the preview shows the first guide
+        <LevelPlayer doc={doc} guide="gurung" name="" head={{ code: level.code, title: level.title, sub: level.chapter }} final={level.final} passMark={70} media={media}
           check={(id, a) => {
             const q = questions.find((x) => x.id === id);
             return q ? Promise.resolve(checkLocally(q.question, a)) : Promise.reject(new Error('That question was removed in the editor.'));

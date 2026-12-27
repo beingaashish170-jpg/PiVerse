@@ -124,11 +124,12 @@ function Madhesi() {
 
 const DRAW: Record<StudentId, () => ReactElement> = { gurung: Gurung, bahun: Bahun, newar: Newar, madhesi: Madhesi };
 
-export function Student({ id, className = '' }: { id: StudentId; className?: string }) {
+/** `head`: only the head and shoulders, for a round avatar beside speech (the guide's tips in a level). */
+export function Student({ id, className = '', head = false }: { id: StudentId; className?: string; head?: boolean }) {
   const Draw = DRAW[id];
   return (
-    <svg className={`character st-${id} ${className}`} viewBox="0 0 120 230" aria-hidden="true">
-      <ellipse cx="60" cy="223" rx="34" ry="5" className="ch-shadow" />
+    <svg className={`character st-${id} ${className}`} viewBox={head ? '22 12 76 76' : '0 0 120 230'} aria-hidden="true">
+      {!head && <ellipse cx="60" cy="223" rx="34" ry="5" className="ch-shadow" />}
       <Draw />
     </svg>
   );

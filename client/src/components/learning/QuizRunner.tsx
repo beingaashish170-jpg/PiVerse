@@ -1,11 +1,18 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import type { GuideId } from '../../features/auth/types';
 import type { Answer, Checked, Completed, FullQuestion } from '../../features/learning/content';
+import { reaction } from '../../features/learning/guideTalk';
 import { answered, type QuestionBlock } from '../../features/learning/levelParts';
 import Icon from '../app/Icon';
 import { CountUp } from '../landingpage/ui';
 import RichText from './RichText';
+import { GuideFigure, type Mood } from './Trail';
 
 type Props = {
+  /** the student's guide, who walks the bridge with them */
+  guide: GuideId;
+  /** what the guide says before the first answer */
+  line: string;
   questions: QuestionBlock[];
   /** practice: each answer is checked before the next question. exam (a final level): marked together at the end. */
   mode: 'practice' | 'exam';
@@ -21,7 +28,7 @@ const LETTERS = 'ABCDEFGH';
 const SPARKS = [[-80, 34], [-38, 42], [0, 38], [40, 44], [82, 34], [-120, 26], [120, 28], [180, 22]] as const;
 
 /** A level's questions, one at a time, with a moment for each answer. */
-export default function QuizRunner({ questions, mode, passMark, check, finish, after }: Props) {
+export default function QuizRunner({ guide, line, questions, mode, passMark, check, finish, after }: Props) {
   const exam = mode === 'exam';
   const n = questions.length;
   const [started, setStarted] = useState(!exam);
@@ -32,6 +39,7 @@ export default function QuizRunner({ questions, mode, passMark, check, finish, a
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Completed | null>(null);
+  const [said, setSaid] = useState<{ id: string; right: boolean } | null>(null); // the guide's reaction to the answer just checked
   const head = useRef<HTMLDivElement>(null);
   const first = useRef(true);
 
@@ -47,13 +55,17 @@ export default function QuizRunner({ questions, mode, passMark, check, finish, a
     if (top < cover + 8) window.scrollTo({ top: window.scrollY + top - cover - 16, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }, [at, started, done]);
 
-  const go = (i: number) => { setDir(i >= at ? 1 : -1); setAt(Math.max(0, Math.min(n, i))); setError(null); };
+  const go = (i: number) => { setDir(i >= at ? 1 : -1); setAt(Math.max(0, Math.min(n, i))); setError(null); setSaid(null); };
   const setAnswer = (id: string, a: Answer) => setAnswers((s) => ({ ...s, [id]: a }));
   const fail = (e: unknown, fallback: string) => setError(e instanceof Error && e.message ? e.message : fallback);
 
   async function checkOne(id: string) {
     setBusy(true);
-    try { const r = await check(id, answers[id] ?? ''); setResults((s) => ({ ...s, [id]: r })); }
+    try {
+      const r = await check(id, answers[id] ?? '');
+      setResults((s) => ({ ...s, [id]: r }));
+      if (r.correct !== null) setSaid({ id, right: r.correct });
+    }
     catch (e) { fail(e, 'That answer couldn’t be checked. Please try again.'); }
     setBusy(false);
   }
@@ -91,18 +103,13 @@ export default function QuizRunner({ questions, mode, passMark, check, finish, a
   return (
     <div className="qz">
       <div className="qz-top">
-        <p className="qz-count">{cur < n ? <>Question <b>{at + 1}</b> of {n}</> : exam && !done ? 'Check and send' : done ? 'Your result' : 'All done'}</p>
-        <ol className="qz-pips" aria-label="Questions">
-          {questions.map((q, i) => (
-            <li key={q.id}>
-              <button type="button" className={`qz-pip is-${state(q)}${i === cur ? ' is-now' : ''}`} onClick={() => go(i)}
-                aria-label={`Question ${i + 1}: ${{ right: 'right', wrong: 'wrong', seen: 'model answer shown', unmarked: 'not marked', answered: 'answered', empty: 'no answer yet' }[state(q)]}`}
-                aria-current={i === cur ? 'step' : undefined} />
-            </li>
-          ))}
-          <li><button type="button" className={`qz-pip is-end${cur === n ? ' is-now' : ''}`} onClick={() => go(n)} aria-label={exam ? 'Check and send' : 'Finish'} /></li>
-        </ol>
+        <p className="qz-count">{cur < n ? <>Question <b>{cur + 1}</b> of {n}</> : exam && !done ? 'Check and send' : done ? 'Your result' : 'All done'}</p>
       </div>
+      <Bridge guide={guide} n={n} cur={cur} exam={exam} done={done}
+        states={questions.map(state)} onGo={go}
+        say={said && questions[cur]?.id === said.id ? reaction(said.right, cur) : done ? (done.passed ? (exam ? 'Bhayo! We made it across.' : 'Bhayo! Level done.') : 'We’ll cross it next time. Go back over the camp, then try again.')
+          : cur === n ? (exam ? 'Send them when you’re ready.' : 'Finish the level from here.') : cur === 0 && !Object.keys(answers).length ? line : null}
+        mood={done ? (done.passed ? 'cheer' : 'think') : said && questions[cur]?.id === said.id ? (said.right ? 'cheer' : 'think') : 'idle'} />
 
       {error && <p className="lp-err qz-err" role="alert">{error}</p>}
 
@@ -118,7 +125,7 @@ export default function QuizRunner({ questions, mode, passMark, check, finish, a
           {exam ? (
             <>
               <h2 className="qz-sum-h">{unanswered ? `${unanswered} ${unanswered === 1 ? 'question has' : 'questions have'} no answer yet` : 'Every question has an answer'}</h2>
-              <p className="qz-sum-p">{unanswered ? 'Questions with no answer count as wrong. Tap a dot above to go back to any question.' : 'Tap a dot above to look at any answer again, or send them now.'}</p>
+              <p className="qz-sum-p">{unanswered ? 'Questions with no answer count as wrong. Tap a plank on the bridge to go back to any question.' : 'Tap a plank on the bridge to look at any answer again, or send them now.'}</p>
             </>
           ) : (
             <>
@@ -253,7 +260,7 @@ function Result({ done, exam, passMark, headRef, onReview, onRetry, children }: 
       {done.possible > 0 && <p className="qz-res-n"><CountUp to={done.percent} suffix="%" duration={900} /></p>}
       <p className="qz-res-p">
         {done.possible > 0 && `${done.earned} of ${done.possible} marks. `}
-        {exam ? (done.passed ? 'You passed, and the next camp is open. Tap a dot above to see every answer explained.' : `You need ${passMark}% to pass. The dots above show which answers were wrong. Go back over this camp’s levels, then try again.`) : 'The next level is open.'}
+        {exam ? (done.passed ? 'You passed, and the next camp is open. Tap a plank on the bridge to see every answer explained.' : `You need ${passMark}% to pass. The planks on the bridge show which answers were wrong. Go back over this camp’s levels, then try again.`) : 'The next level is open.'}
       </p>
       {done.passed && (
         <span className="qz-stars" aria-label={`${done.stars} of 3 stars`}>
@@ -267,5 +274,61 @@ function Result({ done, exam, passMark, headRef, onReview, onRetry, children }: 
         {done.passed && !exam && <button type="button" className="qz-back" onClick={onRetry}><Icon name="retry" size={16} />Try the questions again</button>}
       </div>
     </section>
+  );
+}
+
+const LABEL = { right: 'right', wrong: 'wrong', seen: 'model answer shown', unmarked: 'not marked', answered: 'answered', empty: 'no answer yet' } as const;
+
+/**
+ * The questions as a suspension bridge across a gorge, like the footbridges of the hills: a plank for each question,
+ * the far side is the end. The guide walks to the plank you're on and reacts to each answer; planks show how it went.
+ */
+function Bridge({ guide, n, cur, exam, done, states, onGo, say, mood }: {
+  guide: GuideId; n: number; cur: number; exam: boolean; done: Completed | null; states: (keyof typeof LABEL)[];
+  onGo: (i: number) => void; say: string | null; mood: Mood;
+}) {
+  const span = n + 1.6; // planks, then the far side (wider)
+  const sag = (i: number) => Math.sin(Math.PI * ((i + 0.5) / n)) * 16; // the deck hangs lowest in the middle
+  const x = cur < n ? (cur + 0.5) / span : (n + 0.8) / span;
+  const wrap = useRef<HTMLDivElement>(null);
+  // a long bridge scrolls sideways on narrow screens: keep the guide's plank in view
+  useLayoutEffect(() => {
+    const w = wrap.current;
+    if (w && w.scrollWidth > w.clientWidth) w.scrollTo({ left: x * w.scrollWidth - w.clientWidth / 2, behavior: 'instant' });
+  }, [x]);
+  return (
+    <div className="br-wrap" ref={wrap}>
+    <div className={`br${exam ? ' is-exam' : ''}`} style={{ '--span': span } as CSSProperties}>
+      {/* 1 unit = 1px down: the deck cable hangs from y 34 (the cliff top) by up to 16px, the handrail 26px above it */}
+      <svg className="br-ropes" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {[34, 8].map((y0, r) => (
+          <polyline key={r} className="br-rope" fill="none"
+            points={Array.from({ length: 21 }, (_, k) => `${(k / 20) * (n / span) * 100},${y0 + Math.sin(Math.PI * (k / 20)) * (r ? 14 : 16)}`).join(' ')} />
+        ))}
+        {Array.from({ length: n + 1 }, (_, i) => {
+          const t = i / n, px = (i / span) * 100;
+          return <path key={i} d={`M${px} ${8 + Math.sin(Math.PI * t) * 14}V${34 + Math.sin(Math.PI * t) * 16}`} className="br-hanger" />;
+        })}
+      </svg>
+      <span className="br-cliff is-near" aria-hidden="true" />
+      <ol className="br-deck" aria-label="Questions">
+        {states.map((st, i) => (
+          <li key={i} style={{ '--y': `${sag(i)}px` } as CSSProperties}>
+            <button type="button" className={`br-plank is-${st}${i === cur ? ' is-now' : ''}`} onClick={() => onGo(i)}
+              aria-label={`Question ${i + 1}: ${LABEL[st]}`} aria-current={i === cur ? 'step' : undefined} />
+          </li>
+        ))}
+        <li className={`br-end${cur === n ? ' is-now' : ''}${done?.passed ? ' is-won' : ''}`}>
+          <button type="button" className="br-far" onClick={() => onGo(n)} aria-label={exam ? 'Check and send' : 'Finish'} />
+          {/* the flag on the far side goes up when you get there, and flies when you pass */}
+          <svg className="br-flagpole" viewBox="0 0 40 50" aria-hidden="true"><path d="M8 48V6" className="br-pole" /><path d="M9 7l22 7-22 7z" className="br-flag" /></svg>
+        </li>
+      </ol>
+      <span className="br-me" style={{ '--x': x, '--y': `${cur < n ? sag(cur) : 0}px` } as CSSProperties} aria-hidden="true">
+        {say && <span className={`br-say${x > 0.62 ? ' is-r' : x < 0.3 ? ' is-l' : ''}`} key={say}>{say}</span>}
+        <GuideFigure id={guide} mood={mood} key={`${cur}-${mood}`} />
+      </span>
+    </div>
+    </div>
   );
 }

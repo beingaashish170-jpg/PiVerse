@@ -1,0 +1,201 @@
+/* The mountain's world inside camps and levels (components/learning/Trail.tsx): the guide as a character, the scenery
+   banner, the trail fork, the reading trail, the guide's tips, and the quiz as a suspension bridge.
+   Colours come from the mountain page (MountainScene): sky blues, ridge greens, pines, snow, gold flags. */
+
+/* ---- the guide: blinks, waves hello, hops for joy, tilts to think */
+.gd { display: block; width: 100%; }
+.gd .character { display: block; overflow: visible; transform-origin: 50% 100%; }
+.gd .eye { transform-box: fill-box; transform-origin: center; animation: gd-blink 5s infinite; }
+@keyframes gd-blink { 0%, 93%, 100% { transform: none; } 95% { transform: scaleY(.12); } }
+.gd-wave .arm { animation: wave 1s var(--ease-out) .5s 2; }
+.gd-cheer .character { animation: gd-hop .6s var(--ease-out); }
+.gd-cheer .arm { animation: wave .8s var(--ease-out) .05s 1; }
+@keyframes gd-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-16%) rotate(-3deg); } 70% { transform: scaleY(.95); } }
+.gd-think .character { animation: gd-tilt .45s var(--ease-out) forwards; }
+@keyframes gd-tilt { to { transform: rotate(-5deg); } }
+
+.gd-head { display: grid; place-items: end center; flex: none; width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #FFF1D2, #FFD88A);
+  box-shadow: inset 0 0 0 2.5px #fff, 0 6px 14px -8px rgba(23, 32, 90, .6); }
+.gd-head .character { width: 100%; height: 100%; }
+
+/* the guide speaking: a bubble with its tail towards the guide */
+.gd-line { display: flex; align-items: flex-end; gap: 12px; max-width: 46rem; margin: 0 0 20px; }
+.gd-bubble { position: relative; margin: 0; padding: 12px 16px; border-radius: 20px 20px 20px 6px; border: 1.5px solid var(--line); background: #fff; color: var(--night); line-height: 1.5;
+  box-shadow: 0 14px 28px -24px rgba(23, 32, 90, .8); animation: say-in .32s var(--ease-out) both; }
+.gd-bubble b { font-family: var(--display); color: var(--dusk); margin-right: 2px; }
+
+/* ---- a level's banner: its stretch of the mountain */
+.ls { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: end; gap: 12px 20px; min-height: 260px; margin: 4px 0 24px;
+  padding: clamp(20px, 3.5vw, 34px) clamp(18px, 4vw, 40px) 18px; border-radius: 30px; overflow: hidden; box-shadow: 0 30px 60px -44px rgba(23, 32, 90, .8); }
+.ls-art { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+.ls-flags { transform-box: fill-box; transform-origin: 50% 0; animation: flutter 2.8s ease-in-out 6 alternate; } /* a breeze when you arrive, then stillness */
+.ls-text { align-self: start; display: grid; gap: 8px; max-width: 40rem; min-width: min(100%, 26rem); }
+.ls-code span { display: inline-block; font: 700 .95rem/1 var(--display); padding: 7px 12px; border-radius: 999px; background: var(--night); color: var(--glow); font-variant-numeric: tabular-nums; }
+.ls-h1 { font: 700 clamp(1.9rem, 4.4vw, 3rem)/1.06 var(--display); letter-spacing: -.03em; color: var(--night); text-wrap: balance; }
+.ls-sub { justify-self: start; max-width: 46ch; padding: 5px 10px; border-radius: 10px; background: rgba(255, 255, 255, .8); color: var(--night); font-weight: 600; }
+.ls.is-high .ls-code span { background: var(--glow); color: var(--night); }
+
+.ls-guide { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; }
+.ls-me { position: relative; width: 96px; padding: 0 0 10px; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .2s var(--ease-out); }
+.ls-me:active { transform: scale(.96); }
+.ls-me:focus-visible { outline: 3px solid var(--glow); outline-offset: 4px; border-radius: 18px; }
+@media (hover: hover) and (pointer: fine) { .ls-me:hover { transform: translateY(-4px); } }
+.ls-me-tag { position: absolute; left: 50%; bottom: 0; translate: -50% 0; white-space: nowrap; font: 700 .78rem/1 var(--display); padding: 5px 9px; border-radius: 999px; background: #fff; color: var(--night); box-shadow: 0 6px 12px -8px rgba(23, 32, 90, .7); }
+.ls-say { position: relative; width: min(300px, 100%); margin-bottom: 84px; padding: 14px 44px 14px 16px; border-radius: 20px 20px 6px 20px; background: #fff; color: var(--night); line-height: 1.45;
+  box-shadow: 0 16px 30px -18px rgba(13, 15, 26, .6); animation: say-in .3s var(--ease-out) both; }
+.ls-say b { font-family: var(--display); }
+.ls-say b[lang=ne], .ls-say b :lang(ne) { font-family: var(--deva); }
+.ls-say-x { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--quiet); cursor: pointer; border-radius: 12px; }
+.ls-say-x:focus-visible { outline: 3px solid var(--glow); }
+.ls-asks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ls-ask { min-height: 40px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; color: var(--night); font: 600 .88rem/1.1 var(--display); cursor: pointer; transition: background-color .18s, color .18s, border-color .18s; }
+.ls-ask.is-on { background: var(--night); border-color: var(--night); color: #fff; }
+@media (hover: hover) and (pointer: fine) { .ls-ask:not(.is-on):hover { border-color: var(--night); } }
+
+/* ---- where to start: a fork in the trail with two wooden signposts */
+.tf { position: relative; isolation: isolate; max-width: 64rem; display: grid; gap: 10px; padding: 6px 0 10px; }
+.tf-path { position: absolute; left: 10%; top: 0; width: 80%; height: calc(100% - 48px); z-index: -1; }
+.tf-trail { fill: none; stroke: #D8C49C; stroke-width: 9; stroke-linecap: round; stroke-dasharray: .1 16; vector-effect: non-scaling-stroke; }
+.tf-signs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 230px) minmax(0, 1fr); align-items: end; gap: clamp(12px, 2.5vw, 28px); }
+.tf-sign { display: grid; justify-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; animation: tf-drop .6s var(--ease-pop) both; }
+@keyframes tf-drop { from { opacity: 0; transform: translateY(-18px) rotate(-4deg); } }
+.tf-board { position: relative; display: grid; gap: 6px; width: 100%; padding: 20px 20px 18px; border-radius: 18px; color: #3B2412;
+  background: repeating-linear-gradient(176deg, transparent 0 11px, rgba(120, 72, 30, .07) 11px 12px), linear-gradient(#EED3A0, #DDB676);
+  border: 1.5px solid #C99B55; box-shadow: 0 5px 0 #B98A48, 0 22px 32px -24px rgba(60, 30, 10, .8); /* the board's edge, then its shadow */
+  transform: rotate(var(--tilt, -1.5deg)); transition: transform .3s var(--ease-pop), box-shadow .3s; }
+.tf-sign.is-read .tf-board { --tilt: 1.3deg; }
+.tf-board::before, .tf-board::after { content: ''; position: absolute; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: #8A5A32; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.tf-board::before { left: 12px; } .tf-board::after { right: 12px; }
+.tf-sign:active .tf-board { transform: rotate(0) scale(.98); }
+.tf-sign:focus-visible { outline: none; }
+.tf-sign:focus-visible .tf-board { outline: 3px solid var(--glow); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .tf-sign:hover .tf-board { transform: rotate(0) translateY(-4px); box-shadow: 0 5px 0 #B98A48, 0 30px 40px -24px rgba(60, 30, 10, .85); } }
+.tf-arrow { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--night); color: var(--glow); }
+.tf-board b { font: 700 1.4rem/1.15 var(--display); letter-spacing: -.02em; }
+.tf-detail { font: 600 .92rem/1.3 var(--display); color: #6B4A2A; }
+.tf-preview { display: grid; gap: 5px; margin-top: 6px; }
+.tf-row { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .5); font-size: .9rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-row .ico { flex: none; fill: currentColor; }
+.tf-more { font: 600 .82rem/1 var(--display); color: #6B4A2A; padding-left: 4px; }
+.tf-post { width: 14px; height: 48px; margin-top: -3px; border-radius: 0 0 5px 5px; background: linear-gradient(90deg, #7A4E2A, #9C6A3E); }
+.tf-guide { display: grid; justify-items: center; gap: 10px; align-self: end; padding-bottom: 6px; }
+.tf-guide .gd { width: 84px; }
+.tf-say { border-radius: 20px; text-align: center; font-size: .95rem; }
+.tf-say::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; translate: -50% 0; rotate: 45deg; background: #fff; border-right: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); }
+.tf-skip { justify-self: center; margin-top: 4px; }
+
+/* ---- beside the reading: the trail, a stone for each heading, the guide's face climbing it */
+.lx-panel.is-read .lv-body { position: relative; padding-left: 52px; }
+.rt { position: absolute; left: 16px; top: 6px; bottom: 6px; width: 4px; border-radius: 2px; background: repeating-linear-gradient(var(--line) 0 9px, transparent 9px 16px); }
+.rt-done { position: absolute; inset: 0; border-radius: 2px; background: linear-gradient(var(--glow), #F29F05); transform-origin: top; }
+.rt-stone { position: absolute; left: 50%; width: 16px; height: 11px; border-radius: 50% / 60%; background: #D6CFC1; translate: -50% 4px; transition: background-color .3s, box-shadow .3s; }
+.rt-stone.is-past { background: var(--glow); box-shadow: 0 0 0 3px rgba(255, 181, 52, .3); }
+.rt-me { position: absolute; left: 50%; translate: -50% -50%; transition: top .12s linear; }
+.rt-me .gd-head { width: 36px; height: 36px; }
+
+/* the guide's tips: notes are things the guide says, with their face */
+.lv-note { grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 12px; padding: 0; background: none; }
+.lv-note-me { width: 50px; height: 50px; }
+.lv-note-say { padding: 14px 18px; border-radius: 20px 20px 20px 6px; border: 1.5px solid #CFE0F7; background: #EEF5FE; box-shadow: 0 14px 28px -26px rgba(23, 32, 90, .8); }
+.lv-note.is-remember .lv-note-say { border-color: #F3D9A0; background: #FFF6E0; }
+.lv-note.is-warning .lv-note-say { border-color: #F0C5C8; background: #FDF1F2; }
+.lv-note.is-warning .lv-note-k { color: #A3222A; }
+.lv-note.is-remember .lv-note-k { color: #8A5A00; }
+
+/* ---- the quiz as a suspension bridge: a plank for each question, the far side is the end */
+.br-wrap { max-width: 46rem; margin: 0 0 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.br { position: relative; height: 230px; min-width: calc(var(--span) * 28px / .92); --deck: 172px; } /* each plank at least 24px wide, plus its gap */
+.br::after { content: ''; position: absolute; left: 8%; right: 10%; bottom: 0; height: 12px; border-radius: 6px 6px 0 0; background: linear-gradient(#A9D2EE, #6FA6DA); opacity: .7; } /* the river far below */
+.br-ropes { position: absolute; left: 8%; right: 0; top: calc(var(--deck) - 34px); width: 92%; height: 60px; overflow: visible; }
+.br-rope { fill: none; stroke: #6B4A2A; stroke-width: 2.2; vector-effect: non-scaling-stroke; }
+.br-hanger { stroke: #8C6A44; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.br-cliff { position: absolute; left: 0; top: var(--deck); bottom: 0; width: 8%; border-radius: 10px 4px 0 0; background: linear-gradient(#7E9F5A 0 10px, #9A8A72 10px); clip-path: polygon(0 0, 100% 0, 80% 100%, 0 100%); }
+.br.is-exam .br-cliff { background: linear-gradient(#F7F9FC 0 12px, #9AA6BC 12px); }
+.br-deck { position: absolute; left: 8%; right: 0; top: var(--deck); display: flex; margin: 0; padding: 0; list-style: none; }
+.br-deck > li { flex: 1; min-width: 0; display: grid; }
+.br-deck > li.br-end { flex: 1.6; }
+.br-plank { display: block; width: calc(100% - 4px); height: 14px; margin: 0 auto; padding: 0; border: 0; border-radius: 3px; cursor: pointer; background: #D9C29A;
+  box-shadow: inset 0 -3px 0 rgba(90, 55, 20, .25); transform: translateY(calc(var(--y) - 6px)); transition: background-color .3s, transform .3s var(--ease-pop), box-shadow .3s; -webkit-tap-highlight-color: transparent; position: relative; }
+.br-plank::before { content: ''; position: absolute; inset: -12px -1px; } /* a taller target than the plank looks */
+.br-plank.is-answered { background: #A57B4A; }
+.br-plank.is-right { background: var(--glow); box-shadow: inset 0 -3px 0 rgba(176, 116, 0, .45), 0 0 14px rgba(255, 181, 52, .75); }
+.br-plank.is-wrong { background: #E9969A; transform: translateY(calc(var(--y) - 4px)) rotate(7deg); }
+.br-plank.is-seen, .br-plank.is-unmarked { background: #A9C9F0; }
+.br-plank.is-now { transform: translateY(calc(var(--y) - 10px)); box-shadow: 0 0 0 3px var(--night), inset 0 -3px 0 rgba(90, 55, 20, .25); }
+.br-plank:focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .br-plank:not(.is-now):hover { transform: translateY(calc(var(--y) - 9px)); } }
+.br-far { position: relative; display: block; width: 100%; height: calc(230px - var(--deck)); padding: 0; border: 0; cursor: pointer; background: none; }
+.br-far::before { content: ''; position: absolute; inset: 0; border-radius: 4px 10px 0 0; background: linear-gradient(#7E9F5A 0 10px, #9A8A72 10px); clip-path: polygon(20% 0, 100% 0, 100% 100%, 0 100%); }
+.br.is-exam .br-far::before { background: linear-gradient(#F7F9FC 0 12px, #9AA6BC 12px); }
+.br-end { position: relative; }
+.br-flagpole { position: absolute; left: 40%; bottom: calc(100% - 2px); width: 30px; height: 38px; pointer-events: none; }
+.br-pole { stroke: #5A5A66; stroke-width: 2.5; }
+.br-flag { fill: var(--glow); transform-box: fill-box; transform-origin: 0 50%; transition: transform .5s var(--ease-pop); transform: translateY(26px) scaleX(.6); }
+.br-end.is-won .br-flag, .br-end.is-now .br-flag { transform: none; }
+.br-end.is-won .br-flag { animation: flutter 1.4s ease-in-out infinite alternate; }
+.br-far:focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; border-radius: 8px; }
+/* the guide on the bridge: walks to the plank you're on */
+.br-me { position: absolute; z-index: 2; left: calc(8% + var(--x) * 92%); top: calc(var(--deck) + var(--y) - 6px); width: 50px; translate: -50% -100%; transition: left .55s var(--ease-in-out), top .55s var(--ease-in-out); pointer-events: none; }
+.br-say { position: absolute; bottom: calc(100% + 4px); left: 50%; translate: -50% 0; width: max-content; max-width: min(240px, 60vw); padding: 8px 12px; border-radius: 14px; background: var(--night); color: #fff;
+  font: 600 .86rem/1.3 var(--display); box-shadow: 0 12px 22px -14px rgba(13, 15, 26, .8); animation: say-in .3s var(--ease-out) both; text-align: center; }
+.br-say::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg; background: var(--night); border-radius: 2px; }
+/* near either end the bubble keeps to the bridge, its tail still pointing at the guide */
+.br-say.is-r { left: auto; right: -6px; translate: none; }
+.br-say.is-r::after { left: auto; right: 14px; translate: none; }
+.br-say.is-l { left: -6px; translate: none; }
+.br-say.is-l::after { left: 14px; translate: none; }
+
+@media (max-width: 760px) {
+  .ls { grid-template-columns: minmax(0, 1fr); min-height: 0; border-radius: 24px; padding-bottom: 12px; }
+  .ls-guide { justify-content: space-between; }
+  .ls { gap: 8px; padding-top: 18px; }
+  .ls-h1 { font-size: 1.75rem; }
+  .ls-me { width: 62px; }
+  .ls-say { flex: 1; width: auto; margin-bottom: 34px; padding: 10px 40px 10px 12px; font-size: .92rem; }
+  .tf-signs { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .tf-guide { order: -1; grid-template-columns: auto minmax(0, 1fr); align-items: end; justify-items: start; }
+  .tf-guide .gd { width: 64px; grid-row: 1; }
+  .tf-say { grid-column: 2; grid-row: 1; text-align: left; margin-bottom: 40px; border-radius: 20px 20px 20px 6px; }
+  .tf-say::after { display: none; }
+  .tf-sign { grid-template-columns: 1fr; }
+  .tf-post { display: none; }
+  .tf-path { display: none; }
+  .lx-panel.is-read .lv-body { padding-left: 38px; }
+  .rt { left: 10px; }
+  .rt-me .gd-head { width: 30px; height: 30px; }
+  .lv-note-me { width: 40px; height: 40px; }
+  .br { --deck: 160px; height: 212px; }
+  .br-far { height: calc(212px - var(--deck)); }
+  .br-me { width: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gd .eye, .gd .arm, .gd .character, .ls-flags, .br-end.is-won .br-flag { animation: none !important; }
+  .tf-sign { animation: fade-in .2s linear both; }
+  .br-me, .br-plank, .tf-board, .rt-me, .br-flag { transition: none; }
+}
+
+/* ---- a camp: its scene, then its levels as stops on a trail, gold as far as the student has climbed */
+.cp-scene .lp-ne { justify-self: start; padding: 2px 10px; border-radius: 10px; background: rgba(255, 255, 255, .8); font-family: var(--deva); font-weight: 600; color: var(--night); }
+.ls-me.is-still { cursor: default; }
+.ls-me.is-still:active { transform: none; }
+.cp-say p { margin: 0; }
+.cp-go { margin-top: 10px; }
+.cp-trail { position: relative; padding-left: 66px; gap: 14px; }
+.cp-trail::before, .cp-trail::after { content: ''; position: absolute; left: 25px; top: 28px; width: 5px; border-radius: 3px; }
+.cp-trail::before { bottom: 28px; background: repeating-linear-gradient(#D6CFC1 0 9px, transparent 9px 17px); }
+.cp-trail::after { height: calc((100% - 56px) * var(--reached, 0)); background: linear-gradient(var(--glow), #F29F05); transition: height .8s var(--ease-out); }
+.cp-trail .cp-row { position: relative; }
+.cp-trail .cp-dot { position: absolute; z-index: 1; left: -64px; top: 50%; translate: 0 -50%; width: 48px; height: 48px; box-shadow: 0 0 0 5px var(--snow); }
+.cp-trail .cp-dot.is-me { box-shadow: 0 0 0 4px var(--glow), 0 0 0 9px var(--snow); outline: 3px solid transparent; outline-offset: 9px; animation: cp-here 2.4s ease-out infinite; }
+@keyframes cp-here { 0% { outline-color: rgba(255, 181, 52, .8); outline-offset: 6px; } 100% { outline-color: rgba(255, 181, 52, 0); outline-offset: 14px; } }
+.cp-trail .is-final .cp-dot.is-me { background: radial-gradient(circle at 50% 35%, #FFF1D2, #FFD88A); }
+.cp-trail .is-final .cp-dot { border-radius: 14px; background: var(--night); color: var(--glow); }
+.cp-trail .is-final.is-done .cp-dot { background: var(--ok); color: #fff; }
+.cp-trail .is-final .cp-dot.is-me { border-radius: 50%; }
+@media (max-width: 600px) {
+  .cp-trail { padding-left: 54px; }
+  .cp-trail::before, .cp-trail::after { left: 19px; }
+  .cp-trail .cp-dot { left: -54px; width: 42px; height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) { .cp-trail .cp-dot.is-me { animation: none; } .cp-trail::after { transition: none; } }
