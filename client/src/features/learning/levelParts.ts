@@ -68,3 +68,15 @@ export function youtubeId(url: string) {
   const m = /(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{6,15})/.exec(url);
   return m?.[1] ?? null;
 }
+
+/** Where a level or camp stands on the mountain (components/learning/World.tsx). */
+export type Place = 'stupa' | 'pagoda' | 'chautari' | 'summit' | 'camp';
+
+const ROTATION: Place[] = ['stupa', 'pagoda', 'chautari'];
+
+/** A level's landmark, from its place in the camp: 1.1 a stupa, 1.2 a pagoda, 1.3 a chautari, then round again. */
+export function placeFor(code: string, final: boolean): Place {
+  if (final) return 'summit';
+  const n = Number(code.split('.').pop());
+  return ROTATION[Number.isFinite(n) && n > 0 ? (n - 1) % ROTATION.length : 0]!;
+}

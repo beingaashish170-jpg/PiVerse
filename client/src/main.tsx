@@ -19,6 +19,7 @@ import './styles/deck.css';
 import './styles/level.css';
 import './styles/quiz.css';
 import './styles/trail.css';
+import './styles/world.css';
 import App from './App';
 import { AuthProvider } from './features/auth';
 

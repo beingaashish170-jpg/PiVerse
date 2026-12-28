@@ -3,7 +3,9 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
 import Icon from '../../components/app/Icon';
 import { guideOf } from '../../components/illustrations/studentIds';
-import { GuideFigure, GuideHead, Ridges } from '../../components/learning/Trail';
+import Arrive from '../../components/learning/Arrive';
+import { GuideFigure, GuideHead } from '../../components/learning/Trail';
+import World from '../../components/learning/World';
 import { SUBJECTS, type SubjectId } from '../../data/curriculum';
 import { useAuth } from '../../features/auth';
 import type { CourseLevel } from '../../features/learning/content';
@@ -49,8 +51,10 @@ export default function CampPage() {
         {camp && unit && (
           <>
             {/* the camp on its stretch of the mountain, and the guide pointing to what's next */}
+            <World place="camp" />
+            <Arrive id={`camp:${camp.id}`} place="camp" guide={user.profile.guide} kicker={`Camp ${camp.code}`} title={camp.title}
+              line={camp.levels.length > 1 ? `${camp.levels.length - 1} ${camp.levels.length === 2 ? 'level' : 'levels'} and a final level` : 'One final level'} />
             <header className="ls cp-scene">
-              <Ridges high={false} />
               <div className="ls-text">
                 <p className="ls-code"><span>Camp {camp.code}</span></p>
                 <h1 className="ls-h1">{camp.title}</h1>
@@ -63,7 +67,7 @@ export default function CampPage() {
                     : camp.status === 'done' ? <><b>Camp passed!</b> The next camp up the road is open.</>
                     : next ? <><b>Next up, {first}:</b> {next.code} {next.title}.</>
                     : <>Levels here are still being written. They’ll appear on this trail soon.</>}</p>
-                  {next && camp.status !== 'locked' && <Link className="btn btn-night sm cp-go" to={levelUrl(next)}>Take me there<Icon name="arrow" size={16} className="arrow" /></Link>}
+                  {next && camp.status !== 'locked' && <Link className="btn btn-night sm cp-go" to={levelUrl(next)} viewTransition>Take me there<Icon name="arrow" size={16} className="arrow" /></Link>}
                 </div>
                 <span className="ls-me is-still"><GuideFigure id={user.profile.guide} mood="wave" /><span className="ls-me-tag">{g.title}</span></span>
               </div>
@@ -87,7 +91,7 @@ export default function CampPage() {
                 );
                 return (
                   <li key={`${l.id}-${l.final}`} className={`cp-level is-${l.status}${l.final ? ' is-final' : ''}`}>
-                    {open(l) ? <Link className="cp-row" to={levelUrl(l)}>{row}</Link> : <div className="cp-row" aria-disabled="true">{row}</div>}
+                    {open(l) ? <Link className="cp-row" to={levelUrl(l)} viewTransition>{row}</Link> : <div className="cp-row" aria-disabled="true">{row}</div>}
                   </li>
                 );
               })}

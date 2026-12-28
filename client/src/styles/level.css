@@ -20,9 +20,9 @@
 a.cp-row:active { transform: scale(.99); }
 @media (hover: hover) and (pointer: fine) { a.cp-row:hover { border-color: var(--night); } }
 .cp-level.is-current a.cp-row { border-color: var(--night); box-shadow: 0 6px 20px -12px rgba(23, 32, 90, .5); }
-.cp-level.is-locked .cp-row, .cp-level.is-soon .cp-row { background: transparent; color: var(--quiet); }
+.cp-level.is-locked .cp-row, .cp-level.is-soon .cp-row { background: rgba(255, 255, 255, .62); color: var(--quiet); } /* stands on the world behind the page */
 .cp-level.is-final .cp-row { background: var(--night); border-color: var(--night); color: #fff; }
-.cp-level.is-final.is-locked .cp-row, .cp-level.is-final.is-soon .cp-row { background: rgba(23, 32, 90, .06); border-color: var(--line); color: var(--quiet); }
+.cp-level.is-final.is-locked .cp-row, .cp-level.is-final.is-soon .cp-row { background: rgba(255, 255, 255, .62); border-color: var(--line); color: var(--quiet); }
 .cp-dot { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--snow); color: var(--night); }
 .cp-dot.is-done { background: var(--ok); color: #fff; }
 .cp-dot.is-current { background: var(--glow); color: var(--night); }
@@ -114,7 +114,7 @@ a.cp-row:active { transform: scale(.99); }
    One switcher, sticky under the top bar so students can change part at any point of a long lesson. The night pill slides
    to the part that's open (a transition, so a quick second tap turns it around mid-way). */
 .lv { --lx-top: 65px; }
-.lx-trail { position: sticky; top: var(--lx-top); z-index: 20; margin: 0 0 22px; padding: 10px 0 14px; background: linear-gradient(var(--snow) 72%, rgba(238, 237, 249, 0)); }
+.lx-trail { position: sticky; top: var(--lx-top); z-index: 20; margin: 0 0 22px; padding: 10px 0 14px; }
 .lx-tabs { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); max-width: 46rem; padding: 5px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line), 0 12px 26px -22px rgba(23, 32, 90, .7); }
 .lx-mark { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / var(--n)); border-radius: 999px; background: var(--night); transform: translateX(calc(var(--i) * 100%)); transition: transform .42s var(--ease-out); box-shadow: 0 8px 16px -10px rgba(23, 32, 90, .8); }
 .lx-tab { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; padding: 6px 10px; border: 0; border-radius: 999px; background: transparent; color: var(--quiet); font: 600 1.02rem/1.1 var(--display); cursor: pointer; transition: color .25s; -webkit-tap-highlight-color: transparent; text-align: left; }

@@ -5,6 +5,7 @@ import type { GuideId } from '../../features/auth/types';
 import Icon from '../app/Icon';
 import { guideOf } from '../illustrations/studentIds';
 import MathText from './MathText';
+import { prefersReduced } from '../landingpage/motion';
 import { GuideHead } from './Trail';
 import RichText from './RichText';
 
@@ -60,7 +61,7 @@ function Example({ title, text }: { title: string; text: string }) {
   // the button disappears with the last step: focus goes to the steps, not to the top of the page
   const show = (to: number) => { setShown(to); if (to >= steps.length) requestAnimationFrame(() => list.current?.focus()); };
   return (
-    <section className="lv-example" aria-label={title || 'Worked example'}>
+    <section className="lv-example" aria-label={title || 'Worked example'} data-rv="ex">
       <p className="lv-example-k"><Icon name="xp" size={18} /><span>Worked example{title && <span>: {title}</span>}</span></p>
       {intro && <RichText text={intro} />}
       {steps.length > 0 && (
@@ -82,20 +83,44 @@ function Example({ title, text }: { title: string; text: string }) {
 /** Everything a teacher wrote for reading, in order, sized to the screen whatever its length. */
 export default function LevelContent({ blocks, media, guide }: Props) {
   const who = guideOf(guide).title;
+  const flow = useRef<HTMLDivElement>(null);
+  // each kind of block arrives in its own way as it scrolls in; plain text never moves. Without JS everything is shown.
+  useEffect(() => {
+    const el = flow.current;
+    if (!el || prefersReduced()) return;
+    el.classList.add('lv-reveal');
+    let raf = 0;
+    // anything above the bottom eighth of the screen is shown, so jumping down (contents links, coming back mid-way) leaves nothing hidden above
+    const check = () => {
+      raf = 0;
+      // at the very bottom of the page, the last blocks can't scroll any higher: show them too
+      const end = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
+      const line = end ? Infinity : window.innerHeight * 0.88;
+      const left = [...el.querySelectorAll<HTMLElement>('[data-rv]:not([data-seen])')];
+      if (!left.length) { window.removeEventListener('scroll', on); return; } // everything shown: stop listening
+      // read every position first, then write, so the browser lays out once
+      left.filter((b) => { const r = b.getBoundingClientRect(); return r.height && r.top < line; }).forEach((b) => b.setAttribute('data-seen', ''));
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(check); };
+    const ro = new ResizeObserver(on); // also fires when the Read part is opened
+    ro.observe(el);
+    window.addEventListener('scroll', on, { passive: true });
+    return () => { ro.disconnect(); window.removeEventListener('scroll', on); cancelAnimationFrame(raf); };
+  }, [blocks.map((b) => b.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps -- re-check when blocks change
   return (
-    <div className="lv-flow">
+    <div className="lv-flow" ref={flow}>
       {blocks.map((b) => {
         switch (b.type) {
           case 'heading': {
             const H = (`h${b.level + 1}`) as 'h2' | 'h3' | 'h4';
-            return <H key={b.id} id={`h-${b.id}`} className={`lv-h lv-h${b.level}`}>{b.text}</H>;
+            return <H key={b.id} id={`h-${b.id}`} className={`lv-h lv-h${b.level}`} data-rv="h">{b.text}</H>;
           }
           case 'text':
             return <div key={b.id} className="lv-text"><RichText text={b.text} /></div>;
           case 'note':
             return (
               // the guide says it: their face, and a speech bubble
-              <aside key={b.id} className={`lv-note is-${b.tone}`}>
+              <aside key={b.id} className={`lv-note is-${b.tone}`} data-rv="note">
                 <GuideHead id={guide} className="lv-note-me" />
                 <div className="lv-note-say"><b className="lv-note-k">{b.tone === 'tip' ? `${who}’s tip` : `${who}: ${TONE[b.tone]}`}</b><RichText text={b.text} /></div>
               </aside>
@@ -104,7 +129,7 @@ export default function LevelContent({ blocks, media, guide }: Props) {
             return <Example key={b.id} title={b.title} text={b.text} />;
           case 'formula':
             return (
-              <figure key={b.id} className="lv-formula">
+              <figure key={b.id} className="lv-formula" data-rv="math">
                 <MathText src={b.text} display />
                 {b.caption && <figcaption>{b.caption}</figcaption>}
               </figure>
@@ -112,7 +137,7 @@ export default function LevelContent({ blocks, media, guide }: Props) {
           case 'image': {
             const src = b.mediaId ? media(b.mediaId) : b.url;
             return (
-              <figure key={b.id} className="lv-figure">
+              <figure key={b.id} className="lv-figure" data-rv="img">
                 {src ? <img src={src} alt={b.alt} loading="lazy" decoding="async" /> : <div className="lv-missing">Picture not uploaded yet</div>}
                 {b.caption && <figcaption>{b.caption}</figcaption>}
               </figure>

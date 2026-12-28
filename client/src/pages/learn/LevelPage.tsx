@@ -24,6 +24,20 @@ function LevelPage() {
   const [level, setLevel] = useState<LevelView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // a final level's "next" is the next camp, which the level itself doesn't know: it comes from the mountain's outline
+  const [nextCamp, setNextCamp] = useState<{ code: string; title: string } | null>(null);
+  useEffect(() => {
+    if (!level?.final) return;
+    let on = true;
+    learn.course(subject).then((c) => {
+      const camps = c.units.flatMap((u) => u.chapters);
+      const i = camps.findIndex((ch) => ch.id === level.chapter.id);
+      const n = i >= 0 ? camps[i + 1] : undefined;
+      if (on && n) setNextCamp({ code: `Camp ${n.code}`, title: n.title });
+    }, () => undefined); // without it the celebration simply doesn't name the next camp
+    return () => { on = false; };
+  }, [level, subject]);
+
   useEffect(() => {
     let live = true;
     learn.level(levelId).then((l) => { if (live) setLevel(l); }, (e: unknown) => { if (live) setError(e instanceof ApiError ? e.message : 'This level didn’t load. Please try again.'); });
@@ -46,23 +60,23 @@ function LevelPage() {
   const after = (done: Completed) => (
     <>
       {done.passed && level.next && (
-        <button type="button" className="btn btn-glow" onClick={() => nav(`/piverse/climb/${subject}/level/${level.next?.id ?? ''}`)}>
+        <button type="button" className="btn btn-glow" onClick={() => nav(`/piverse/climb/${subject}/level/${level.next?.id ?? ''}`, { viewTransition: true })}>
           Next: {level.next.code} {level.next.title}<Icon name="arrow" size={18} className="arrow" />
         </button>
       )}
       {done.passed && !level.next && <Link className="btn btn-glow" to={`/piverse/climb/${subject}`}>Back to the mountain</Link>}
-      <Link className="btn btn-line" to={camp}>Back to the camp</Link>
+      <Link className="btn btn-line" to={camp} viewTransition>Back to the camp</Link>
     </>
   );
 
   return (
     <AppShell>
       <div className="lp lv">
-        <Link className="lp-back" to={camp}><Icon name="chevron" size={18} className="flip" />Camp {level.chapter.code} · {level.chapter.title}</Link>
+        <Link className="lp-back" to={camp} viewTransition><Icon name="chevron" size={18} className="flip" />Camp {level.chapter.code} · {level.chapter.title}</Link>
         <LevelPlayer doc={level.doc} guide={user?.profile.guide ?? 'gurung'} name={user?.name.split(' ')[0] ?? ''}
           head={{ code: level.code, title: level.title, sub: <>{level.final ? `The final level of camp ${level.chapter.code}.` : `${level.subject.name} · Camp ${level.chapter.code}, ${level.chapter.title}`}
             {level.progress?.passed && (level.final ? ` You’ve passed it before: ${level.progress.percent}%.` : ' You’ve finished it before.')}</> }} final={level.final} passMark={level.passMark ?? 70} media={media}
-          check={(id, a) => learn.check(levelId, id, a)} finish={(answers) => learn.complete(levelId, answers)} after={after} />
+          check={(id, a) => learn.check(levelId, id, a)} finish={(answers) => learn.complete(levelId, answers)} after={after} live={{ id: level.id, camp: level.chapter.code, next: level.final ? nextCamp : level.next }} />
       </div>
     </AppShell>
   );

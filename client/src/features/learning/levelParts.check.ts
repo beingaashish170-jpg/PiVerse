@@ -1,7 +1,7 @@
 // Self-check for splitting a level into Watch, Read and Quiz: node --experimental-strip-types src/features/learning/levelParts.check.ts
 import assert from 'node:assert/strict';
 import type { Block, Checked, FullQuestion } from './content.ts';
-import { answered, completeLocally, exampleSteps, readingMinutes, splitLevel } from './levelParts.ts';
+import { placeFor, answered, completeLocally, exampleSteps, readingMinutes, splitLevel } from './levelParts.ts';
 
 const q = (id: string, question: FullQuestion): Block => ({ id, type: 'question', question });
 const choice: FullQuestion = { kind: 'choice', prompt: 'Pick', marks: 1, options: ['a', 'b'], correct: [1] };
@@ -46,5 +46,8 @@ assert.deepEqual(fail.results.q1, { correct: false }, 'a failed final level keep
 const pass = completeLocally(qs, { q1: 1 }, true, mark as never);
 assert.deepEqual([pass.percent, pass.passed, pass.stars, pass.results.q1?.answer], [100, true, 3, 'b']);
 assert.equal(completeLocally(qs, {}, false, mark as never).passed, true, 'a topic level is finished whatever the score');
+
+assert.deepEqual(['1.1', '1.2', '1.3', '1.4', '12.10', 'x'].map((c) => placeFor(c, false)), ['stupa', 'pagoda', 'chautari', 'stupa', 'stupa', 'stupa'], 'each level gets a landmark, in turn');
+assert.equal(placeFor('1.4', true), 'summit', 'a final level is up on the snow');
 
 console.log('level parts: ok');

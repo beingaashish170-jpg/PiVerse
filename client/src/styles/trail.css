@@ -24,11 +24,8 @@
   box-shadow: 0 14px 28px -24px rgba(23, 32, 90, .8); animation: say-in .32s var(--ease-out) both; }
 .gd-bubble b { font-family: var(--display); color: var(--dusk); margin-right: 2px; }
 
-/* ---- a level's banner: its stretch of the mountain */
-.ls { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: end; gap: 12px 20px; min-height: 260px; margin: 4px 0 24px;
-  padding: clamp(20px, 3.5vw, 34px) clamp(18px, 4vw, 40px) 18px; border-radius: 30px; overflow: hidden; box-shadow: 0 30px 60px -44px rgba(23, 32, 90, .8); }
-.ls-art { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
-.ls-flags { transform-box: fill-box; transform-origin: 50% 0; animation: flutter 2.8s ease-in-out 6 alternate; } /* a breeze when you arrive, then stillness */
+/* ---- the top of a level or camp: its title on the sky of the world behind the page (world.css) */
+.ls { position: relative; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: end; gap: 12px 20px; min-height: 230px; margin: 4px 0 18px; padding: clamp(12px, 3vw, 30px) 0 8px; }
 .ls-text { align-self: start; display: grid; gap: 8px; max-width: 40rem; min-width: min(100%, 26rem); }
 .ls-code span { display: inline-block; font: 700 .95rem/1 var(--display); padding: 7px 12px; border-radius: 999px; background: var(--night); color: var(--glow); font-variant-numeric: tabular-nums; }
 .ls-h1 { font: 700 clamp(1.9rem, 4.4vw, 3rem)/1.06 var(--display); letter-spacing: -.03em; color: var(--night); text-wrap: balance; }
@@ -135,7 +132,7 @@
 .br-end.is-won .br-flag { animation: flutter 1.4s ease-in-out infinite alternate; }
 .br-far:focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; border-radius: 8px; }
 /* the guide on the bridge: walks to the plank you're on */
-.br-me { position: absolute; z-index: 2; left: calc(8% + var(--x) * 92%); top: calc(var(--deck) + var(--y) - 6px); width: 50px; translate: -50% -100%; transition: left .55s var(--ease-in-out), top .55s var(--ease-in-out); pointer-events: none; }
+.br-me { position: absolute; z-index: 2; left: calc(8% + var(--x) * 92%); top: calc(var(--deck) + var(--y) - 6px); width: 50px; translate: -50% -100%; transition: left .55s var(--ease-io), top .55s var(--ease-io); pointer-events: none; }
 .br-say { position: absolute; bottom: calc(100% + 4px); left: 50%; translate: -50% 0; width: max-content; max-width: min(240px, 60vw); padding: 8px 12px; border-radius: 14px; background: var(--night); color: #fff;
   font: 600 .86rem/1.3 var(--display); box-shadow: 0 12px 22px -14px rgba(13, 15, 26, .8); animation: say-in .3s var(--ease-out) both; text-align: center; }
 .br-say::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg; background: var(--night); border-radius: 2px; }
@@ -146,7 +143,7 @@
 .br-say.is-l::after { left: 14px; translate: none; }
 
 @media (max-width: 760px) {
-  .ls { grid-template-columns: minmax(0, 1fr); min-height: 0; border-radius: 24px; padding-bottom: 12px; }
+  .ls { grid-template-columns: minmax(0, 1fr); min-height: 0; padding-bottom: 6px; }
   .ls-guide { justify-content: space-between; }
   .ls { gap: 8px; padding-top: 18px; }
   .ls-h1 { font-size: 1.75rem; }
@@ -170,7 +167,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gd .eye, .gd .arm, .gd .character, .ls-flags, .br-end.is-won .br-flag { animation: none !important; }
+  .gd .eye, .gd .arm, .gd .character, .br-end.is-won .br-flag { animation: none !important; }
   .tf-sign { animation: fade-in .2s linear both; }
   .br-me, .br-plank, .tf-board, .rt-me, .br-flag { transition: none; }
 }

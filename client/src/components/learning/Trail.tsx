@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GuideId } from '../../features/auth/types';
 import { ASKS, answer, type Ask } from '../../features/learning/guideTalk';
 import Icon from '../app/Icon';
-import { Flags } from '../illustrations/Landmarks';
 import { Student } from '../illustrations/Students';
 import { guideOf } from '../illustrations/studentIds';
 
@@ -36,7 +35,7 @@ export function GuideLine({ id, children }: { id: GuideId; children: ReactNode }
 type Facts = { code: string; final: boolean; videos: number; minutes: number; questions: number; passMark: number };
 
 /**
- * A level's banner: its stretch of mountain, with the title on the sky and the guide standing on the ridge. The guide
+ * The top of a level: its title on the sky of the level's world (World.tsx), and the guide standing beside it. The guide
  * greets the student; a tap on the guide asks them about the level, as on the mountain page.
  */
 export function LevelScene({ guide, title, code, sub, greeting, facts, high }: {
@@ -53,7 +52,6 @@ export function LevelScene({ guide, title, code, sub, greeting, facts, high }: {
   const say = talk ? (ask ? answer(ask, facts) : `Ask me anything about level ${code}.`) : greeting;
   return (
     <header className={`ls${high ? ' is-high' : ''}`}>
-      <Ridges high={high} />
       <div className="ls-text">
         <p className="ls-code"><span>{code}</span></p>
         <h1 className="ls-h1">{title}</h1>
@@ -82,42 +80,6 @@ export function LevelScene({ guide, title, code, sub, greeting, facts, high }: {
         </button>
       </div>
     </header>
-  );
-}
-
-/** The scenery behind a camp or level, drawn like the mountain page: sky, far peaks with snow, ridges, pines, prayer flags. */
-export function Ridges({ high }: { high: boolean }) {
-  return (
-    <svg className="ls-art" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="ls-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={high ? '#3F7CC8' : '#5E97D6'} /><stop offset=".75" stopColor={high ? '#B6D3F0' : '#CFE6F7'} />
-        </linearGradient>
-        <radialGradient id="ls-sun" cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#FFF4D6" stopOpacity=".95" /><stop offset="1" stopColor="#FFF4D6" stopOpacity="0" /></radialGradient>
-      </defs>
-      <rect width="1200" height="260" fill="url(#ls-sky)" />
-      <circle cx="930" cy="58" r="120" fill="url(#ls-sun)" />
-      <g className="ls-clouds" fill="#fff" opacity=".85">
-        <path d="M120 70q14-22 38-12 14-16 34 0 22-4 22 16H112q-6-4 8-4z" /><path d="M640 44q10-16 28-9 10-12 26 0 16-3 16 12h-76q-4-3 6-3z" />
-      </g>
-      <path d="M0 170L90 92l60 40 110-86 90 70 80-44 120 84 100-64 120 80 90-56 110 74 110-62 120 70V260H0z" fill={high ? '#AEB8D8' : '#B9C1DE'} />
-      <path d="M260 46l-46 40 26-8 20 16 22-12 20 6zM570 64l-36 30 22-6 14 10 18-10 18 4zM890 90l-40 34 24-6 16 12 18-10 20 4z" fill="#F7F9FC" />
-      {high ? (
-        <>
-          <path d="M0 196Q170 128 380 168T780 150T1200 164V260H0z" fill="#E6ECF6" />
-          <path d="M0 226Q260 182 520 212T1200 200V260H0z" fill="#F7F9FC" />
-          <path d="M520 212Q700 190 860 204T1200 200V260H600z" fill="#D7E0EE" />
-        </>
-      ) : (
-        <>
-          <path d="M0 192Q170 136 380 172T780 156T1200 170V260H0z" fill="#A9BC93" />
-          <path d="M0 226Q260 186 520 214T1200 206V260H0z" fill="#7E9F5A" />
-          <g fill="#3F6E4A">{[[1010, 206], [1046, 212], [1140, 208]].map(([x, y]) => <path key={x} d={`M${x} ${y! - 34}l-13 34h26z`} />)}</g>
-        </>
-      )}
-      <path d="M40 232V150M1160 226V146" stroke="#5A5A66" strokeWidth="3" />
-      <g className="ls-flags"><Flags d="M40 152Q600 236 1160 148" /></g>
-    </svg>
   );
 }
 
