@@ -9,8 +9,6 @@ import { SUBJECTS, type SubjectId } from '../../data/curriculum';
 import { useAuth } from '../../features/auth';
 import { useCourse } from '../../features/learning/useCourse';
 
-const PASS_MARK = 70; // a final level is passed at 70% (server/src/services/grading.ts)
-
 const size = () => `${window.innerWidth}x${window.innerHeight}`; // a string, so the snapshot is stable
 const onResize = (cb: () => void) => { window.addEventListener('resize', cb); return () => window.removeEventListener('resize', cb); };
 const introKey = (uid: string, s: string) => `piverse:camp-intro:${uid}:${s}`;
@@ -23,7 +21,7 @@ const SAMPLES: Camp[] = (['done', 'done', 'current', 'locked', 'locked'] as cons
 /**
  * A subject's mountain (/piverse/climb/:subject), for the student's grade: one mountain, one road spiralling up it, a camp for each
  * chapter in the curriculum's order, Base Camp at the bottom with the guide. Chapter states, XP and counts come from
- * the learning API (useHome); a subject whose chapters are not written up yet gets its mountain and Base Camp with no
+ * the learning API (useCourse); a subject whose chapters are not written up yet gets its mountain and Base Camp with no
  * camps, and the guide says so. Arriving from the bus (state.arrive) pulls back from Base Camp to the whole mountain;
  * "Back to the bus" zooms into the parked bus and rides home.
  */
@@ -56,6 +54,7 @@ export default function MountainPage() {
     return chapters.map((c) => ({ id: c.id, code: c.code, title: c.title, status: c.status === 'soon' ? 'locked' : c.status, unit: c.unit, soon: c.status === 'soon' }));
   }, [home.status, chapters]);
   const stars = chapters.reduce((n, c) => n + c.levels.reduce((m, l) => m + l.stars, 0), 0);
+  const xp = home.data?.xp ?? 0;
   const stats = course && home.data ? { stars } : undefined;
   const spots = useMemo(() => campSpots(f, list.length).spots, [f, list.length]);
   const current = list.find((c) => c.status === 'current') ?? list.find((c) => c.status === 'open');
@@ -99,17 +98,17 @@ export default function MountainPage() {
   const intro: string[] = course ? [
     `This whole mountain is ${sub.en} for Grade ${grade}. The road from here winds round the mountain to the summit, past a camp for every chapter, in the order your course follows: ${list.length || 'all its'} camps.`,
     `Follow the road up. Tap any camp to see its chapter; the open ones let you walk in. ${current ? `Your camp now is ${current.code}, ${current.title}.` : ''}`,
-    `Inside each camp there's a level for every topic: notes, videos and practice questions. The last one is the final level: score ${PASS_MARK}% on it to pass, and the next camp up the road opens.`,
+    `Inside each camp there's a level of questions for every topic, from easy to steep. The last one is the final level: pass it, and the next camp up the road opens. If you'd rather prepare first, the bus also goes to the Training Centre.`,
     `Every level you finish earns up to three stars${stats ? `; you have ${stats.stars} so far` : ''}. Passed camps fly a flag, the camp you're on glows, and locked camps wait behind a padlock until the one below is passed.`,
   ] : [
     `This mountain is ${sub.en} for Grade ${grade}. Its chapters aren't ready yet, so the camps you see are samples: they show how the climb will look, round the mountain from here to the summit.`,
-    `When the chapters arrive, each becomes a real camp on this road. Until then the bus can take you to any of your other subjects.`,
+    `When the chapters arrive, each becomes a real camp on this road. Until then the bus can take you to any of your other subjects, or to the Training Centre.`,
   ];
   const answers: Record<Ask, string> = course ? {
     start: current ? `Start at Camp ${current.code}, ${current.title}. It's the one glowing on the road.` : `Every camp is passed. You've reached the summit of ${sub.en}!`,
-    climb: `Finish each level in a camp, then pass its final level with ${PASS_MARK}% or more. That opens the next camp up the road.`,
+    climb: `Finish each level in a camp, then pass its final level. Each level shows the score it needs. The final one opens the next camp up the road.`,
     flags: `A flag means passed. A glow is the camp you're on. A padlock is locked until the camp below it is passed. ${done} of ${list.length} camps passed so far.`,
-    xp: stats ? `You have ${stats.stars} stars. A level earns up to three, for how well you did on its questions.` : `Your stars show here once your progress loads.`,
+    xp: stats ? `You have ${stats.stars} stars and ${xp} XP. A level earns up to three stars, for how well you did, and its XP once: the first time you pass.` : `Your stars show here once your progress loads.`,
   } : {
     start: `${sub.en}'s real camps aren't built yet; the ones on the road are samples. The bus can take you to another subject.`,
     climb: `When this route opens, you'll climb camp by camp: levels first, then a final level to reach the next camp.`,
@@ -148,7 +147,7 @@ export default function MountainPage() {
           <div className="mt-asks">
             {(['start', 'climb', 'flags', 'xp'] as Ask[]).map((q) => (
               <button key={q} type="button" className={`mt-ask${ask === q ? ' is-on' : ''}`} onClick={() => setAsk(q)}>
-                {{ start: 'Where do I start?', climb: 'How do I climb?', flags: 'What do the flags mean?', xp: 'My stars' }[q]}
+                {{ start: 'Where do I start?', climb: 'How do I climb?', flags: 'What do the flags mean?', xp: 'My stars and XP' }[q]}
               </button>
             ))}
           </div>
@@ -176,9 +175,9 @@ export default function MountainPage() {
         <div className="mt-hud">
           <button type="button" className="mt-back" onClick={toBus}>Back to the bus</button>
         </div>
-        <div className="mt-gauge" role="img" aria-label={`${sub.en} Grade ${grade}${sample ? ', sample camps' : ''}: ${done} of ${list.length} camps passed, ${stats?.stars ?? 0} stars`}>
+        <div className="mt-gauge" role="img" aria-label={`${sub.en} Grade ${grade}${sample ? ', sample camps' : ''}: ${done} of ${list.length} camps passed, ${stats?.stars ?? 0} stars, ${xp} XP`}>
           <b>{sub.en} {grade}</b>
-          <span className="mt-gauge-n">{done}/{list.length || '…'}{!sample && <> · {stats?.stars ?? 0} stars</>}{sample && ' · sample'}</span>
+          <span className="mt-gauge-n">{done}/{list.length || '…'}{!sample && <> · {stats?.stars ?? 0} stars · {xp} XP</>}{sample && ' · sample'}</span>
           <span className="mt-gauge-track">
             <i className="mt-gauge-fill" style={{ transform: `scaleY(${climbed})` }} />
             {list.map((c, i) => spots[i] && <i key={c.id} className={`mt-gauge-tick is-${c.status}`} style={{ bottom: `${spots[i].h * 100}%` }} />)}
@@ -197,7 +196,7 @@ export default function MountainPage() {
               if (pick.soon) return <p className="mt-card-p">Coming soon. Its levels aren’t ready yet, so you can climb on past it.</p>;
               if (pick.status === 'locked') {
                 const i = list.findIndex((c) => c.id === pick.id), prev = list[i - 1];
-                return <p className="mt-card-p">Locked. {prev ? `Pass the boss test at Camp ${prev.code} to open this camp.` : 'This camp opens soon.'}</p>;
+                return <p className="mt-card-p">Locked. {prev ? `Pass the final level of Camp ${prev.code} to open this camp.` : 'This camp opens soon.'}</p>;
               }
               return (
                 <>

@@ -20,6 +20,7 @@ import './styles/level.css';
 import './styles/quiz.css';
 import './styles/trail.css';
 import './styles/world.css';
+import './styles/training.css';
 import App from './App';
 import { AuthProvider } from './features/auth';
 

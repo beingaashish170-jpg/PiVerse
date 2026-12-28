@@ -5,10 +5,14 @@ import SignupPage from './pages/auth/SignupPage';
 import LoginPage from './pages/auth/LoginPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import PiVersePage from './pages/piverse/PiVersePage';
-import TicketCounterPage from './pages/piverse/TicketCounterPage';
 import MountainPage from './pages/piverse/MountainPage';
 import { LeaderboardPage, MedalsPage, OfficePage, TeaShopPage } from './pages/piverse/PlacePages';
 import NotYetPage from './pages/NotYetPage';
+import TrekPage from './pages/piverse/TrekPage';
+import CentrePage from './pages/training/CentrePage';
+import ChapterPage from './pages/training/ChapterPage';
+import SessionPage from './pages/training/SessionPage';
+import SubjectPage from './pages/training/SubjectPage';
 import CampPage from './pages/learn/CampPage';
 import LevelPage from './pages/learn/LevelPage';
 import PreviewPage from './pages/learn/PreviewPage';
@@ -23,11 +27,17 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       {/* PiVerse: the square, and the places around it */}
       <Route path="/piverse" element={<RequireAuth><PiVersePage /></RequireAuth>} />
-      <Route path="/piverse/tickets" element={<RequireAuth><TicketCounterPage /></RequireAuth>} />
+      <Route path="/piverse/tickets" element={<Navigate to="/piverse/trek" replace />} />{/* the old ticket counter: subjects are picked at the gateway now */}
+      {/* the two places the driver goes: the mountains, which only test, and the Training Centre, which only teaches */}
+      <Route path="/piverse/trek" element={<RequireAuth><TrekPage /></RequireAuth>} />
+      <Route path="/piverse/training" element={<RequireAuth><CentrePage /></RequireAuth>} />
+      <Route path="/piverse/training/subjects/:subjectId" element={<RequireAuth><SubjectPage /></RequireAuth>} />
+      <Route path="/piverse/training/chapters/:chapterId" element={<RequireAuth><ChapterPage /></RequireAuth>} />
+      <Route path="/piverse/training/chapters/:chapterId/:session" element={<RequireAuth><SessionPage /></RequireAuth>} />
       <Route path="/piverse/climb/:subject" element={<RequireAuth><MountainPage /></RequireAuth>} />
       <Route path="/piverse/climb/:subject/camp/:chapterId" element={<RequireAuth><CampPage /></RequireAuth>} />
       <Route path="/piverse/climb/:subject/level/:levelId" element={<RequireAuth><LevelPage /></RequireAuth>} />
-      {/* the admin panel's live preview of a level; it gets its content from the admin page that frames it */}
+      {/* the admin panel's live preview of levels and lessons; it gets its content from the admin page that frames it */}
       <Route path="/preview/level" element={<PreviewPage />} />
       <Route path="/piverse/leaderboard" element={<RequireAuth><LeaderboardPage /></RequireAuth>} />
       <Route path="/piverse/chiya-pasal" element={<RequireAuth><TeaShopPage /></RequireAuth>} />

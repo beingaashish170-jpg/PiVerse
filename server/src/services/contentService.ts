@@ -8,14 +8,15 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Pool, PoolClient } from 'pg';
 import { tx } from '../database/pool.js';
+import * as attempts from '../repositories/attemptRepository.js';
 import * as content from '../repositories/contentRepository.js';
 import type { ProgressRow } from '../repositories/contentRepository.js';
 import * as cur from '../repositories/curriculumRepository.js';
 import { audit } from '../repositories/staffRepository.js';
 import type { Storage } from '../storage/storage.js';
 import { AppError } from '../utils/errors.js';
-import type { Answer, LevelDoc } from '../validators/contentSchemas.js';
-import { grade, PASS_MARK, publicDoc, reveal, score, starsFor } from './grading.js';
+import type { Answer, LevelDoc, Question } from '../validators/contentSchemas.js';
+import { grade, publicDoc, reveal, score, settingsOf, starsFor } from './grading.js';
 import { findLevel, outline, type OutlineChapter, type OutlineUnit } from './levelOutline.js';
 import type { Actor } from './staffService.js';
 
@@ -23,10 +24,10 @@ const invalid = (message: string, field?: string) => new AppError(400, 'validati
 const notFound = (message = 'Not found.') => new AppError(404, 'not_found', message);
 const EMPTY: LevelDoc = { blocks: [] };
 
-const mustEdit = (a: Actor) => {
+export const mustEdit = (a: Actor) => {
   if (a.role === 'reviewer') throw new AppError(403, 'forbidden', 'Reviewers check and publish content; an admin or editor writes it.');
 };
-const mustPublish = (a: Actor) => {
+export const mustPublish = (a: Actor) => {
   if (a.role === 'editor') throw new AppError(403, 'forbidden', 'An admin or reviewer publishes content, after checking it.');
 };
 
@@ -41,14 +42,20 @@ const MB = 1024 * 1024;
 const tooBig = (limit: number) => new AppError(413, 'validation', `That file is too big. The limit is ${Math.round(limit / MB)} MB.`);
 
 /** Why a level can't be published yet, or null when it can. */
-function publishProblem(doc: LevelDoc): string | null {
-  if (doc.blocks.length === 0) return 'Add something to this level before publishing it.';
-  for (const [i, b] of doc.blocks.entries()) {
-    if (b.type !== 'image' && b.type !== 'video' && b.type !== 'file') continue;
-    if (!b.mediaId && !('url' in b && b.url)) return `Block ${i + 1} has no ${b.type === 'image' ? 'picture' : b.type} yet. Upload one, or remove the block.`;
+function publishProblem(doc: LevelDoc, final: boolean): string | null {
+  if (doc.blocks.length === 0) return 'Add a question to this level before publishing it.';
+  const { passPercent } = settingsOf(doc, final);
+  if (passPercent > 0 && doc.blocks.every((b) => b.question.kind === 'written')) {
+    return 'Written answers aren’t marked automatically, so nobody could earn the pass mark. Add a question that can be marked, or set the pass mark to 0.';
   }
   return null;
 }
+
+/** What a level's row on the mountain says about it. */
+const facts = (doc: LevelDoc, final: boolean) => {
+  const { difficulty, passPercent, xp } = settingsOf(doc, final);
+  return { difficulty, passPercent, xp, questions: doc.blocks.length, marks: doc.blocks.reduce((sum, b) => sum + b.question.marks, 0) };
+};
 
 type LevelStatus = 'done' | 'current' | 'locked' | 'soon';
 type CampStatus = 'done' | 'current' | 'locked' | 'soon';
@@ -56,12 +63,13 @@ type CampStatus = 'done' | 'current' | 'locked' | 'soon';
 /**
  * Where a student is on the mountain. Camps open in order; inside an open camp, levels open in order. Levels with
  * nothing published are "soon" and skipped, and a camp with nothing published is "soon" and doesn't block the next one.
- * A topic level is done once finished; a final level once passed. A camp is passed when its final level is passed (or,
+ * A level is done once passed (many topic levels have a pass mark of 0, so finishing them is enough). A level can be set to
+ * open without the ones before it. A camp is passed when its final level is passed (or,
  * while it has no final level yet, when every level is done). A camp stays passed when levels are added to it later,
  * and so does any camp before one the student has already started, so new content never locks anyone out.
  * Inside a passed camp, the new levels still open one at a time.
  */
-export function climb(units: OutlineUnit[], ready: Set<string>, progress: Map<string, ProgressRow>) {
+export function climb(units: OutlineUnit[], docs: Map<string, LevelDoc>, progress: Map<string, ProgressRow>) {
   const chapters = units.flatMap((u) => u.chapters);
   const reached = chapters.findLastIndex((c) => c.levels.some((l) => progress.has(l.id))); // the furthest camp started
   let open = true;
@@ -70,7 +78,11 @@ export function climb(units: OutlineUnit[], ready: Set<string>, progress: Map<st
     ...u,
     chapters: u.chapters.map((c) => {
       index += 1;
-      const levels = c.levels.map((l) => ({ ...l, ready: ready.has(l.id), done: progress.get(l.id)?.passed ?? false, stars: progress.get(l.id)?.stars ?? 0 }));
+      const levels = c.levels.map((l) => {
+        const doc = docs.get(l.id);
+        const p = progress.get(l.id);
+        return { ...l, ready: !!doc, done: p?.passed ?? false, stars: p?.stars ?? 0, best: p?.percent ?? null, free: !settingsOf(doc, l.final).needsPrevious, ...(doc && { assessment: facts(doc, l.final) }) };
+      });
       const live = levels.filter((l) => l.ready);
       const final = live.find((l) => l.final);
       const passed = (final ? final.done : live.every((l) => l.done)) || index < reached;
@@ -82,12 +94,13 @@ export function climb(units: OutlineUnit[], ready: Set<string>, progress: Map<st
       let found = false;
       return {
         id: c.id, code: c.code, title: c.title, titleNe: c.titleNe, status,
-        levels: levels.map(({ done, ...l }) => {
+        levels: levels.map(({ done, free, ...l }) => {
           let s: LevelStatus;
           if (!l.ready) s = 'soon';
           else if (status === 'locked') s = 'locked';
           else if (done) s = 'done';
           else if (!found) { s = 'current'; found = true; }
+          else if (free) s = 'current';
           else s = 'locked';
           return { ...l, status: s };
         }),
@@ -121,7 +134,7 @@ export function createContentService(deps: { pool: Pool; storage: Storage; maxVi
     const units = outline(await cur.listNodes(pool, subjectId));
     const ids = units.flatMap((u) => u.chapters.flatMap((c) => c.levels.map((l) => l.id)));
     const [docs, progress] = await Promise.all([content.publishedDocs(pool, ids), content.progressFor(pool, userId, ids)]);
-    return { units: climb(units, new Set(docs.keys()), progress), docs, progress };
+    return { units: climb(units, docs, progress), docs, progress };
   }
 
   /** The level a student asked for, if it is published and open to them. */
@@ -164,7 +177,7 @@ export function createContentService(deps: { pool: Pool; storage: Storage; maxVi
       const subject = await cur.findSubject(pool, node.subject_id);
       const g = subject && (await cur.findGrade(pool, subject.grade_id));
       return {
-        nodeId, code: at.level.code, title: at.level.title, final: at.level.final,
+        nodeId, code: at.level.code, title: at.level.title, final: at.level.final, settings: settingsOf(row?.draft, at.level.final),
         chapter: { id: at.chapter.id, code: at.chapter.code, title: at.chapter.title },
         subject: { id: node.subject_id, name: subject?.name ?? '', grade: g?.name ?? '' },
         draft: row?.draft ?? EMPTY, published: row?.published ?? null,
@@ -197,7 +210,7 @@ export function createContentService(deps: { pool: Pool; storage: Storage; maxVi
       await tx(pool, async (c) => {
         await mustBeCurrent(c, nodeId, seen, 'This level changed after you opened it. Reload the page to see the latest draft before publishing it.');
         const row = await content.findContent(c, nodeId);
-        const problem = publishProblem(row?.draft ?? EMPTY);
+        const problem = publishProblem(row?.draft ?? EMPTY, at.level.final);
         if (problem) throw invalid(problem);
         await content.publish(c, nodeId, actor.id);
         await audit(c, { staffId: actor.id, action: 'content.publish', target: nodeId, detail: {}, ip });
@@ -257,28 +270,43 @@ export function createContentService(deps: { pool: Pool; storage: Storage; maxVi
 
     async course(userId: string, appKey: string) {
       const { subject } = await studentSubject(userId, appKey);
-      if (!subject) return { subject: null, units: [] }; // their grade has no such subject set up yet
-      const { units } = await studentClimb(userId, subject.id);
-      return { subject: { id: subject.id, name: subject.name, nameNe: subject.name_ne }, units: units.filter((u) => u.chapters.length > 0) };
+      if (!subject) return { xp: await attempts.xpOf(pool, userId), subject: null, units: [] }; // their grade has no such subject set up yet
+      const [{ units }, xp] = await Promise.all([studentClimb(userId, subject.id), attempts.xpOf(pool, userId)]);
+      return { xp, subject: { id: subject.id, name: subject.name, nameNe: subject.name_ne }, units: units.filter((u) => u.chapters.length > 0) };
     },
 
     async studentLevelView(userId: string, nodeId: string) {
       const l = await studentLevel(userId, nodeId);
+      const open = await attempts.openAnswers(pool, userId, nodeId);
       return {
-        id: l.level.id, code: l.level.code, title: l.level.title, final: l.level.final, passMark: l.level.final ? PASS_MARK : null,
+        id: l.level.id, code: l.level.code, title: l.level.title, final: l.level.final, ...facts(l.doc, l.level.final),
         chapter: { id: l.chapter.id, code: l.chapter.code, title: l.chapter.title },
         subject: { name: l.subject.name, appKey: l.subject.app_key },
         doc: publicDoc(l.doc), next: l.next && { id: l.next.id, code: l.next.code, title: l.next.title },
         progress: l.progress && { percent: l.progress.percent, stars: l.progress.stars, passed: l.progress.passed },
+        // an attempt they left part way: their answers, and on a topic level how each was marked
+        attempt: Object.fromEntries(l.doc.blocks.flatMap((b) => {
+          const answer = open.get(b.id);
+          return answer === undefined ? [] : [[b.id, { answer, ...(l.level.final ? {} : { checked: checked(b.question, answer) }) }]];
+        })),
       };
     },
 
+    /** Marks one answer of a topic level. The first answer counts: once the right answer has been shown, it can't be changed. */
     async check(userId: string, nodeId: string, questionId: string, answer: Answer) {
       const { doc, level } = await studentLevel(userId, nodeId);
       if (level.final) throw invalid('The final level is marked when you finish it.');
-      const b = doc.blocks.find((x) => x.id === questionId);
-      if (b?.type !== 'question') throw notFound('That question isn’t in this level any more. Reload the page.');
-      return { correct: grade(b.question, answer).correct, ...reveal(b.question) };
+      const q = questionIn(doc, questionId);
+      const first = await tx(pool, async (c) => attempts.recordFirst(c, await attempts.openAttempt(c, userId, nodeId), questionId, answer));
+      return checked(q, first);
+    },
+
+    /** Keeps a final level's answer, so leaving and coming back loses nothing. Says nothing about whether it is right. */
+    async saveAnswer(userId: string, nodeId: string, questionId: string, answer: Answer) {
+      const { doc, level } = await studentLevel(userId, nodeId);
+      if (!level.final) throw invalid('This level marks each answer as you go.');
+      questionIn(doc, questionId);
+      await tx(pool, async (c) => attempts.recordLatest(c, await attempts.openAttempt(c, userId, nodeId), questionId, answer));
     },
 
     async complete(userId: string, nodeId: string, answers: Record<string, Answer>) {
@@ -286,15 +314,45 @@ export function createContentService(deps: { pool: Pool; storage: Storage; maxVi
         if (err instanceof AppError && err.status === 403) throw invalid('This level isn’t open yet. Finish the levels before it first.');
         throw err;
       });
-      const s = score(doc, answers);
-      const passed = level.final ? s.percent >= PASS_MARK : true;
-      const saved = await content.recordProgress(pool, userId, nodeId, { percent: s.percent, stars: passed ? starsFor(s.percent) : 0, passed });
-      const results = Object.fromEntries(doc.blocks.flatMap((b) => (b.type === 'question'
-        // a failed final level shows only which answers were wrong, so it can't be passed by copying them on the retry
-        ? [[b.id, { correct: s.results[b.id]?.correct ?? null, ...(passed ? reveal(b.question) : {}) }]] : [])));
-      return { percent: s.percent, earned: s.earned, possible: s.possible, passed, stars: passed ? starsFor(s.percent) : 0, best: saved, results };
+      const { passPercent, xp } = settingsOf(doc, level.final);
+      return tx(pool, async (c) => {
+        const attempt = await attempts.openAttempt(c, userId, nodeId);
+        const saved = Object.fromEntries(await attempts.answersOf(c, attempt));
+        // topic levels: an answer already marked stands. The final level: the paper as handed in.
+        const paper = level.final ? { ...saved, ...answers } : { ...answers, ...saved };
+        const s = score(doc, paper);
+        const passed = s.percent >= passPercent;
+        const stars = passed ? starsFor(s.percent) : 0;
+        await attempts.markAnswers(c, attempt, doc.blocks.flatMap((b) => {
+          const answer = paper[b.id];
+          return answer === undefined ? [] : [{ questionId: b.id, answer, correct: s.results[b.id]?.correct ?? null, earned: s.results[b.id]?.earned ?? 0 }];
+        }));
+        const xpAwarded = passed ? await attempts.awardXp(c, userId, nodeId, attempt, xp) : 0;
+        await attempts.submit(c, attempt, { ...s, stars, passed, xpAwarded });
+        const best = await content.recordProgress(c, userId, nodeId, { percent: s.percent, stars, passed });
+        const results = Object.fromEntries(doc.blocks.map((b) =>
+          // a failed level shows only which answers were wrong (and what was already shown), so it can’t be passed by copying them on the retry
+          [b.id, { correct: s.results[b.id]?.correct ?? null, ...(passed || (!level.final && paper[b.id] !== undefined) ? reveal(b.question) : {}) }]));
+        return { percent: s.percent, earned: s.earned, possible: s.possible, passed, stars, best, results, xpAwarded, xp: await attempts.xpOf(c, userId) };
+      });
+    },
+
+    async history(userId: string, nodeId: string) {
+      await studentLevel(userId, nodeId);
+      return { attempts: await attempts.history(pool, userId, nodeId) };
+    },
+
+    async xp(userId: string) {
+      return { xp: await attempts.xpOf(pool, userId), awards: await attempts.awards(pool, userId) };
     },
   };
 }
+
+function questionIn(doc: LevelDoc, id: string): Question {
+  const b = doc.blocks.find((x) => x.id === id);
+  if (!b) throw notFound('That question isn’t in this level any more. Reload the page.');
+  return b.question;
+}
+const checked = (q: Question, answer: Answer) => ({ correct: grade(q, answer).correct, ...reveal(q) });
 
 export type ContentService = ReturnType<typeof createContentService>;

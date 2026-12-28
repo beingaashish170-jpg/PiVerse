@@ -49,6 +49,17 @@ export function createLearnController(content: ContentService) {
       const { questionId, answer } = checkSchema.parse(req.body);
       res.json(await content.check(authOf(req).userId, id(req), questionId, answer));
     },
+    saveAnswer: async (req, res) => {
+      const { questionId, answer } = checkSchema.parse(req.body);
+      await content.saveAnswer(authOf(req).userId, id(req), questionId, answer);
+      res.status(204).end();
+    },
+    history: async (req, res) => {
+      res.set('Cache-Control', 'no-store').json(await content.history(authOf(req).userId, id(req)));
+    },
+    xp: async (req, res) => {
+      res.set('Cache-Control', 'no-store').json(await content.xp(authOf(req).userId));
+    },
     complete: async (req, res) => {
       res.json(await content.complete(authOf(req).userId, id(req), completeSchema.parse(req.body).answers));
     },

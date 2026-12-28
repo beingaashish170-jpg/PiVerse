@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { api, ApiError, mediaUrl } from '../api';
-import { BLOCK_NAMES, convert, KIND_NAMES } from '../content/blocks';
+import { BLOCK_NAMES, convert, KIND_NAMES, TONE_NAMES } from '../content/blocks';
 import type { Block, Question, QuestionKind } from '../content/types';
 import { Icon } from './Icon';
 
@@ -47,12 +47,35 @@ export function BlockEditor({ block: b, index, count, readOnly, error, onChange,
             <div className="field">
               <label htmlFor={f('tone')}>Kind of note</label>
               <select id={f('tone')} className="input" value={b.tone} onChange={(e) => onChange({ ...b, tone: e.target.value as typeof b.tone })}>
-                <option value="tip">Tip</option><option value="remember">Remember</option><option value="warning">Careful (a common mistake)</option>
+                {Object.entries(TONE_NAMES).map(([tone, name]) => <option key={tone} value={tone}>{name}</option>)}
               </select>
             </div>
             <Text id={f('t')} label="Note" value={b.text} onChange={(text) => onChange({ ...b, text })} hint={TEXT_HINT} rows={3} />
           </>
         )}
+        {b.type === 'definition' && (
+          <>
+            <Text id={f('term')} label="Word" value={b.term} onChange={(term) => onChange({ ...b, term })} single />
+            <Text id={f('t')} label="What it means" value={b.text} onChange={(text) => onChange({ ...b, text })} hint={TEXT_HINT} rows={3} />
+          </>
+        )}
+        {b.type === 'steps' && (
+          <>
+            <Text id={f('title')} label="Title (optional)" value={b.title} onChange={(title) => onChange({ ...b, title })} single hint="For another way to solve it, name it here, e.g. “Another way: with a table”." />
+            <fieldset className="opts">
+              <legend>Steps, in order</legend>
+              {b.steps.map((s, i) => (
+                <div className="opt is-step" key={i}>
+                  <span className="opt-l" aria-hidden="true">{i + 1}</span>
+                  <textarea className="input area" rows={2} aria-label={`Step ${i + 1}`} value={s} onChange={(e) => onChange({ ...b, steps: b.steps.map((x, k) => (k === i ? e.target.value : x)) })} />
+                  <button type="button" className="icon-btn" aria-label={`Remove step ${i + 1}`} disabled={b.steps.length === 1} onClick={() => onChange({ ...b, steps: b.steps.filter((_, k) => k !== i) })}><Icon name="close" /></button>
+                </div>
+              ))}
+              <button type="button" className="add-btn" onClick={() => onChange({ ...b, steps: [...b.steps, ''] })}><Icon name="plus" size={16} />Add step</button>
+            </fieldset>
+          </>
+        )}
+        {b.type === 'table' && <TableFields b={b} uid={uid} onChange={onChange} />}
         {b.type === 'example' && (
           <>
             <Text id={f('title')} label="Title (optional)" value={b.title} onChange={(title) => onChange({ ...b, title })} single />
@@ -73,6 +96,33 @@ export function BlockEditor({ block: b, index, count, readOnly, error, onChange,
   );
 }
 
+function TableFields({ b, uid, onChange }: { b: Extract<Block, { type: 'table' }>; uid: string; onChange: (b: Block) => void }) {
+  const wide = b.rows[0]?.length ?? 1;
+  const cell = (r: number, c: number, v: string) => onChange({ ...b, rows: b.rows.map((row, i) => (i === r ? row.map((x, k) => (k === c ? v : x)) : row)) });
+  return (
+    <>
+      <div className="table-edit">
+        <table>
+          <tbody>
+            {b.rows.map((row, r) => (
+              <tr key={r}>
+                {row.map((v, c) => <td key={c}><input className="input" aria-label={r ? `Row ${r}, column ${c + 1}` : `Header of column ${c + 1}`} value={v} onChange={(e) => cell(r, c, e.target.value)} /></td>)}
+                <td><button type="button" className="icon-btn" aria-label={r ? `Remove row ${r}` : 'Remove the header row'} disabled={b.rows.length === 1} onClick={() => onChange({ ...b, rows: b.rows.filter((_, i) => i !== r) })}><Icon name="close" /></button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="row-actions">
+        <button type="button" className="btn ghost small" onClick={() => onChange({ ...b, rows: [...b.rows, Array<string>(wide).fill('')] })}><Icon name="plus" size={16} />Add row</button>
+        <button type="button" className="btn ghost small" disabled={wide >= 12} onClick={() => onChange({ ...b, rows: b.rows.map((r) => [...r, '']) })}><Icon name="plus" size={16} />Add column</button>
+        <button type="button" className="btn ghost small" disabled={wide <= 1} onClick={() => onChange({ ...b, rows: b.rows.map((r) => r.slice(0, -1)) })}>Remove last column</button>
+      </div>
+      <Text id={`${uid}-cap`} label="Caption (optional)" value={b.caption} onChange={(caption) => onChange({ ...b, caption })} single hint="The first row is the header." />
+    </>
+  );
+}
+
 function Text(p: { id: string; label: string; value: string; onChange: (v: string) => void; hint?: string; rows?: number; single?: boolean; mono?: boolean }) {
   return (
     <div className="field">
@@ -87,7 +137,8 @@ function Text(p: { id: string; label: string; value: string; onChange: (v: strin
 
 const ACCEPT = { image: 'image/jpeg,image/png,image/webp,image/gif', video: 'video/mp4,video/webm', file: 'application/pdf' } as const;
 
-function MediaFields({ block: b, onChange, readOnly }: { block: Extract<Block, { type: 'image' | 'video' | 'file' }>; onChange: (b: Block) => void; readOnly: boolean }) {
+/** `source`: only where the file comes from, for places with their own title and description. */
+export function MediaFields({ block: b, onChange, readOnly, source = false }: { block: Extract<Block, { type: 'image' | 'video' | 'file' }>; onChange: (b: Block, file?: File) => void; readOnly: boolean; source?: boolean }) {
   const uid = useId();
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -99,7 +150,7 @@ function MediaFields({ block: b, onChange, readOnly }: { block: Extract<Block, {
     try {
       const m = await api.upload(file, setProgress);
       setName(m.filename);
-      onChange({ ...b, mediaId: m.id, ...(b.type === 'file' ? {} : { url: undefined }) } as Block);
+      onChange({ ...b, mediaId: m.id, ...(b.type === 'file' ? {} : { url: undefined }) } as Block, file);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'The upload didn’t work. Please try again.');
     }
@@ -144,7 +195,7 @@ function MediaFields({ block: b, onChange, readOnly }: { block: Extract<Block, {
           <Text id={`${uid}-cap`} label="Caption (optional)" value={b.caption} onChange={(caption) => onChange({ ...b, caption })} single />
         </>
       )}
-      {b.type === 'video' && <Text id={`${uid}-cap`} label="Caption (optional)" value={b.caption} onChange={(caption) => onChange({ ...b, caption })} single />}
+      {b.type === 'video' && !source && <Text id={`${uid}-cap`} label="Caption (optional)" value={b.caption} onChange={(caption) => onChange({ ...b, caption })} single />}
       {b.type === 'file' && <Text id={`${uid}-lbl`} label="Link text" value={b.label} onChange={(label) => onChange({ ...b, label })} single hint="For example: Download the chapter notes" />}
     </>
   );

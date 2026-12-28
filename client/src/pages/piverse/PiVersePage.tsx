@@ -9,12 +9,11 @@ import { Student } from '../../components/illustrations/Students';
 import { useAuth } from '../../features/auth';
 import { boardExam, daysUntil } from '../../features/onboarding/flow';
 import RideToHome from '../home/RideToHome';
-import { GATE, PLACES, type PlaceId, placeOf } from './placeList';
+import { DESTINATIONS, GATE, PLACES, type Destination, type PlaceId, placeOf } from './placeList';
 import { walkToDriver } from '../../components/bus/dolly';
 import Scenery, { type Landscape } from '../../components/bus/Scenery';
-import TicketFan from '../../components/bus/TicketFan';
+import Destinations from '../../components/bus/Destinations';
 import { SUBJECTS, type SubjectId } from '../../data/curriculum';
-import { learn } from '../../features/learning/content';
 
 const tourKey = (id: string) => `piverse:tour-done:${id}`;
 /** Tall screens get the raised camera from the high back seat. */
@@ -24,8 +23,12 @@ const textScale = () => Math.round(Math.min(1.5, Math.max(1, 14 / (19 * Math.max
 const onResize = (cb: () => void) => { window.addEventListener('resize', cb); return () => window.removeEventListener('resize', cb); };
 const ZOOM = 2.6;
 const ZOOM_MS = 520;
-/** The journey to a mountain, in ms: speed up, forest, high Himalaya, slow down, leave through the windshield. */
-const TRIP = { fast: 1200, forest: 1300, high: 3300, slow: 4700, out: 6000, end: 6700 } as const;
+/** The journeys, in ms: speed up, forest, slow down, leave through the windshield. The mountain is a longer road, up past the trees; the Training Centre is in the hills below them. */
+const TRIPS = { trek: { fast: 1200, forest: 1300, high: 3300, slow: 4700, out: 6000, end: 6700 }, training: { fast: 900, forest: 900, high: null, slow: 2400, out: 3500, end: 4200 } } as const;
+const STOPS: Record<Destination, { to: string; en: string; ne: string; says: string }> = {
+  trek: { to: '/piverse/trek', en: 'Mountain gateway', ne: 'हिमाल प्रवेशद्वार', says: 'Hold on, the road climbs from here. Your mountains start at the gate.' },
+  training: { to: '/piverse/training', en: 'Training Centre', ne: 'तालिम केन्द्र', says: 'It’s a short ride into the hills. Get your notebook ready.' },
+};
 /** Where the camera brings the driver when it walks up to him, in viewBox units. */
 const AT_DRIVER: Record<'landscape' | 'portrait', [number, number]> = { landscape: [1060, 330], portrait: [880, 560] };
 
@@ -46,9 +49,9 @@ function speed(root: HTMLElement | null, to: number, ms: number) {
  * PiVerse: the inside of a moving Nepali bus, seen from the last seat; one screen, no scroll. Passengers stand for the
  * places; the guide talks from the seat in front (a greeting and the exam countdown, a line about whoever is pointed
  * at, or a tour). Most passengers are links that zoom into their page. The driver is different: the camera walks up
- * the aisle to him, he fans out a ticket for each of the student's subjects, and the one they take starts the
- * journey: back to the last seat, the bus speeds up through forest to the high Himalaya, slows, and the camera leaves
- * through the windshield for that subject's mountain (/piverse/climb/:subject). Coming back from a mountain
+ * the aisle to him, he asks where to, and one of his two route boards starts the journey: back to the last seat, the
+ * bus speeds up through forest and, for a Direct Trek, on to the high Himalaya; it slows, and the camera leaves
+ * through the windshield for the mountain gateway (/piverse/trek) or the Training Centre (/piverse/training). Coming back from a mountain
  * (location.state.from) plays the road down to the valley. Arriving from log-in (location.state.ride) plays the ride first.
  */
 export default function PiVersePage() {
@@ -61,20 +64,14 @@ export default function PiVersePage() {
   const [point, setPoint] = useState<PlaceId | 'gate' | null>(null);
   const world = useRef<HTMLDivElement>(null); // the whole square, sky and all: it zooms as one
   const [exit, setExit] = useState<'ask' | 'going' | null>(null);
-  const [openSubjects, setOpenSubjects] = useState<ReadonlySet<string>>(new Set()); // subjects whose camps admins have published
-  useEffect(() => {
-    let live = true;
-    learn.openSubjects().then((r) => { if (live) setOpenSubjects(new Set(r.open)); }, () => {}); // tickets just say "coming soon" if this fails
-    return () => { live = false; };
-  }, []);
   const ratio = useSyncExternalStore(onResize, aspect, () => 1.6);
   const portrait = ratio <= 1;
   const tk = useSyncExternalStore(onResize, textScale, () => 1); // landscape only: on a phone held sideways the scene is small
   const leaving = useRef(false);
-  // the ticket counter, and the journey it starts
+  // talking to the driver, and the journey it starts
   const [counter, setCounter] = useState<'walking' | 'open' | 'back' | null>(null);
-  const [picked, setPicked] = useState<SubjectId | null>(null);
-  const [trip, setTrip] = useState<{ to: SubjectId; home?: boolean } | null>(() => (st?.from && !prefersReduced() ? { to: st.from, home: true } : null));
+  const [picked, setPicked] = useState<Destination | null>(null);
+  const [trip, setTrip] = useState<{ to: Destination } | { from: SubjectId } | null>(() => (st?.from && !prefersReduced() ? { from: st.from } : null));
   const [land, setLand] = useState<Landscape>(() => (st?.from && !prefersReduced() ? 'high' : 'valley'));
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -141,7 +138,7 @@ export default function PiVersePage() {
 
   const scene = () => world.current?.querySelector<SVGSVGElement>('svg.bus-scene') ?? null;
   const kind = (window.innerWidth / window.innerHeight) <= 1 ? 'portrait' : 'landscape';
-  /** Walk up the aisle to the driver; he fans out the tickets. */
+  /** Walk up the aisle to the driver; he asks where to. */
   const toDriver = async () => {
     if (counter || trip) return;
     setTour(null); setExit(null); setCounter('walking');
@@ -156,26 +153,32 @@ export default function PiVersePage() {
     if (svg) await walkToDriver(svg, kind === 'portrait' ? portraitCam(ratio) : LANDSCAPE, AT_DRIVER[kind], true, prefersReduced() ? 1 : 900);
     setCounter(null);
   };
-  /** The journey to a subject's mountain, once its ticket is in your pocket. */
-  const go = (to: SubjectId) => {
-    const climb = () => nav(`/piverse/climb/${to}`, { state: { arrive: true } });
-    if (prefersReduced()) { climb(); return; }
+  /** The journey to where the student chose. */
+  const go = (to: Destination) => {
+    const arrive = () => nav(STOPS[to].to, { state: { arrive: true } });
+    if (prefersReduced()) { arrive(); return; }
     setTrip({ to });
-    const root = world.current;
-    later(50, () => speed(root, 2.6, TRIP.fast));
-    later(TRIP.forest, () => setLand('forest'));
-    later(TRIP.high, () => setLand('high'));
-    later(TRIP.slow, () => speed(root, 0.12, TRIP.out - TRIP.slow));
-    // the bus stops at Base Camp: the camera leaves through the windshield
-    later(TRIP.out, () => root?.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(3.2)', opacity: 0 }],
-      { duration: TRIP.end - TRIP.out, easing: 'cubic-bezier(.55, 0, .7, .3)', fill: 'forwards', composite: 'replace' }).finished.then(climb, climb));
+    const root = world.current, t = TRIPS[to];
+    later(50, () => speed(root, 2.6, t.fast));
+    later(t.forest, () => setLand('forest'));
+    if (t.high) later(t.high, () => setLand('high'));
+    later(t.slow, () => speed(root, 0.12, t.out - t.slow));
+    // the bus stops: the camera leaves through the windshield
+    later(t.out, () => root?.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(3.2)', opacity: 0 }],
+      { duration: t.end - t.out, easing: 'cubic-bezier(.55, 0, .7, .3)', fill: 'forwards', composite: 'replace' }).finished.then(arrive, arrive));
     if (root) root.style.transformOrigin = '50% 40%';
   };
-  /** Take a ticket: the driver hands it over (CSS, about 1.9s), the camera goes back to your seat, the bus sets off. */
-  const pick = (s: SubjectId) => {
-    setPicked(s);
-    later(prefersReduced() ? 0 : 1900, async () => { await fromDriver(); setPicked(null); go(s); });
+  /** Name a place: the driver turns its board to the road (CSS, about 0.9s), the camera goes back to your seat, the bus sets off. */
+  const pick = (d: Destination) => {
+    setPicked(d);
+    later(prefersReduced() ? 0 : 950, async () => { await fromDriver(); setPicked(null); go(d); });
   };
+  useEffect(() => {
+    if (counter !== 'open' || picked) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') void fromDriver(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [counter, picked]); // eslint-disable-line react-hooks/exhaustive-deps -- fromDriver only reads the page
   // home from a mountain: the road runs back down from the high Himalaya to the valley
   useEffect(() => {
     if (!st?.from || prefersReduced()) return;
@@ -213,9 +216,9 @@ export default function PiVersePage() {
       )}
       <div style={portrait ? undefined : { zoom: tk }} className={`pv-say${portrait ? ' is-low' : ''}`} role="status" aria-live="polite" key={exit ? `x${exit}` : touring ? `t${tour}` : shown ?? 'hello'}>
         {trip ? (
-          <p>{trip.home
-            ? <><b>Back in the valley.</b> The driver has tickets for all your subjects whenever you want another mountain.</>
-            : <><b>Next stop: {SUBJECTS[trip.to].en} Base Camp.</b> Hold on, the road climbs from here. I’ll meet you at the bottom of the mountain.</>}</p>
+          <p>{'from' in trip
+            ? <><b>Back in the valley.</b> Tell the driver whenever you want to go again: up a mountain, or to the Training Centre.</>
+            : <><b>Next stop: {STOPS[trip.to].en}.</b> {STOPS[trip.to].says}</>}</p>
         ) : exit ? (
           <>
             <p><b>Getting off already?</b> Going through the door logs you out of PiVerse.</p>
@@ -255,20 +258,25 @@ export default function PiVersePage() {
         <BusScene cam={cam} textScale={portrait ? 1 : Math.min(tk, 1.3)} guide={user.profile.guide} guideTitle={g.title} shown={exit ? 'gate' : shown} touring={touring} doorOpen={exit === 'going'} bubble={bubble}
             onEnter={enter} onPoint={setPoint} onDoor={() => setExit('ask')} onGuide={() => { setExit(null); setTour(touring ? null : 0); }} />
         {counter === 'open' && (
-          <div className="counter" role="dialog" aria-label="Ticket counter: pick a subject">
-            <p className="counter-say"><b><span lang="ne">कहाँ जाने</span>, {first}?</b> Here’s a ticket for each of your subjects, Grade {user.profile.grade}. Pick one and we’ll drive you to its Base Camp.</p>
-            <TicketFan subjects={user.profile.subjects} grade={user.profile.grade} open={openSubjects} picked={picked} onPick={pick} />
+          <div className="counter" role="dialog" aria-label="The driver: where would you like to go today?">
+            <p className="counter-say" role="status">{picked
+              ? <><b>{DESTINATIONS[picked].en} it is!</b> {picked === 'trek' ? 'Back to your seat, the road gets steep.' : 'Good thinking. Back to your seat, we’ll be there soon.'}</>
+              : <><b><span lang="ne">नमस्ते</span>, {first}!</b> Where would you like to go today?</>}</p>
+            <Destinations picked={picked} onPick={pick} />
             {!picked && <button type="button" className="counter-back" onClick={() => void fromDriver()}>Back to my seat</button>}
           </div>
         )}
-        {trip && (
-          <div className="route-board" role="status" style={{ ['--ride' as string]: `${trip.home ? 3.6 : TRIP.out / 1000}s` }}>
-            <span className="rb-row"><span>{trip.home ? `${SUBJECTS[trip.to].en} Base Camp` : 'PiVerse'}</span><span>{trip.home ? 'PiVerse' : 'Base Camp'}</span></span>
-            <span className="rb-to">{trip.home ? 'Back to the valley' : `${SUBJECTS[trip.to].en} Base Camp`}<span lang="ne">{trip.home ? 'उपत्यका फर्कंदै' : `${SUBJECTS[trip.to].ne} बेस क्याम्प`}</span></span>
-            <span className="rb-line"><i /></span>
-          </div>
-        )}
-        {trip && !trip.home && <button type="button" className="ride-skip" onClick={() => nav(`/piverse/climb/${trip.to}`, { state: { arrive: true } })}>Skip the ride</button>}
+        {trip && (() => {
+          const home = 'from' in trip, far = home ? { en: `${SUBJECTS[trip.from].en} Base Camp`, ne: 'उपत्यका फर्कंदै' } : STOPS[trip.to];
+          return (
+            <div className="route-board" role="status" style={{ ['--ride' as string]: `${home ? 3.6 : TRIPS[trip.to].out / 1000}s` }}>
+              <span className="rb-row"><span>{home ? far.en : 'PiVerse'}</span><span>{home ? 'PiVerse' : far.en}</span></span>
+              <span className="rb-to">{home ? 'Back to the valley' : far.en}<span lang="ne">{far.ne}</span></span>
+              <span className="rb-line"><i /></span>
+            </div>
+          );
+        })()}
+        {trip && 'to' in trip && <button type="button" className="ride-skip" onClick={() => nav(STOPS[trip.to].to, { state: { arrive: true } })}>Skip the ride</button>}
       </div>
     </AppShell>
   );

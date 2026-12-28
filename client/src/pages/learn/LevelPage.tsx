@@ -2,13 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
 import Icon from '../../components/app/Icon';
-import LevelPlayer from '../../components/learning/LevelPlayer';
-import { apiBase } from '../../features/auth/client';
+import AssessmentPlayer from '../../components/learning/AssessmentPlayer';
 import { useAuth } from '../../features/auth';
 import { ApiError } from '../../features/auth/types';
 import { learn, type Completed, type LevelView } from '../../features/learning/content';
-
-const media = (id: string) => `${apiBase}/media/${id}`;
 
 /** Each level starts fresh, including when "Next" moves to the following one. */
 export default function LevelRoute() {
@@ -16,7 +13,7 @@ export default function LevelRoute() {
   return <LevelPage key={levelId} />;
 }
 
-/** One level: watch, read and the quiz, then finishing it to open the next. */
+/** One level of the mountain: its questions, the result, then the next level. */
 function LevelPage() {
   const { subject = '', levelId = '' } = useParams();
   const nav = useNavigate();
@@ -66,6 +63,7 @@ function LevelPage() {
       )}
       {done.passed && !level.next && <Link className="btn btn-glow" to={`/piverse/climb/${subject}`}>Back to the mountain</Link>}
       <Link className="btn btn-line" to={camp} viewTransition>Back to the camp</Link>
+      {!done.passed && <Link className="btn btn-line" to="/piverse/training">Go to the Training Centre</Link>}
     </>
   );
 
@@ -73,10 +71,12 @@ function LevelPage() {
     <AppShell>
       <div className="lp lv">
         <Link className="lp-back" to={camp} viewTransition><Icon name="chevron" size={18} className="flip" />Camp {level.chapter.code} · {level.chapter.title}</Link>
-        <LevelPlayer doc={level.doc} guide={user?.profile.guide ?? 'gurung'} name={user?.name.split(' ')[0] ?? ''}
+        <AssessmentPlayer questions={level.doc.blocks} guide={user?.profile.guide ?? 'gurung'} name={user?.name.split(' ')[0] ?? ''} final={level.final} asks={level} attempt={level.attempt}
           head={{ code: level.code, title: level.title, sub: <>{level.final ? `The final level of camp ${level.chapter.code}.` : `${level.subject.name} · Camp ${level.chapter.code}, ${level.chapter.title}`}
-            {level.progress?.passed && (level.final ? ` You’ve passed it before: ${level.progress.percent}%.` : ' You’ve finished it before.')}</> }} final={level.final} passMark={level.passMark ?? 70} media={media}
-          check={(id, a) => learn.check(levelId, id, a)} finish={(answers) => learn.complete(levelId, answers)} after={after} live={{ id: level.id, camp: level.chapter.code, next: level.final ? nextCamp : level.next }} />
+            {level.progress?.passed && ` Passed before: best score ${level.progress.percent}%.`}</> }}
+          save={level.final ? (q, a) => learn.save(levelId, q, a) : undefined}
+          check={(q, a) => learn.check(levelId, q, a)} finish={(answers) => learn.complete(levelId, answers)} after={after}
+          live={{ id: level.id, camp: level.chapter.code, next: level.final ? nextCamp : level.next }} />
       </div>
     </AppShell>
   );

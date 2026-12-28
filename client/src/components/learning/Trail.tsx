@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GuideId } from '../../features/auth/types';
-import { ASKS, answer, type Ask } from '../../features/learning/guideTalk';
+import { ASKS, answer, type Ask, type Facts } from '../../features/learning/guideTalk';
 import Icon from '../app/Icon';
 import { Student } from '../illustrations/Students';
 import { guideOf } from '../illustrations/studentIds';
@@ -22,7 +22,7 @@ export function GuideHead({ id, className = '' }: { id: GuideId; className?: str
   return <span className={`gd-head ${className}`} aria-hidden="true"><Student id={id} head /></span>;
 }
 
-/** One thing the guide says, with their face: at the top of Watch and Read. */
+/** One thing the guide says, with their face: at the top of a session. */
 export function GuideLine({ id, children }: { id: GuideId; children: ReactNode }) {
   return (
     <div className="gd-line">
@@ -32,16 +32,16 @@ export function GuideLine({ id, children }: { id: GuideId; children: ReactNode }
   );
 }
 
-type Facts = { code: string; final: boolean; videos: number; minutes: number; questions: number; passMark: number };
-
 /**
  * The top of a level: its title on the sky of the level's world (World.tsx), and the guide standing beside it. The guide
  * greets the student; a tap on the guide asks them about the level, as on the mountain page.
  */
-export function LevelScene({ guide, title, code, sub, greeting, facts, high }: {
+export function LevelScene({ guide, title, code, sub, greeting, facts, high, children }: {
   guide: GuideId; title: string; code: string; sub: ReactNode; greeting: string; facts: Facts;
   /** true for a final level: the scene is near the snow line */
   high: boolean;
+  /** what the level asks for, under its title */
+  children?: ReactNode;
 }) {
   const g = guideOf(guide);
   const [talk, setTalk] = useState(false);
@@ -56,6 +56,7 @@ export function LevelScene({ guide, title, code, sub, greeting, facts, high }: {
         <p className="ls-code"><span>{code}</span></p>
         <h1 className="ls-h1">{title}</h1>
         <p className="ls-sub">{sub}</p>
+        {children}
       </div>
       <div className="ls-guide">
         {(hello || talk) && (
@@ -80,41 +81,6 @@ export function LevelScene({ guide, title, code, sub, greeting, facts, high }: {
         </button>
       </div>
     </header>
-  );
-}
-
-type Sign = { part: 'watch' | 'read'; title: string; detail: string; preview: ReactNode };
-
-/** Where to start, as a fork in the trail: two wooden signposts, and the guide standing where the paths split. */
-export function TrailFork({ guide, line, signs, onPick, skip }: { guide: GuideId; line: string; signs: [Sign, Sign]; onPick: (p: 'watch' | 'read') => void; skip?: ReactNode }) {
-  return (
-    <section className="tf" aria-labelledby="tf-h">
-      <h2 id="tf-h" className="sr-only">How do you want to start?</h2>
-      <svg className="tf-path" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <path d="M200 300C200 250 170 236 110 226S70 190 70 150" className="tf-trail" />
-        <path d="M200 300C200 250 230 236 290 226S330 190 330 150" className="tf-trail" />
-      </svg>
-      <div className="tf-signs">
-        {[signs[0], null, signs[1]].map((s, i) => s ? (
-          <button key={s.part} type="button" className={`tf-sign is-${s.part}`} style={{ animationDelay: `${0.12 + i * 0.06}s` }} onClick={() => onPick(s.part)}>
-            <span className="tf-board">
-              <span className="tf-arrow" aria-hidden="true"><Icon name={s.part} size={22} /></span>
-              <b>{s.title}</b>
-              <span className="tf-detail">{s.detail}</span>
-              <span className="tf-preview">{s.preview}</span>
-            </span>
-            <span className="tf-post" aria-hidden="true" />
-          </button>
-        ) : (
-          // the guide stands where the trail splits
-          <div key="guide" className="tf-guide">
-            <p className="gd-bubble tf-say"><b>{guideOf(guide).title}</b> {line}</p>
-            <GuideFigure id={guide} mood="idle" />
-          </div>
-        ))}
-      </div>
-      {skip}
-    </section>
   );
 }
 

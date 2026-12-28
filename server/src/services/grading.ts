@@ -1,7 +1,8 @@
-import type { Answer, LevelDoc, Question } from '../validators/contentSchemas.js';
+import type { Answer, LevelDoc, LevelSettings, Question } from '../validators/contentSchemas.js';
 
-/** A final level is passed at this percentage of the marks that can be checked automatically. */
-export const PASS_MARK = 70;
+/** Used until an admin sets a level's own. A topic is done once finished; a final level needs 70% of the marks that can be checked. */
+export const settingsOf = (doc: LevelDoc | undefined, final: boolean): LevelSettings =>
+  doc?.settings ?? { difficulty: final ? 'hard' : 'medium', passPercent: final ? 70 : 0, xp: final ? 60 : 20, needsPrevious: true };
 
 export type Result = { correct: boolean | null; earned: number; possible: number };
 
@@ -35,7 +36,6 @@ export function score(doc: LevelDoc, answers: Record<string, Answer>) {
   const results: Record<string, Result> = {};
   let earned = 0, possible = 0;
   for (const b of doc.blocks) {
-    if (b.type !== 'question') continue;
     const r = grade(b.question, answers[b.id]);
     results[b.id] = r;
     earned += r.earned;
@@ -51,9 +51,7 @@ function publicQuestion(q: Question) {
   return { kind: q.kind, prompt: q.prompt, marks: q.marks, ...('options' in q ? { options: q.options } : {}) };
 }
 
-export function publicDoc(doc: LevelDoc) {
-  return { blocks: doc.blocks.map((b) => (b.type === 'question' ? { id: b.id, type: b.type, question: publicQuestion(b.question) } : b)) };
-}
+export const publicDoc = (doc: LevelDoc) => ({ blocks: doc.blocks.map((b) => ({ id: b.id, type: b.type, question: publicQuestion(b.question) })) });
 
 /** What a student sees after answering: the right answer in words, the explanation, and the model answer. */
 export function reveal(q: Question) {

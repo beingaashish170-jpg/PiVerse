@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
 import Icon from '../../components/app/Icon';
 import { guideOf } from '../../components/illustrations/studentIds';
+import AssessmentFacts from '../../components/learning/AssessmentFacts';
 import Arrive from '../../components/learning/Arrive';
 import { GuideFigure, GuideHead } from '../../components/learning/Trail';
 import World from '../../components/learning/World';
@@ -11,7 +12,7 @@ import { useAuth } from '../../features/auth';
 import type { CourseLevel } from '../../features/learning/content';
 import { useCourse } from '../../features/learning/useCourse';
 
-const WORD = { done: 'Done', current: 'Start here', locked: 'Locked', soon: 'Coming soon' } as const;
+const WORD = { done: 'Done', current: 'Open', locked: 'Locked', soon: 'Coming soon' } as const;
 
 function Stars({ n }: { n: number }) {
   return (
@@ -42,7 +43,7 @@ export default function CampPage() {
   const reached = camp ? (ahead < 0 ? camp.levels.length - 1 : ahead) : 0; // a finished camp is gold all the way
 
   return (
-    <AppShell>
+    <AppShell xp={course.data?.xp}>
       <div className="lp">
         <Link className="lp-back" to={mountain}><Icon name="chevron" size={18} className="flip" />{sub.en} mountain</Link>
         {course.status === 'loading' && <p className="lp-wait" role="status">Loading the camp…</p>}
@@ -84,9 +85,10 @@ export default function CampPage() {
                     <span className="cp-main">
                       <span className="cp-code">{l.code}</span>
                       <b className="cp-title">{l.title}</b>
-                      {l.final && <span className="cp-what">Questions on the whole chapter. Score 70% to open the next camp.</span>}
+                      {l.final && <span className="cp-what">The chapter’s final assessment. {l.assessment?.passPercent ? `Score ${l.assessment.passPercent}% to open the next camp.` : 'Finish it to open the next camp.'}</span>}
+                      {l.assessment && <AssessmentFacts a={l.assessment} />}
                     </span>
-                    {l.status === 'done' ? <Stars n={l.stars} /> : <span className="cp-state">{WORD[l.status]}</span>}
+                    {l.status === 'done' ? <span className="cp-done"><Stars n={l.stars} />{l.best !== null && <small>Best {l.best}%</small>}</span> : <span className="cp-state">{WORD[l.status]}</span>}
                   </>
                 );
                 return (

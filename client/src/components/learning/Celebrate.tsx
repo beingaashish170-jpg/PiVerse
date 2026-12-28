@@ -45,6 +45,7 @@ export default function Celebrate({ guide, done, final, camp, next, actions, onC
         <p className="cb-stars" aria-label={`${done.stars} of 3 stars`}>
           {[0, 1, 2].map((i) => <span key={i} className={i < done.stars ? 'on' : ''} style={{ '--i': i } as CSSProperties}><Icon name="star" size={38} /></span>)}
         </p>
+        {done.xpAwarded > 0 && <p className="qz-xp"><Icon name="xp" size={20} />+{done.xpAwarded} XP</p>}
         {!big && <p className="cb-hint">Try the questions again any time for more stars.</p>}
         {next && (
           <p className="cb-gate">

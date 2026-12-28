@@ -1,4 +1,4 @@
-import type { LevelDoc } from './content/types';
+import type { Block, LevelDoc, LevelSettings, ReadingDoc, TechniquesDoc } from './content/types';
 
 /** The PIVERSE API. Set VITE_API_URL in admin/.env.local for anything but local development (see .env.example). */
 export const base = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:4000' : '')).replace(/\/$/, '');
@@ -20,10 +20,25 @@ export type LevelInfo = {
   nodeId: string; code: string; title: string; final: boolean;
   chapter: { id: string; code: string; title: string };
   subject: { id: string; name: string; grade: string };
-  draft: LevelDoc; published: LevelDoc | null; changed: boolean;
+  settings: LevelSettings; draft: LevelDoc; published: LevelDoc | null; changed: boolean;
   draftAt: string | null; draftBy: string | null; publishedAt: string | null; publishedBy: string | null;
   levels: { id: string; code: string; title: string; final: boolean; state: LevelState }[];
 };
+/** A chapter's Training Centre: its videos, and where its Concepts and Techniques stand. */
+export type Session = 'concepts' | 'techniques';
+export type VideoFields = { title: string; description: string; mediaId: string | null; url: string | null; duration: number | null };
+export type Video = VideoFields & { id: string; draftAt: string; archived: boolean; state: 'draft' | 'changed' | 'published' };
+export type TrainingSettings = { description: string; anyOrder: boolean };
+export type Training = {
+  chapter: { id: string; code: string; title: string }; subject: { id: string; name: string; grade: string };
+  settings: TrainingSettings; videos: Video[]; concepts: { state: LevelState; blocks: number }; techniques: { state: LevelState; count: number };
+  reviews: { id: string; from: string; note: string; block: Block }[];
+};
+export type ReadingInfo<D> = {
+  session: Session; chapter: Training['chapter']; subject: Training['subject']; draft: D; published: D | null; changed: boolean;
+  draftAt: string | null; draftBy: string | null; publishedAt: string | null; publishedBy: string | null;
+};
+export type DocOf = { concepts: ReadingDoc; techniques: TechniquesDoc };
 export type Media = { id: string; kind: 'image' | 'video' | 'file'; filename: string; mime: string; size: number; url: string };
 
 /** Error codes the server sends (server/src/utils/errors.ts). */
@@ -127,6 +142,20 @@ export const api = {
   // draftAt: the draft this page loaded, so the server refuses to save or publish over someone else's newer one
   saveDraft: (nid: string, doc: LevelDoc, draftAt: string | null) => call<LevelInfo>(`/admin/content/${id(nid)}`, put({ doc, draftAt })),
   publish: (nid: string, draftAt: string | null) => call<LevelInfo>(`/admin/content/${id(nid)}/publish`, post({ draftAt })),
+
+  training: (cid: string) => call<Training>(`/admin/training/${id(cid)}`),
+  saveTrainingSettings: (cid: string, s: TrainingSettings) => call<Training>(`/admin/training/${id(cid)}/settings`, put(s)),
+  reading: <S extends Session>(cid: string, s: S) => call<ReadingInfo<DocOf[S]>>(`/admin/training/${id(cid)}/${s}`),
+  saveReading: <S extends Session>(cid: string, s: S, doc: DocOf[S], draftAt: string | null) => call<ReadingInfo<DocOf[S]>>(`/admin/training/${id(cid)}/${s}`, put({ doc, draftAt })),
+  publishReading: <S extends Session>(cid: string, s: S, published: boolean, draftAt: string | null) =>
+    call<ReadingInfo<DocOf[S]>>(`/admin/training/${id(cid)}/${s}/publish`, post({ published, draftAt })),
+  addVideo: (cid: string, v: VideoFields) => call<Training>(`/admin/training/${id(cid)}/videos`, post(v)),
+  publishVideoOrder: (cid: string) => call<Training>(`/admin/training/${id(cid)}/videos/order`, post()),
+  updateVideo: (vid: string, v: VideoFields) => call<Training>(`/admin/videos/${id(vid)}`, put(v)),
+  moveVideo: (vid: string, direction: 'up' | 'down') => call<Training>(`/admin/videos/${id(vid)}/move`, post({ direction })),
+  publishVideo: (vid: string, published: boolean, draftAt: string) => call<Training>(`/admin/videos/${id(vid)}/publish`, post({ published, draftAt })),
+  archiveVideo: (vid: string, archived: boolean) => call<Training>(`/admin/videos/${id(vid)}/archive`, post({ archived })),
+  settleReview: (rid: string, decision: 'keep' | 'technique') => call<Training>(`/admin/reviews/${id(rid)}`, post({ decision })),
   /** Uploads a file straight from the browser, reporting progress (0 to 1) as it goes. */
   upload: async (file: File, onProgress: (share: number) => void): Promise<Media> => {
     try {

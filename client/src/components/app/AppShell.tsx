@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { Logo } from '../landingpage/Logo';
 import { useAuth } from '../../features/auth';
+import { learn } from '../../features/learning/content';
+import { useLoad } from '../../features/learning/useLoad';
 import Icon from './Icon';
 
 /** Profile button with a small menu: Settings, About, Log out. Closes on Escape or an outside click. */
@@ -42,9 +44,11 @@ export type Place = { id: string; en: string; ne: string };
 /**
  * Student layout: a top bar (logo, streak, XP, profile). Inside a place (`place` set) the bar leads with
  * "Back to PiVerse", which zooms back out to the square from that place. `fill` makes the page exactly one
- * screen tall with no scroll and no top bar, for the PiVerse square itself.
+ * screen tall with no scroll and no top bar, for the PiVerse square itself. Pages that already know the student's XP
+ * pass it; the rest leave it to the bar.
  */
 export default function AppShell({ streak, xp, place, fill = false, children }: { streak?: number; xp?: number; place?: Place; fill?: boolean; children: ReactNode }) {
+  const own = useLoad(fill || xp !== undefined ? undefined : 'xp', learn.xp, '').data?.xp;
   return (
     <div className={`app${fill ? ' app-fill' : ''}`}>
       {!fill && <a className="skiplink" href="#app-main">Skip to content</a>}
@@ -56,7 +60,7 @@ export default function AppShell({ streak, xp, place, fill = false, children }: 
           {place && <p className="tb-place"><b>{place.en}</b><span lang="ne">{place.ne}</span></p>}
           <div className="tb-right">
             <span className="tb-chip streak" title="Streak"><Icon name="flame" size={18} className="flame" /><b className="num">{streak ?? '–'}</b><span className="sr-only">day streak</span></span>
-            <span className="tb-chip xp" title="Total XP"><Icon name="xp" size={18} /><b className="num">{xp ?? '–'}</b><span className="sr-only">XP</span></span>
+            <span className="tb-chip xp" title="Total XP"><Icon name="xp" size={18} /><b className="num">{xp ?? own ?? '–'}</b><span className="sr-only">XP</span></span>
             <ProfileMenu />
           </div>
         </div>

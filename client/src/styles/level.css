@@ -2,8 +2,8 @@
    wide screens, every block sized to the screen however long the teacher's text is. Brand tokens from tokens.css. */
 
 .lp { width: min(100% - 2 * var(--side), 1120px); margin: 0 auto; padding: 28px 0 40px; }
-.lp-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: 600 .95rem/1 var(--display); color: var(--quiet); text-decoration: none; }
-.lp-back .flip { rotate: 180deg; }
+.lp-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font: 600 .95rem/1.2 var(--display); color: var(--quiet); text-decoration: none; }
+.lp-back .flip { rotate: 180deg; flex: none; }
 @media (hover: hover) and (pointer: fine) { .lp-back:hover { color: var(--night); } }
 .lp-head { margin: 10px 0 28px; max-width: 46rem; }
 .lp-h1 { font-size: clamp(1.9rem, 4.2vw, 2.8rem); line-height: 1.08; }
@@ -34,6 +34,9 @@ a.cp-row:active { transform: scale(.99); }
 .cp-state { flex: none; font: 600 .9rem/1 var(--display); }
 .cp-level.is-current .cp-state { color: var(--dusk); }
 .is-final.is-current .cp-state, .is-final.is-done .cp-state { color: var(--glow); }
+.cp-main .af { margin-top: 6px; }
+.cp-done { flex: none; display: grid; justify-items: end; gap: 4px; }
+.cp-done small { font: 600 .82rem/1 var(--display); opacity: .8; font-variant-numeric: tabular-nums; }
 .cp-stars { flex: none; display: inline-flex; gap: 2px; color: rgba(23, 32, 90, .2); }
 .cp-stars .on { color: var(--glow); }
 .cp-stars .on .ico { fill: currentColor; }
@@ -79,6 +82,23 @@ a.cp-row:active { transform: scale(.99); }
 .lv-note.is-remember .lv-note-k { color: #8A5A00; }
 .lv-note.is-warning .lv-note-k { color: #A3222A; }
 
+.lv-note.is-mistake .lv-note-k { color: #A3222A; }
+.lv-note.is-shortcut .lv-note-k { color: #1F6B47; }
+
+.lv-def { margin: 0; padding: 16px 20px; border-radius: 18px; background: var(--snow); }
+.lv-def dt { font: 700 1.12rem/1.3 var(--display); }
+.lv-def dd { margin: 4px 0 0; }
+.lv-method-h { font: 700 1.08rem/1.3 var(--display); }
+.lv-method .lv-step { animation: none; } /* the whole method is on the page: nothing arrives */
+.lv-table { margin: 0; min-width: 0; }
+.lv-table > div { overflow-x: auto; border-radius: 14px; border: 1.5px solid var(--line); background: var(--paper); }
+.lv-table > div:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+.lv-table table { width: 100%; border-collapse: collapse; font-size: 1rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.lv-table :is(th, td) { padding: 10px 14px; min-width: 96px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.lv-table th { background: var(--snow); font: 700 .98rem/1.35 var(--display); }
+.lv-table tr:last-child td { border-bottom: 0; }
+.lv-table figcaption { margin-top: 8px; font-size: .9rem; color: var(--quiet); text-align: center; }
+
 .lv-example { padding: 18px 20px; border-radius: 18px; background: var(--paper); border: 1.5px solid var(--line); }
 .lv-example-k { display: flex; align-items: center; gap: 8px; font: 700 .95rem/1.3 var(--display); margin-bottom: 10px; }
 .lv-example-k .ico { color: #C98200; fill: var(--glow); }
@@ -110,8 +130,8 @@ a.cp-row:active { transform: scale(.99); }
 .lv-file-k { font: 700 .8rem/1 var(--display); padding: 6px 8px; border-radius: 8px; background: var(--lali); color: #fff; }
 @media (hover: hover) and (pointer: fine) { .lv-file:hover { border-color: var(--night); } }
 
-/* ---- inside a level: Watch, Read and Quiz.
-   One switcher, sticky under the top bar so students can change part at any point of a long lesson. The night pill slides
+/* ---- a chapter's rooms: Videos, Concepts and Techniques.
+   One switcher, sticky under the top bar so students can change room at any point of a long lesson. The night pill slides
    to the part that's open (a transition, so a quick second tap turns it around mid-way). */
 .lv { --lx-top: 65px; }
 .lx-trail { position: sticky; top: var(--lx-top); z-index: 20; margin: 0 0 22px; padding: 10px 0 14px; }
@@ -130,8 +150,6 @@ a.cp-row:active { transform: scale(.99); }
 .lx-tab.is-on .lx-tick { box-shadow: 0 0 0 2px var(--night); }
 @keyframes tick-pop { from { transform: scale(0); } }
 
-.lx-panel:not([hidden]) { animation: lx-in .34s var(--ease-out); }
-@keyframes lx-in { from { opacity: 0; transform: translateY(10px); } }
 .lx-next { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .lx-next .btn { white-space: normal; text-align: center; line-height: 1.25; }
 .lx-next-read { margin-top: 40px; padding-top: 28px; border-top: 1.5px dashed var(--line); }
@@ -150,7 +168,6 @@ a.cp-row:active { transform: scale(.99); }
 .lx-screen .lv-missing { height: 100%; border: 0; color: var(--quiet-dk); }
 .lx-player figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 4px; }
 .lx-count { font: 700 .85rem/1 var(--display); padding: 6px 10px; border-radius: 999px; background: var(--night); color: var(--glow); font-variant-numeric: tabular-nums; }
-.lx-cap { font: 600 1.05rem/1.35 var(--display); }
 .lx-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .lx-item { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: 18px; border: 1.5px solid var(--line); background: #fff; color: var(--night); text-align: left; font: 600 .98rem/1.3 var(--display); cursor: pointer; transition: border-color .2s, background-color .2s, transform .16s var(--ease-out); }
 .lx-item:active { transform: scale(.98); }
@@ -160,8 +177,6 @@ a.cp-row:active { transform: scale(.99); }
 .lx-item.is-on .lx-item-n { background: var(--glow); color: var(--night); }
 .lx-item-n.is-done { background: var(--ok); color: #fff; }
 .lx-item-t { flex: 1; min-width: 0; }
-.lx-item-now { display: inline-flex; align-items: center; gap: 4px; font: 600 .78rem/1 var(--body); color: var(--glow); }
-.lx-item-now .ico { fill: currentColor; }
 
 /* the admin panel's preview: no top bar, so a little less space above */
 .lv.is-preview { padding-top: 20px; --lx-top: 0px; }
@@ -171,13 +186,15 @@ a.cp-row:active { transform: scale(.99); }
   .lx-tab { min-height: 52px; gap: 7px; font-size: .95rem; }
   .lx-tab small { display: none; }
   .lx-screen { border-radius: 16px; margin-inline: calc(-1 * min(var(--side), 12px)); }
-  .cp-row { padding: 14px; gap: 12px; }
+  .cp-row { padding: 14px; gap: 8px 12px; flex-wrap: wrap; }
+  .cp-main { flex-basis: 100%; }
+  .cp-done { grid-auto-flow: column; align-items: center; gap: 10px; }
   .cp-dot { width: 34px; height: 34px; }
   .lv-flow { font-size: 1.02rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cp-row, .lx-mark, .lx-item { transition: none; }
-  .lx-panel:not([hidden]), .lv-step, .lv-step-end { animation: fade-in .2s linear; }
+  .lv-step, .lv-step-end { animation: fade-in .2s linear; }
   .lx-tick { animation: none; }
 }
 @keyframes fade-in { from { opacity: 0; } }

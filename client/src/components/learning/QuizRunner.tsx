@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { GuideId } from '../../features/auth/types';
-import type { Answer, Checked, Completed, FullQuestion } from '../../features/learning/content';
+import type { Answer, Attempt, Checked, Completed, FullQuestion, QuestionBlock } from '../../features/learning/content';
 import { reaction } from '../../features/learning/guideTalk';
-import { answered, type QuestionBlock } from '../../features/learning/levelParts';
+import { answered } from '../../features/learning/levelParts';
 import Icon from '../app/Icon';
 import { CountUp } from '../landingpage/ui';
 import RichText from './RichText';
@@ -16,7 +16,12 @@ type Props = {
   questions: QuestionBlock[];
   /** practice: each answer is checked before the next question. exam (a final level): marked together at the end. */
   mode: 'practice' | 'exam';
+  /** 0: any score finishes the level */
   passMark: number;
+  /** where an unfinished attempt was left */
+  attempt?: Attempt;
+  /** exam: keeps an answer on the server while the student is still working */
+  save?: (questionId: string, a: Answer) => Promise<void>;
   check: (questionId: string, a: Answer) => Promise<Checked>;
   finish: (answers: Record<string, Answer>) => Promise<Completed>;
   /** What to offer once the level is finished (next level, back to the camp…). */
@@ -28,14 +33,19 @@ const LETTERS = 'ABCDEFGH';
 const SPARKS = [[-80, 34], [-38, 42], [0, 38], [40, 44], [82, 34], [-120, 26], [120, 28], [180, 22]] as const;
 
 /** A level's questions, one at a time, with a moment for each answer. */
-export default function QuizRunner({ guide, line, questions, mode, passMark, check, finish, after }: Props) {
+export default function QuizRunner({ guide, line, questions, mode, passMark, attempt = {}, save, check, finish, after }: Props) {
   const exam = mode === 'exam';
   const n = questions.length;
-  const [started, setStarted] = useState(!exam);
-  const [at, setAt] = useState(0); // n = the summary (practice) or review (exam) screen
+  const resuming = questions.some((q) => attempt[q.id]);
+  const [started, setStarted] = useState(!exam || resuming);
+  // n = the summary (practice) or review (exam) screen; an attempt left open carries on at its first open question
+  const [at, setAt] = useState(() => { const i = questions.findIndex((q) => !attempt[q.id]); return !resuming ? 0 : i < 0 ? n : i; });
   const [dir, setDir] = useState(1);
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
-  const [results, setResults] = useState<Record<string, Checked>>({});
+  const [answers, setAnswers] = useState<Record<string, Answer>>(() => Object.fromEntries(questions.flatMap((q) => (attempt[q.id] ? [[q.id, attempt[q.id]!.answer]] : []))));
+  const [results, setResults] = useState<Record<string, Checked>>(() => Object.fromEntries(questions.flatMap((q) => (attempt[q.id]?.checked ? [[q.id, attempt[q.id]!.checked!]] : []))));
+  const [unsaved, setUnsaved] = useState(false);
+  const timers = useRef(new Map<string, number>()); // answers waiting to be saved, by question
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Completed | null>(null);
@@ -56,7 +66,16 @@ export default function QuizRunner({ guide, line, questions, mode, passMark, che
   }, [at, started, done]);
 
   const go = (i: number) => { setDir(i >= at ? 1 : -1); setAt(Math.max(0, Math.min(n, i))); setError(null); setSaid(null); };
-  const setAnswer = (id: string, a: Answer) => setAnswers((s) => ({ ...s, [id]: a }));
+  const setAnswer = (id: string, a: Answer) => {
+    setAnswers((s) => ({ ...s, [id]: a }));
+    if (!save) return;
+    // half a second after the last change; it still runs if the student leaves the level in between
+    window.clearTimeout(timers.current.get(id));
+    timers.current.set(id, window.setTimeout(() => {
+      timers.current.delete(id);
+      saving.current = saving.current.then(() => save(id, a)).then(() => setUnsaved(false), () => setUnsaved(true));
+    }, 500));
+  };
   const fail = (e: unknown, fallback: string) => setError(e instanceof Error && e.message ? e.message : fallback);
 
   async function checkOne(id: string) {
@@ -71,12 +90,16 @@ export default function QuizRunner({ guide, line, questions, mode, passMark, che
   }
   async function send() {
     setBusy(true);
+    // sending carries every answer, and a save that lands after it would open a new attempt
+    timers.current.forEach((t) => window.clearTimeout(t));
+    timers.current.clear();
+    await saving.current;
     // every question's result, so the review explains skipped ones too (a failed final level only says right or wrong)
-    try { const r = await finish(answers); setDone(r); setResults((s) => ({ ...r.results, ...s })); setDir(1); setAt(n); }
+    try { const r = await finish(answers); setDone(r); setUnsaved(false); setResults((s) => ({ ...r.results, ...s })); setDir(1); setAt(n); }
     catch (e) { fail(e, 'Your answers didn’t send. Please try again.'); }
     setBusy(false);
   }
-  const retry = () => { setAnswers({}); setResults({}); setDone(null); setDir(-1); setAt(0); setStarted(!exam); };
+  const retry = () => { setError(null); setAnswers({}); setResults({}); setDone(null); setDir(-1); setAt(0); setStarted(!exam); };
 
   // ---- the final level's first screen
   if (!started) {
@@ -85,8 +108,8 @@ export default function QuizRunner({ guide, line, questions, mode, passMark, che
       <section className="qz-start" ref={head} tabIndex={-1} aria-labelledby="qz-start-h">
         <span className="qz-start-peak" aria-hidden="true"><Icon name="boss" size={34} /></span>
         <h2 id="qz-start-h" className="qz-start-h">Final quiz</h2>
-        <p className="qz-start-p">{n} {n === 1 ? 'question' : 'questions'} · {marks} {marks === 1 ? 'mark' : 'marks'} · you need {passMark}% to pass and open the next camp.</p>
-        <p className="qz-start-small">One question at a time. You can go back and change any answer before you send them. Your score comes at the end.</p>
+        <p className="qz-start-p">{n} {n === 1 ? 'question' : 'questions'} · {marks} {marks === 1 ? 'mark' : 'marks'} · {passMark ? `you need ${passMark}% to pass and open the next camp.` : 'finishing it opens the next camp.'}</p>
+        <p className="qz-start-small">One question at a time. Your answers are kept if you leave, and you can change any of them before you send. Your score comes at the end.</p>
         <button type="button" className="btn btn-glow" onClick={() => setStarted(true)}>Start the final quiz<Icon name="arrow" size={18} className="arrow" /></button>
       </section>
     );
@@ -107,11 +130,12 @@ export default function QuizRunner({ guide, line, questions, mode, passMark, che
       </div>
       <Bridge guide={guide} n={n} cur={cur} exam={exam} done={done}
         states={questions.map(state)} onGo={go}
-        say={said && questions[cur]?.id === said.id ? reaction(said.right, cur) : done ? (done.passed ? (exam ? 'Bhayo! We made it across.' : 'Bhayo! Level done.') : 'We’ll cross it next time. Go back over the camp, then try again.')
+        say={said && questions[cur]?.id === said.id ? reaction(said.right, cur) : done ? (done.passed ? (exam ? 'Bhayo! We made it across.' : 'Bhayo! Level done.') : 'We’ll cross it next time. Look at what slipped, then try again.')
           : cur === n ? (exam ? 'Send them when you’re ready.' : 'Finish the level from here.') : cur === 0 && !Object.keys(answers).length ? line : null}
         mood={done ? (done.passed ? 'cheer' : 'think') : said && questions[cur]?.id === said.id ? (said.right ? 'cheer' : 'think') : 'idle'} />
 
       {error && <p className="lp-err qz-err" role="alert">{error}</p>}
+      {unsaved && !done && <p className="qz-unsaved" role="status">Your answers aren’t being kept right now. Check your connection, and stay on this page until you send them.</p>}
 
       {cur < n && questions[cur] && (
         <QuestionCard key={questions[cur].id} n={cur + 1} q={questions[cur].question} dir={dir} exam={exam} headRef={head}
@@ -134,7 +158,7 @@ export default function QuizRunner({ guide, line, questions, mode, passMark, che
                 const right = marked.filter((q) => results[q.id]!.correct).length;
                 return marked.length ? `You got ${right} of ${marked.length} right` : 'Ready to finish';
               })()}</h2>
-              <p className="qz-sum-p">{unanswered ? `${unanswered} ${unanswered === 1 ? 'question is' : 'questions are'} still open. You can finish now or go back to ${unanswered === 1 ? 'it' : 'them'}.` : 'Finish the level to open the next one.'}</p>
+              <p className="qz-sum-p">{unanswered ? `${unanswered} ${unanswered === 1 ? 'question is' : 'questions are'} still open. You can finish now or go back to ${unanswered === 1 ? 'it' : 'them'}.` : passMark ? `You need ${passMark}% to pass and open the next level.` : 'Finish the level to open the next one.'}</p>
             </>
           )}
           <div className="qz-acts">
@@ -256,12 +280,14 @@ function Result({ done, exam, passMark, headRef, onReview, onRetry, children }: 
   return (
     <section className={`qz-card qz-res${done.passed ? ' is-pass' : ' is-fail'}`} ref={headRef} tabIndex={-1} aria-live="polite">
       {done.passed && <span className="qz-res-peak" aria-hidden="true"><svg viewBox="0 0 120 60"><path d="M4 56 38 18l12 13L70 6l46 50z" /><path className="tip" d="M70 6 58 22h24z" /></svg></span>}
-      <p className="qz-res-k">{exam ? (done.passed ? 'Click bhayo? Bhayo!' : 'Not passed yet') : 'Level finished'}</p>
+      <p className="qz-res-k">{!done.passed ? 'Not passed yet' : exam ? 'Click bhayo? Bhayo!' : passMark ? 'Level passed' : 'Level finished'}</p>
       {done.possible > 0 && <p className="qz-res-n"><CountUp to={done.percent} suffix="%" duration={900} /></p>}
       <p className="qz-res-p">
         {done.possible > 0 && `${done.earned} of ${done.possible} marks. `}
-        {exam ? (done.passed ? 'You passed, and the next camp is open. Tap a plank on the bridge to see every answer explained.' : `You need ${passMark}% to pass. The planks on the bridge show which answers were wrong. Go back over this camp’s levels, then try again.`) : 'The next level is open.'}
+        {done.passed ? (exam ? 'You passed, and the next camp is open. Tap a plank on the bridge to see every answer explained.' : 'The next level is open.')
+          : `You need ${passMark}% to pass. The planks on the bridge show which answers were wrong. ${exam ? 'Go back over this camp’s levels, then try again.' : 'Look at them, then try again.'}`}
       </p>
+      {done.xpAwarded > 0 && <p className="qz-xp"><Icon name="xp" size={20} />+{done.xpAwarded} XP</p>}
       {done.passed && (
         <span className="qz-stars" aria-label={`${done.stars} of 3 stars`}>
           {[0, 1, 2].map((i) => <span key={i} className={i < done.stars ? 'on' : ''} style={{ '--i': i } as CSSProperties}><Icon name="star" size={30} /></span>)}

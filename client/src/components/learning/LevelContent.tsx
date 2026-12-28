@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Block } from '../../features/learning/content';
+import type { Block, Tone } from '../../features/learning/content';
 import { exampleSteps } from '../../features/learning/levelParts';
 import type { GuideId } from '../../features/auth/types';
 import Icon from '../app/Icon';
@@ -10,7 +10,7 @@ import { GuideHead } from './Trail';
 import RichText from './RichText';
 
 type Props = {
-  /** The written part of a level (no videos or questions; see splitLevel). */
+  /** A lesson from the Training Centre: Concepts, or one technique. */
   blocks: Block[];
   /** Turns an uploaded file's id into a link the browser can load. */
   media: (id: string) => string;
@@ -18,11 +18,10 @@ type Props = {
   guide: GuideId;
 };
 
-const TONE = { remember: 'Remember this', warning: 'Careful here' } as const;
+const TONE: Record<Exclude<Tone, 'tip'>, string> = { remember: 'Remember this', warning: 'Careful here', mistake: 'A common mistake', shortcut: 'A quicker way', exam: 'In the exam' };
 
-/** The level's contents list, from its headings: any number, at three depths. The one you're reading is marked. */
-export function Contents({ blocks }: { blocks: Block[] }) {
-  const heads = blocks.filter((b): b is Extract<Block, { type: 'heading' }> => b.type === 'heading');
+/** A page's contents list, at three depths. The part you're reading is marked. Headings carry the id h-…. */
+export function Contents({ heads, label }: { heads: { id: string; level: 1 | 2 | 3; text: string }[]; label: string }) {
   const [here, setHere] = useState<string | null>(null);
   useEffect(() => {
     if (heads.length < 2) return;
@@ -37,9 +36,9 @@ export function Contents({ blocks }: { blocks: Block[] }) {
   }, [heads.map((h) => h.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps -- re-observe only when the headings change
   if (heads.length < 2) return null;
   return (
-    <nav className="lv-toc" aria-label="On this level">
+    <nav className="lv-toc" aria-label={label}>
       <details open>
-        <summary>On this level</summary>
+        <summary>{label}</summary>
         <ol>
           {heads.map((h) => (
             <li key={h.id} className={`d${h.level}${here === h.id ? ' is-here' : ''}`}>
@@ -80,7 +79,7 @@ function Example({ title, text }: { title: string; text: string }) {
   );
 }
 
-/** Everything a teacher wrote for reading, in order, sized to the screen whatever its length. */
+/** Everything a teacher wrote for a lesson, in order, sized to the screen whatever its length. */
 export default function LevelContent({ blocks, media, guide }: Props) {
   const who = guideOf(guide).title;
   const flow = useRef<HTMLDivElement>(null);
@@ -125,6 +124,33 @@ export default function LevelContent({ blocks, media, guide }: Props) {
                 <div className="lv-note-say"><b className="lv-note-k">{b.tone === 'tip' ? `${who}’s tip` : `${who}: ${TONE[b.tone]}`}</b><RichText text={b.text} /></div>
               </aside>
             );
+          case 'definition':
+            return (
+              <dl key={b.id} className="lv-def">
+                <dt>{b.term}</dt>
+                <dd><RichText text={b.text} /></dd>
+              </dl>
+            );
+          case 'steps':
+            return (
+              <section key={b.id} className="lv-method" aria-label={b.title || 'Steps'}>
+                {b.title && <p className="lv-method-h">{b.title}</p>}
+                <ol className="lv-steps">{b.steps.map((s, i) => <li key={i} className="lv-step"><RichText text={s} /></li>)}</ol>
+              </section>
+            );
+          case 'table':
+            return (
+              <figure key={b.id} className="lv-table">
+                {/* focusable, so a wide table can be scrolled with the keyboard */}
+                <div tabIndex={0} role="region" aria-label={b.caption || 'Table'}>
+                  <table>
+                    <thead><tr>{b.rows[0]?.map((c, i) => <th key={i} scope="col"><RichText text={c} /></th>)}</tr></thead>
+                    <tbody>{b.rows.slice(1).map((r, i) => <tr key={i}>{r.map((c, k) => <td key={k}><RichText text={c} /></td>)}</tr>)}</tbody>
+                  </table>
+                </div>
+                {b.caption && <figcaption>{b.caption}</figcaption>}
+              </figure>
+            );
           case 'example':
             return <Example key={b.id} title={b.title} text={b.text} />;
           case 'formula':
@@ -147,8 +173,6 @@ export default function LevelContent({ blocks, media, guide }: Props) {
             return b.mediaId
               ? <a key={b.id} className="lv-file" href={media(b.mediaId)} download><span className="lv-file-k">PDF</span>{b.label || 'Download the notes'}</a>
               : <div key={b.id} className="lv-missing">File not uploaded yet</div>;
-          default:
-            return null; // videos are in Watch and questions in the quiz
         }
       })}
     </div>

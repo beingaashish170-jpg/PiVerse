@@ -28,17 +28,16 @@
     70vw 16vh #fff, 77vw 40vh rgba(255,255,255,.7), 84vw 9vh #fff, 91vw 28vh rgba(255,255,255,.6), 12vw 44vh rgba(255,255,255,.5), 37vw 48vh rgba(255,255,255,.5), 66vw 52vh rgba(255,255,255,.5), 95vw 50vh rgba(255,255,255,.5); }
 
 /* the page on the world: the reading sits on paper, the switcher floats */
-.lx-panel.is-read .lv-body { padding: clamp(22px, 3vw, 36px) clamp(18px, 3vw, 36px) 32px 74px; border-radius: 28px; background: rgba(255, 255, 255, .97); box-shadow: 0 30px 60px -42px rgba(23, 32, 90, .55), 0 0 0 1px rgba(23, 32, 90, .06); }
-.lx-panel.is-read .rt { left: 32px; top: 36px; bottom: 36px; }
+.tr-paper { padding: clamp(22px, 3vw, 36px) clamp(18px, 3vw, 36px) 32px clamp(18px, 3vw, 36px); border-radius: 28px; background: rgba(255, 255, 255, .97); box-shadow: 0 30px 60px -42px rgba(23, 32, 90, .55), 0 0 0 1px rgba(23, 32, 90, .06); }
+.tr-paper:has(> .rt) { padding-left: 74px; }
+.tr-paper > .rt { left: 32px; top: 36px; bottom: 36px; }
 @media (max-width: 760px) {
-  .lx-panel.is-read .lv-body { padding: 20px 16px 24px 46px; border-radius: 22px; }
-  .lx-panel.is-read .rt { left: 18px; top: 24px; bottom: 24px; }
+  .tr-paper { padding: 20px 16px 24px; border-radius: 22px; }
+  .tr-paper:has(> .rt) { padding-left: 46px; }
+  .tr-paper > .rt { left: 18px; top: 24px; bottom: 24px; }
 }
-.ls-h1, .lx-cap, .lp-back { transition: color .6s var(--ease-out); }
-.lx.is-dim .ls-h1, .lx.is-dim .lx-cap, .lp:has(.lx.is-dim) .lp-back { color: #fff; }
-.lx.is-dim .btn-line { background: #fff; }
-.lx.is-dim .lx-watch .btn-night { box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
-.lx.is-dim .lx-watch .lv-linkbtn { color: #fff; }
+.lp-back { transition: color .6s var(--ease-out); }
+.tr.is-dim .lp-back { color: #fff; }
 .lx-screen { position: relative; transition: box-shadow .7s var(--ease-out); }
 .lx-watch.is-playing .lx-screen { box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 30px 120px -20px rgba(110, 159, 224, .6); }
 
@@ -53,14 +52,6 @@
 .lx-poster:active .lx-poster-play { transform: scale(.94); }
 @media (hover: hover) and (pointer: fine) { .lx-poster:hover .lx-poster-play { transform: scale(1.06); box-shadow: 0 0 0 12px rgba(255, 181, 52, .3), 0 16px 30px -12px rgba(0, 0, 0, .6); } }
 .lx-poster:focus-visible { outline: 3px solid var(--glow); outline-offset: -6px; }
-
-/* ---- the first question, to wonder about before starting */
-.tq { justify-self: center; display: grid; gap: 8px; width: min(100%, 34rem); margin: 14px 0 4px; padding: 18px 20px; border-radius: 22px; background: var(--night); color: #fff;
-  box-shadow: 0 24px 40px -26px rgba(13, 15, 26, .8); animation: say-in .4s var(--ease-out) .35s both; }
-.tq-k { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 .95rem/1.2 var(--display); color: var(--glow); }
-.tq-q { font: 600 1.08rem/1.45 var(--display); }
-.tq-q :is(p, li) { margin: 0; color: inherit; }
-.tq-foot { margin: 0; font-size: .9rem; color: var(--quiet-dk); }
 
 /* ---- the lesson arrives block by block: each kind in its own way, plain text never moves */
 .lv-reveal [data-rv] { transition: opacity .6s var(--ease-out), transform .7s var(--ease-out), clip-path .8s var(--ease-out), filter .7s var(--ease-out); }
@@ -165,7 +156,7 @@
 @media (prefers-reduced-motion: reduce) {
   .lw-night, .ls-h1, .lx-cap, .lp-back, .lx-screen { transition-duration: .2s; }
   .lx-thumb, .gd-walk .character, .cb-garland, .cb-burst i, .cb-lock .ico, .lv-reveal .lv-note[data-seen] .lv-note-me { animation: none; }
-  .cb-card, .cb-stars span, .tq { animation: fade-in .2s ease-out both; }
+  .cb-card, .cb-stars span { animation: fade-in .2s ease-out both; }
   .cb-lock { animation-delay: 0s; animation-duration: .01s; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

@@ -347,6 +347,48 @@ select.input { padding-right: 8px; }
 .row-q { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
 .pick { display: grid; gap: 12px; border-top: 1px solid var(--line); }
 
+/* ---- a chapter: its training and its levels */
+.chapter-page { display: grid; gap: 20px; }
+.chapter-page .page-head { margin-bottom: 0; }
+.panel-note { padding: 14px 20px 0; color: var(--quiet); font-size: 14px; max-width: 70ch; }
+.parts, .videos, .reviews { list-style: none; margin: 0; padding: 0; }
+.parts li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 14px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.parts li:last-child, .reviews li:last-child { border-bottom: 0; }
+.parts h3, .video-what h3 { font-size: 15px; overflow-wrap: anywhere; }
+.parts p { font-size: 14px; color: var(--quiet); }
+.reviews li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.review-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; margin: 4px 0; }
+.reviews .hint, .chapter-settings > .hint, .level-settings .hint { font-size: 13px; color: var(--quiet); }
+.video-row { border-bottom: 1px solid var(--line); }
+.video-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 20px; }
+.video-what { flex: 1 1 14rem; min-width: 0; }
+.video-what p { font-size: 14px; }
+.video-form { display: grid; gap: 14px; margin: 0 20px 18px; padding: 16px; border: 1.5px solid var(--night); border-radius: 12px; }
+.video-preview { margin: 0 20px 18px; }
+.video-preview .preview-stage { height: 460px; min-height: 0; }
+.chapter-settings { display: grid; gap: 12px; }
+.level-settings { margin: 0; padding: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; min-width: 0; }
+.level-settings > .hint, .level-settings > .check { grid-column: 1 / -1; }
+.opt.is-step { grid-template-columns: 22px minmax(0, 1fr) 36px; align-items: start; }
+.opt.is-step .opt-l { padding-top: 11px; }
+.table-edit { overflow-x: auto; }
+.table-edit td { display: table-cell; padding: 3px; border: 0; min-width: 110px; }
+.table-edit tr { display: table-row; padding: 0; border: 0; }
+.table-edit td:last-child { min-width: 0; width: 42px; }
+.table-edit tr:first-child .input { font-weight: 650; background: var(--ground); }
+.technique.has-error { border-color: var(--lali); }
+.technique .twisty { width: 36px; height: 36px; }
+.technique-body { display: grid; gap: 12px; padding: 0 12px 12px; }
+.technique-body .blk-body { padding: 14px 4px 4px; }
+.technique-body .palette { position: static; box-shadow: none; }
+.conv-part { margin-bottom: 8px; }
+@media (max-width: 640px) {
+  .parts li { grid-template-columns: minmax(0, 1fr) auto; }
+  .parts li > div { grid-column: 1 / -1; }
+  .reviews li { grid-template-columns: minmax(0, 1fr); }
+  .level-settings { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ---- dialog */
 dialog { border: 0; padding: 0; border-radius: 16px; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-shadow: 0 24px 60px -24px rgba(13, 15, 26, .55); color: var(--ink); }
 dialog.wide { width: min(680px, calc(100vw - 24px)); }

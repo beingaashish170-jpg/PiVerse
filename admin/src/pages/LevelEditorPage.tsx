@@ -1,35 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, base, type LevelInfo, type LevelState } from '../api';
-import { BlockEditor } from '../components/BlockEditor';
-import { Icon } from '../components/Icon';
-import { LevelPreview } from '../components/LevelPreview';
-import { BLOCK_NAMES, newQuestion } from '../content/blocks';
-import { download, readSpreadsheet } from '../content/files';
-import { cellsToRows, docToRows, rowsToDoc, TEMPLATE_ROWS, toCsv, type Row } from '../content/template';
-import { newId, type Block, type LevelDoc } from '../content/types';
+import { api, type LevelInfo, type LevelState } from '../api';
+import { BlockList } from '../components/BlockList';
+import { ImportTools, NoticeBox } from '../components/ImportTools';
+import { StudentPreview } from '../components/StudentPreview';
+import { takeRows, type Incoming } from '../content/take';
+import type { Row } from '../content/template';
+import type { Block, Difficulty, LevelDoc, LevelSettings } from '../content/types';
+import { useDraft } from '../useDraft';
 import { useSession } from '../useSession';
-import { message } from '../utils';
+import { STATE_WORDS } from '../words';
 
-const STATE_WORDS: Record<LevelState, string> = { empty: 'Empty', draft: 'Draft, not published', changed: 'Changes not published', published: 'Published' };
-const ADD: Block['type'][] = ['heading', 'text', 'note', 'example', 'formula', 'image', 'video', 'file', 'question'];
+const DIFFICULTY: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', advanced: 'Advanced' };
 
-function blank(type: Block['type']): Block {
-  const id = newId();
-  switch (type) {
-    case 'heading': return { id, type, level: 1, text: '' };
-    case 'text': return { id, type, text: '' };
-    case 'note': return { id, type, tone: 'tip', text: '' };
-    case 'example': return { id, type, title: '', text: '' };
-    case 'formula': return { id, type, text: '', caption: '' };
-    case 'image': return { id, type, alt: '', caption: '' };
-    case 'video': return { id, type, caption: '' };
-    case 'file': return { id, type, label: '' };
-    case 'question': return { id, type, question: newQuestion('choice') };
-  }
-}
-
-/** The editor for one level: blocks in order, uploads, spreadsheet import, live student preview, save and publish. */
+/** The mountain's assessment editor, one level at a time: its questions and how it is marked. Lessons live in the Training Centre. */
 export default function LevelEditorPage() {
   const { nodeId = '' } = useParams();
   return <Editor key={nodeId} nodeId={nodeId} />;
@@ -42,143 +26,42 @@ function Editor({ nodeId }: { nodeId: string }) {
   const canPublish = role !== 'editor';
   const nav = useNavigate();
   const imported = (useLocation().state as { rows?: Row[] } | null)?.rows;
-  const [info, setInfo] = useState<LevelInfo | null>(null);
-  const [doc, setDoc] = useState<LevelDoc>({ blocks: [] });
-  const [dirty, setDirty] = useState(false);
-  const [busy, setBusy] = useState<'save' | 'publish' | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [notice, setNotice] = useState<{ kind: 'good' | 'bad'; text: string; list?: string[] } | null>(null);
-  const [pending, setPending] = useState<{ doc: LevelDoc; problems: string[] } | null>(null);
+  const [incoming, setIncoming] = useState<Incoming | null>(null);
   const [tab, setTab] = useState<'edit' | 'preview'>('edit');
-  const fileInput = useRef<HTMLInputElement>(null);
+  const { info, doc, change, dirty, busy, error, notice, setNotice, save, publish } = useDraft<LevelDoc, LevelInfo>({
+    load: () => api.level(nodeId), save: (d, at) => api.saveDraft(nodeId, d, at), publish: (at) => api.publish(nodeId, at),
+  }, canEdit, () => {
+    if (!imported?.length) return; // rows sent here from the converter wait for a yes, like a spreadsheet
+    setIncoming(takeRows(imported, 'questions'));
+    window.history.replaceState({}, ''); // a reload shouldn't import them again
+  });
 
-  useEffect(() => {
-    let live = true;
-    api.level(nodeId).then((l) => {
-      if (!live) return;
-      setInfo(l);
-      setDoc(l.draft);
-      if (imported?.length) { // rows sent here from the converter
-        const r = rowsToDoc(imported);
-        if (l.draft.blocks.length === 0) { setDoc(r.doc); setDirty(true); setNotice({ kind: 'good', text: `${r.doc.blocks.length} blocks came from the converter. Check them, then save.`, list: r.problems }); }
-        else setPending(r);
-        window.history.replaceState({}, ''); // a reload shouldn't import them again
-      }
-    }, (e: unknown) => { if (live) setNotice({ kind: 'bad', text: message(e) }); });
-    return () => { live = false; };
-  }, [nodeId, imported]);
+  const settings = doc?.settings ?? info?.settings;
+  const preview = useMemo(() => info && doc && settings && {
+    view: 'level' as const, doc,
+    level: { code: info.code, title: info.title, final: info.final, chapter: `Camp ${info.chapter.code} · ${info.chapter.title}`, ...settings },
+  }, [info, doc, settings]);
+  if (!info || !doc || !settings) return notice ? <p className="notice bad" role="alert">{notice.text} <Link to="/curriculum">Back to the curriculum</Link></p> : <p className="loading-line" role="status">Loading the level…</p>;
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-
-  const change = useCallback((next: LevelDoc) => { setDoc(next); setDirty(true); }, []);
-  const setBlock = (i: number, b: Block) => change({ blocks: doc.blocks.map((x, k) => (k === i ? b : x)) });
-  const move = (i: number, d: -1 | 1) => {
-    const blocks = [...doc.blocks];
-    const [b] = blocks.splice(i, 1);
-    if (b) blocks.splice(i + d, 0, b);
-    change({ blocks });
-  };
-  const add = (type: Block['type']) => {
-    const b = blank(type);
-    change({ blocks: [...doc.blocks, b] });
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`#blk-${b.id} input, #blk-${b.id} textarea, #blk-${b.id} select`)?.focus());
-  };
-
-  // a server error names a field like doc.blocks.3.question.prompt: show it on block 4
-  const errorBlock = error?.field ? Number(/^doc\.blocks\.(\d+)/.exec(error.field)?.[1] ?? NaN) : NaN;
-
-  /** Saves the draft; gives the saved level back (or null if it failed), so publish can use its new version. */
-  const save = useCallback(async (): Promise<LevelInfo | null> => {
-    if (!canEdit) return info;
-    setBusy('save');
-    setError(null);
-    setNotice(null);
-    try {
-      const l = await api.saveDraft(nodeId, doc, info?.draftAt ?? null);
-      setInfo(l);
-      setDirty(false);
-      setBusy(null);
-      return l;
-    } catch (e) {
-      const err = e instanceof ApiError ? e : new ApiError('server', message(e));
-      setError(err);
-      setBusy(null);
-      const i = err.field ? Number(/^doc\.blocks\.(\d+)/.exec(err.field)?.[1] ?? NaN) : NaN;
-      const b = doc.blocks[i];
-      if (b) requestAnimationFrame(() => document.getElementById(`blk-${b.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-      return null;
-    }
-  }, [canEdit, nodeId, doc, info]);
-
-  async function publish() {
-    const current = dirty ? await save() : info;
-    if (!current) return;
-    setBusy('publish');
-    setNotice(null);
-    try {
-      const l = await api.publish(nodeId, current.draftAt);
-      setInfo(l);
-      setNotice({ kind: 'good', text: 'Published. Students see this version now.' });
-    } catch (e) {
-      setNotice({ kind: 'bad', text: message(e) });
-    }
-    setBusy(null);
-  }
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void save().then((ok) => ok && setNotice({ kind: 'good', text: 'Draft saved.' })); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [save]);
-
-  async function importFile(file: File) {
-    setNotice(null);
-    try {
-      const cells = await readSpreadsheet(file);
-      const { rows, firstRow, problem } = cellsToRows(cells);
-      if (problem) { setNotice({ kind: 'bad', text: problem }); return; }
-      const r = rowsToDoc(rows, firstRow);
-      if (r.doc.blocks.length === 0) { setNotice({ kind: 'bad', text: 'Nothing in that file could be read.', list: r.problems }); return; }
-      if (doc.blocks.length === 0) { change(r.doc); setNotice({ kind: 'good', text: `${r.doc.blocks.length} blocks imported. Check them, then save.`, list: r.problems }); }
-      else setPending(r);
-    } catch (e) {
-      setNotice({ kind: 'bad', text: e instanceof Error ? e.message : 'That file couldn’t be read.' });
-    }
-  }
-  const applyImport = (how: 'replace' | 'append') => {
-    if (!pending) return;
-    change({ blocks: how === 'replace' ? pending.doc.blocks : [...doc.blocks, ...pending.doc.blocks] });
-    setNotice({ kind: 'good', text: `${pending.doc.blocks.length} blocks ${how === 'replace' ? 'now make up this level' : 'added at the end'}. Check them, then save.`, list: pending.problems });
-    setPending(null);
-  };
-
-  const preview = useMemo(() => info && { code: info.code, title: info.title, final: info.final, chapter: `Camp ${info.chapter.code} · ${info.chapter.title}` }, [info]);
+  const set = (s: Partial<LevelSettings>) => change({ ...doc, settings: { ...settings, ...s } });
+  const setBlocks = (blocks: Block[]) => change({ ...doc, blocks });
+  // a server error names a field like doc.blocks.3.question.prompt: show it on question 4
+  const errorAt = Number(/^doc\.blocks\.(\d+)/.exec(error?.field ?? '')?.[1] ?? NaN);
   const go = (id: string) => { if (!dirty || window.confirm('You have changes that aren’t saved. Leave this level anyway?')) nav(`/curriculum/levels/${id}`); };
-
-  if (!info) return notice ? <p className="notice bad" role="alert">{notice.text} <Link to="/curriculum">Back to the curriculum</Link></p> : <p className="loading-line" role="status">Loading the level…</p>;
   const state: LevelState = dirty ? (info.published ? 'changed' : 'draft') : (info.levels.find((l) => l.id === nodeId && l.final === info.final)?.state ?? 'empty');
-  const questions = doc.blocks.filter((b) => b.type === 'question').length;
+  const marks = doc.blocks.reduce((sum, b) => sum + (b.type === 'question' ? b.question.marks : 0), 0);
 
   return (
     <div className="editor-page">
       <nav className="crumbs" aria-label="You are here">
         <Link to="/curriculum">Curriculum</Link><span aria-hidden="true">/</span>
         <Link to={`/curriculum/subjects/${info.subject.id}`}>{info.subject.grade} {info.subject.name}</Link><span aria-hidden="true">/</span>
-        <span>Camp {info.chapter.code} · {info.chapter.title}</span>
+        <Link to={`/curriculum/chapters/${info.chapter.id}`}>Camp {info.chapter.code} · {info.chapter.title}</Link>
       </nav>
       <div className="page-head">
         <div>
           <h1>{info.code} {info.title}</h1>
-          <p>{info.final
-            ? 'The final level of this chapter. Add the questions students must pass (70%) to open the next camp: any mix of question types.'
-            : 'A level for this topic. Students see it in three parts: videos under Watch, questions under Quiz (one at a time), and everything else under Read, in the order you put it here.'}
+          <p>{info.final ? 'The chapter’s final assessment on the mountain. Passing it opens the next camp.' : 'This topic’s level on the mountain. Students answer one question at a time.'} Questions only: lessons go in the chapter’s <Link to={`/curriculum/chapters/${info.chapter.id}`}>Training Centre</Link>.
             {!canEdit && ' You can read and publish it; an admin or editor changes it.'}</p>
         </div>
         <div className="row-actions">
@@ -196,24 +79,8 @@ function Editor({ nodeId }: { nodeId: string }) {
         ))}
       </nav>
 
-      {notice && (
-        <div className={`notice ${notice.kind}`} role={notice.kind === 'bad' ? 'alert' : 'status'}>
-          {notice.text}
-          {notice.list && notice.list.length > 0 && <><p className="notice-sub">Skipped:</p><ul>{notice.list.map((p) => <li key={p}>{p}</li>)}</ul></>}
-        </div>
-      )}
-      {error && !error.field && <p className="notice bad" role="alert">{error.message}</p>}
-      {error?.field && <p className="notice bad" role="alert">Block {Number.isNaN(errorBlock) ? '' : errorBlock + 1}: {error.message}</p>}
-      {pending && (
-        <div className="notice good" role="status">
-          The file has {pending.doc.blocks.length} blocks. This level already has {doc.blocks.length}.
-          <div className="row-actions" style={{ marginTop: 10 }}>
-            <button type="button" className="btn small" onClick={() => applyImport('append')}>Add them at the end</button>
-            <button type="button" className="btn danger small" onClick={() => applyImport('replace')}>Replace what’s here</button>
-            <button type="button" className="btn ghost small" onClick={() => setPending(null)}>Cancel</button>
-          </div>
-        </div>
-      )}
+      <NoticeBox notice={notice} />
+      {error && <p className="notice bad" role="alert">{Number.isNaN(errorAt) ? '' : `Question ${errorAt + 1}: `}{error.message}</p>}
 
       <div className="seg tabs-narrow" role="group" aria-label="Show">
         <button type="button" className={tab === 'edit' ? 'on' : undefined} aria-pressed={tab === 'edit'} onClick={() => setTab('edit')}>Edit</button>
@@ -222,44 +89,42 @@ function Editor({ nodeId }: { nodeId: string }) {
 
       <div className={`editor-grid show-${tab}`}>
         <div className="editor-col">
-          <div className="editor-tools">
-            <span className="quiet">{doc.blocks.length} {doc.blocks.length === 1 ? 'block' : 'blocks'}{questions ? `, ${questions} ${questions === 1 ? 'question' : 'questions'}` : ''}</span>
-            <div className="row-actions">
-              {canEdit && (
-                <>
-                  <input ref={fileInput} type="file" hidden accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                    onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importFile(file); }} />
-                  <button type="button" className="btn ghost small" onClick={() => fileInput.current?.click()}><Icon name="up" size={16} />Import a spreadsheet</button>
-                </>
-              )}
-              <button type="button" className="btn ghost small" disabled={doc.blocks.length === 0} onClick={() => download(`${info.code} ${info.title}.csv`, toCsv(docToRows(doc, base)))}><Icon name="down" size={16} />Download as spreadsheet</button>
-              <button type="button" className="btn ghost small" onClick={() => download('PiVerse level template.csv', toCsv(TEMPLATE_ROWS))}>Blank template</button>
+          <fieldset className="panel level-settings" disabled={!canEdit}>
+            <legend className="sr-only">How this level works</legend>
+            <div className="field">
+              <label htmlFor="ls-d">Difficulty</label>
+              <select id="ls-d" className="input" value={settings.difficulty} onChange={(e) => set({ difficulty: e.target.value as Difficulty })}>
+                {Object.entries(DIFFICULTY).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+              </select>
             </div>
-          </div>
+            <NumberField id="ls-p" label="Pass mark (%)" value={settings.passPercent} max={100} onChange={(passPercent) => set({ passPercent })} />
+            <NumberField id="ls-x" label="XP for passing" value={settings.xp} max={1000} onChange={(xp) => set({ xp })} />
+            <p className="hint">{settings.passPercent === 0 ? 'Pass mark 0: finishing the level is enough.' : `Students need ${settings.passPercent}% of the marks that can be checked.`} XP is given once, the first time a student passes.</p>
+            <label className="check"><input type="checkbox" checked={settings.needsPrevious} onChange={(e) => set({ needsPrevious: e.target.checked })} />Opens after the level before it is done</label>
+          </fieldset>
+
+          <ImportTools kind="questions" name={`${info.code} ${info.title}`} blocks={doc.blocks} canEdit={canEdit} incoming={incoming} onIncoming={setIncoming} onChange={setBlocks} onNotice={setNotice} />
+          {marks > 0 && <p className="quiet">{marks} {marks === 1 ? 'mark' : 'marks'} in all.</p>}
 
           {doc.blocks.length === 0 && (
             <div className="empty-level">
-              <h2>This level is empty</h2>
-              <p>Add blocks below, one by one: a heading, some text, a picture, a video, a question. Or import a spreadsheet made from the template, or turn a Google Doc into one with the <Link to="/converter">converter</Link>.</p>
+              <h2>No questions yet</h2>
+              <p>{canEdit ? <>Add the first one below, import a spreadsheet made from the template, or turn a Google Doc into one with the <Link to="/converter">converter</Link>. Students see this level as “coming soon” until it is published.</> : 'An admin or editor adds the questions. You can publish them once they’re here.'}</p>
             </div>
           )}
-
-          {doc.blocks.map((b, i) => (
-            <BlockEditor key={b.id} block={b} index={i} count={doc.blocks.length} readOnly={!canEdit} error={i === errorBlock ? error?.message : undefined}
-              onChange={(nb) => setBlock(i, nb)} onMove={(d) => move(i, d)} onRemove={() => change({ blocks: doc.blocks.filter((_, k) => k !== i) })} />
-          ))}
-
-          {canEdit && (
-            <div className="palette" role="group" aria-label="Add a block">
-              <span className="quiet">Add</span>
-              {ADD.map((t) => <button key={t} type="button" className="btn ghost small" onClick={() => add(t)}><Icon name="plus" size={16} />{BLOCK_NAMES[t]}</button>)}
-            </div>
-          )}
+          <BlockList blocks={doc.blocks} add={['question']} canEdit={canEdit} errorAt={errorAt} error={error?.message} onChange={setBlocks} />
         </div>
-        <aside className="preview-col">
-          {preview && <LevelPreview level={preview} doc={doc} />}
-        </aside>
+        <aside className="preview-col">{preview && <StudentPreview message={preview} />}</aside>
       </div>
+    </div>
+  );
+}
+
+function NumberField(p: { id: string; label: string; value: number; max: number; onChange: (n: number) => void }) {
+  return (
+    <div className="field">
+      <label htmlFor={p.id}>{p.label}</label>
+      <input id={p.id} className="input" type="number" min={0} max={p.max} value={p.value} onChange={(e) => p.onChange(Math.min(p.max, Math.max(0, Math.round(Number(e.target.value)) || 0)))} />
     </div>
   );
 }

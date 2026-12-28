@@ -13,11 +13,7 @@ function got<T>(x: T | undefined | null): T {
 }
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
-const doc = (...questions: object[]) => ({ blocks: [
-  { id: 'h1', type: 'heading', level: 1, text: 'What a set is' },
-  { id: 't1', type: 'text', text: 'A **set** is a collection. `n(A)` counts it.' },
-  ...questions.map((question, i) => ({ id: `q${i + 1}`, type: 'question', question })),
-] });
+const doc = (...questions: object[]) => ({ blocks: questions.map((question, i) => ({ id: `q${i + 1}`, type: 'question', question })) });
 const choice = { kind: 'choice', prompt: 'n({a, b})?', options: ['1', '2'], correct: [1], explanation: 'Two members.' };
 const wrongPrompt = { kind: 'truefalse', prompt: 'A set can be empty.', correct: true };
 
@@ -81,17 +77,21 @@ describe('level content', () => {
     it('explains what is wrong with a draft, and what blocks publishing', async () => {
       const topic = got(topicsOf(chapter('Sets').id)[0]);
       const bad = await editor.put(`/admin/content/${topic.id}`).send({ doc: doc({ ...choice, correct: [5] }) }).expect(400);
-      expect(bad.body).toMatchObject({ code: 'validation', field: 'doc.blocks.2.question.correct' });
-      await editor.put(`/admin/content/${topic.id}`).send({ doc: { blocks: [{ id: 'i1', type: 'image', alt: 'Venn diagram' }] } }).expect(200);
-      const blocked = await reviewer.post(`/admin/content/${topic.id}/publish`).expect(400);
-      expect(blocked.body.message).toMatch(/Block 1.*picture/);
+      expect(bad.body).toMatchObject({ code: 'validation', field: 'doc.blocks.0.question.correct' });
+      const lesson = await editor.put(`/admin/content/${topic.id}`).send({ doc: { blocks: [{ id: 't1', type: 'text', text: 'A set is a collection.' }] } }).expect(400);
+      expect(lesson.body.message).toMatch(/Only questions belong on the mountain/);
+      await editor.put(`/admin/content/${topic.id}`).send({ doc: doc() }).expect(200);
+      expect((await reviewer.post(`/admin/content/${topic.id}/publish`).expect(400)).body.message).toMatch(/Add a question/);
+      const written = { ...doc({ kind: 'written', prompt: 'Explain' }), settings: { difficulty: 'easy', passPercent: 50, xp: 5, needsPrevious: true } };
+      await editor.put(`/admin/content/${topic.id}`).send({ doc: written }).expect(200);
+      expect((await reviewer.post(`/admin/content/${topic.id}/publish`).expect(400)).body.message).toMatch(/marked automatically/);
     });
 
     it('refuses to publish or save over a draft that changed since the page was opened', async () => {
       const topic = got(topicsOf(chapter('Sets').id)[0]);
       await editor.put(`/admin/content/${topic.id}`).send({ doc: doc(choice) }).expect(200);
       const seen = (await reviewer.get(`/admin/content/${topic.id}`).expect(200)).body.draftAt as string;
-      const later = (await editor.put(`/admin/content/${topic.id}`).send({ doc: doc(), draftAt: seen }).expect(200)).body.draftAt as string;
+      const later = (await editor.put(`/admin/content/${topic.id}`).send({ doc: doc(wrongPrompt), draftAt: seen }).expect(200)).body.draftAt as string;
       const stale = await reviewer.post(`/admin/content/${topic.id}/publish`).send({ draftAt: seen }).expect(409);
       expect(stale.body.message).toMatch(/changed/);
       await editor.put(`/admin/content/${topic.id}`).send({ doc: doc(choice), draftAt: seen }).expect(409); // another editor's older copy
@@ -107,7 +107,7 @@ describe('level content', () => {
 
     it('takes long levels', async () => {
       const topic = got(topicsOf(chapter('Sets').id)[0]);
-      const long = { blocks: Array.from({ length: 300 }, (_, i) => ({ id: `b${i}`, type: 'text', text: 'नेपाली पाठ '.repeat(60) })) };
+      const long = { blocks: Array.from({ length: 300 }, (_, i) => ({ id: `b${i}`, type: 'question', question: { ...choice, prompt: 'नेपाली प्रश्न '.repeat(60) } })) };
       await editor.put(`/admin/content/${topic.id}`).send({ doc: long }).expect(200);
     });
 
@@ -161,10 +161,17 @@ describe('level content', () => {
       await editor.put(`/admin/content/${topic.id}`).send({ doc: doc() }).expect(200); // a newer draft stays hidden
       const level = (await student.get(`/learn/levels/${topic.id}`).expect(200)).body;
       expect(level).toMatchObject({ code: '1.1', final: false, chapter: { code: '1', title: 'Sets' } });
-      expect(level.doc.blocks).toHaveLength(3);
+      expect(level).toMatchObject({ difficulty: 'medium', passPercent: 0, xp: 20, questions: 1, marks: 1, attempt: {} });
+      expect(level.doc.blocks).toHaveLength(1);
       expect(JSON.stringify(level)).not.toContain('Two members');
       const wrong = (await student.post(`/learn/levels/${topic.id}/check`).send({ questionId: 'q1', answer: 0 }).expect(200)).body;
       expect(wrong).toMatchObject({ correct: false, answer: '2', explanation: 'Two members.' });
+      // the right answer has been shown, so a second try, here or on finishing, changes nothing
+      expect((await student.post(`/learn/levels/${topic.id}/check`).send({ questionId: 'q1', answer: 1 }).expect(200)).body.correct).toBe(false);
+      expect((await student.get(`/learn/levels/${topic.id}`).expect(200)).body.attempt).toMatchObject({ q1: { answer: 0, checked: { correct: false } } });
+      expect((await student.post(`/learn/levels/${topic.id}/complete`).send({ answers: { q1: 1 } }).expect(200)).body).toMatchObject({ percent: 0, passed: true });
+      const again = (await student.post(`/learn/levels/${topic.id}/complete`).send({ answers: { q1: 1 } }).expect(200)).body; // a fresh attempt
+      expect(again).toMatchObject({ percent: 100, best: { percent: 100, stars: 3 } });
     });
 
     it('opens the next level when one is finished, and the next camp when the final level is passed', async () => {
@@ -207,6 +214,48 @@ describe('level content', () => {
       expect(failed).toMatchObject({ passed: false, results: { q1: { correct: false } } });
       expect(JSON.stringify(failed)).not.toContain('Two members');
       expect(failed.results.q1).not.toHaveProperty('answer');
+    });
+
+    it('keeps a final level’s answers between visits, without saying which are right', async () => {
+      const student = await grade10();
+      const sets = chapter('Sets');
+      await publish(sets.id, doc(choice, wrongPrompt));
+      await student.post(`/learn/levels/${sets.id}/answers`).send({ questionId: 'q1', answer: 0 }).expect(204);
+      await student.post(`/learn/levels/${sets.id}/answers`).send({ questionId: 'q1', answer: 1 }).expect(204);
+      expect((await student.get(`/learn/levels/${sets.id}`).expect(200)).body.attempt).toEqual({ q1: { answer: 1 } });
+      expect((await student.post(`/learn/levels/${sets.id}/complete`).send({ answers: { q2: true } }).expect(200)).body).toMatchObject({ percent: 100, passed: true });
+      expect((await student.get(`/learn/levels/${sets.id}`).expect(200)).body.attempt).toEqual({});
+    });
+
+    it('awards a level’s XP once, when it is first passed, however often or fast it is retaken', async () => {
+      const student = await grade10();
+      const topic = got(topicsOf(chapter('Sets').id)[0]);
+      await publish(topic.id, { ...doc(choice), settings: { difficulty: 'hard', passPercent: 60, xp: 45, needsPrevious: true } });
+      const finish = async (answer: number) => (await student.post(`/learn/levels/${topic.id}/complete`).send({ answers: { q1: answer } }).expect(200)).body;
+      expect(await finish(0)).toMatchObject({ passed: false, stars: 0, xpAwarded: 0, xp: 0 });
+      await finish(0);
+      const all = await Promise.all([finish(1), finish(1), finish(1)]);
+      expect(all.map((r) => r.xpAwarded as number).sort((a, b) => a - b)).toEqual([0, 0, 45]);
+      expect(await finish(0)).toMatchObject({ passed: false, xp: 45, best: { percent: 100, passed: true } });
+      expect((await student.get('/learn/xp').expect(200)).body).toMatchObject({ xp: 45, awards: [{ levelId: topic.id, xp: 45 }] });
+      const { attempts } = (await student.get(`/learn/levels/${topic.id}/attempts`).expect(200)).body as { attempts: { percent: number; xpAwarded: number }[] };
+      expect(attempts.map((a) => a.percent)).toEqual([0, 100, 100, 100, 0, 0]);
+      expect(attempts.reduce((s, a) => s + a.xpAwarded, 0)).toBe(45);
+    });
+
+    it('holds a student at a level with a pass mark, and opens one that needs nothing before it', async () => {
+      const student = await grade10();
+      const [t1, t2, t3] = topicsOf(chapter('Sets').id);
+      const settings = { difficulty: 'easy', passPercent: 50, xp: 10, needsPrevious: true };
+      await publish(got(t1).id, { ...doc(choice), settings });
+      await publish(got(t2).id, { ...doc(choice), settings });
+      await publish(got(t3).id, { ...doc(choice), settings: { ...settings, needsPrevious: false } });
+      const statuses = async () => got(((await student.get('/learn/subjects/maths').expect(200)).body as Course).units.flatMap((u) => u.chapters)[0]).levels.slice(0, 3).map((l) => l.status);
+      expect(await statuses()).toEqual(['current', 'locked', 'current']);
+      await student.post(`/learn/levels/${got(t1).id}/complete`).send({ answers: { q1: 0 } }).expect(200);
+      expect(await statuses()).toEqual(['current', 'locked', 'current']);
+      await student.post(`/learn/levels/${got(t1).id}/complete`).send({ answers: { q1: 1 } }).expect(200);
+      expect(await statuses()).toEqual(['done', 'current', 'current']);
     });
 
     it('keeps later camps open when new content is added to an earlier one', async () => {

@@ -138,3 +138,15 @@ textarea.qz-input { font-size: 1.02rem; }
   .qz-letter, .qz-opt { transition: background-color .2s, border-color .2s; }
   .qz-opt.is-picked .qz-letter { transform: none; }
 }
+
+/* ---- what a level asks for (AssessmentFacts): on its banner and on its row in the camp */
+.af { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font: 600 .92rem/1.4 var(--display); font-variant-numeric: tabular-nums; }
+.af > span { white-space: nowrap; }
+.af-d { display: inline-flex; align-items: center; gap: 7px; }
+.af-d rect { fill: currentColor; opacity: .22; }
+.af-d rect.on { opacity: 1; }
+.ls .af { justify-self: start; padding: 6px 12px; border-radius: 10px; background: rgba(255, 255, 255, .8); color: var(--night); }
+.qz-xp { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 7px 14px 7px 10px; border-radius: 999px; background: #FFF2D9; color: #7A4B00; font: 700 1.05rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.qz-xp .ico { fill: var(--glow); }
+.cb-card .qz-xp { justify-self: center; }
+.qz-unsaved { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: #FFF2D9; color: #6B4200; font-weight: 600; }

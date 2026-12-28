@@ -63,8 +63,8 @@ export default function HomePage() {
             {m && mathsStarted ? `${count(m.counts.chapter, 'chapter')}, ${count(m.counts.topic, 'topic')} and ${count(m.counts.concept, 'concept')}. ` : ''}
             Units, chapters, topics and concepts, as in the Secondary Education Curriculum.
           </Step>
-          <Step done={false} title="Videos, notes and quizzes" action={<span className="later">Coming next</span>}>
-            Upload lesson videos, notes from the teacher templates, and question files for each concept.
+          <Step done={false} title="Lessons and questions" action={m ? <Link className="btn ghost small" to={`/curriculum/subjects/${m.id}`}>Open a chapter</Link> : <span className="later">Add the subject first</span>}>
+            Each chapter has a Training Centre (videos, concepts and techniques) and its levels on the mountain (questions).
           </Step>
         </ol>
       </section>

@@ -2,14 +2,16 @@ import express, { Router, type RequestHandler } from 'express';
 import type { createAdminController } from '../controllers/adminController.js';
 import type { createContentController } from '../controllers/contentController.js';
 import type { createCurriculumController } from '../controllers/curriculumController.js';
+import type { createTrainingAdminController } from '../controllers/trainingController.js';
 import { credentialLimiter } from '../middleware/rateLimits.js';
 
 type Controller = ReturnType<typeof createAdminController>;
 type Curriculum = ReturnType<typeof createCurriculumController>;
 type Content = ReturnType<typeof createContentController>;
+type Training = ReturnType<typeof createTrainingAdminController>;
 
 /** The admin panel's API, mounted at /admin. Everything outside /admin/auth needs a signed-in staff member. */
-export function adminRoutes(c: Controller, cur: Curriculum, content: Content, csrfIssue: RequestHandler, requireStaff: RequestHandler, sensitiveLimit: number): Router {
+export function adminRoutes(c: Controller, cur: Curriculum, content: Content, training: Training, csrfIssue: RequestHandler, requireStaff: RequestHandler, sensitiveLimit: number): Router {
   const r = Router();
   const limited = () => credentialLimiter(sensitiveLimit);
 
@@ -42,5 +44,18 @@ export function adminRoutes(c: Controller, cur: Curriculum, content: Content, cs
   r.put('/content/:id', requireStaff, express.json({ limit: '3mb' }), content.saveDraft); // a whole level arrives in one save
   r.post('/content/:id/publish', requireStaff, content.publish);
   r.post('/media', requireStaff, content.upload);
+
+  r.get('/training/:id', requireStaff, training.overview);
+  r.put('/training/:id/settings', requireStaff, training.settings);
+  r.post('/training/:id/videos', requireStaff, training.addVideo);
+  r.post('/training/:id/videos/order', requireStaff, training.publishOrder);
+  r.get('/training/:id/:session', requireStaff, training.reading);
+  r.put('/training/:id/:session', requireStaff, express.json({ limit: '5mb' }), training.saveReading); // a chapter's whole textbook
+  r.post('/training/:id/:session/publish', requireStaff, training.publishReading);
+  r.put('/videos/:id', requireStaff, training.updateVideo);
+  r.post('/videos/:id/move', requireStaff, training.moveVideo);
+  r.post('/videos/:id/publish', requireStaff, training.publishVideo);
+  r.post('/videos/:id/archive', requireStaff, training.archiveVideo);
+  r.post('/reviews/:id', requireStaff, training.review);
   return r;
 }

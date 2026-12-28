@@ -9,3 +9,6 @@ export const apiBase = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '
 if (!apiBase) console.error('VITE_API_URL is not set: PIVERSE cannot reach its server.');
 
 export const authApi: AuthApi = createHttpAuthApi(apiBase);
+
+/** An uploaded picture, video or PDF. */
+export const mediaUrl = (id: string) => `${apiBase}/media/${id}`;

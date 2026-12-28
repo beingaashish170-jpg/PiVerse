@@ -11,6 +11,7 @@ import { createAdminController } from './controllers/adminController.js';
 import { createAuthController } from './controllers/authController.js';
 import { createContentController, createLearnController, mediaHandler } from './controllers/contentController.js';
 import { createCurriculumController } from './controllers/curriculumController.js';
+import { createTrainingAdminController, createTrainingController } from './controllers/trainingController.js';
 import type { Mailer } from './emails/mailer.js';
 import { createCsrf } from './middleware/csrf.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
@@ -26,6 +27,7 @@ import { createContentService } from './services/contentService.js';
 import { createCurriculumService } from './services/curriculumService.js';
 import { createStaffService } from './services/staffService.js';
 import { ADMIN_TOKENS, createTokenService } from './services/tokenService.js';
+import { createTrainingService } from './services/trainingService.js';
 import { createStorage } from './storage/storage.js';
 
 /** Requests per 15 minutes: `auth` per IP across /auth, `credential` per IP+email on each sensitive route. */
@@ -41,6 +43,7 @@ export function createApp({ env, pool, mailer, log, limits = env.limits }: AppDe
   const csrf = createCsrf(env);
   const storage = createStorage(env.media);
   const content = createContentService({ pool, storage, maxVideoBytes: env.media.maxVideoBytes });
+  const training = createTrainingService({ pool });
 
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY);
@@ -67,8 +70,8 @@ export function createApp({ env, pool, mailer, log, limits = env.limits }: AppDe
   );
   app.use(express.json({
     limit: '20kb',
-    // a level's content (up to 3 MB) is read later, only once a staff member is signed in (see adminRoutes)
-    type: (req) => /^application\/json\b/i.test(req.headers['content-type'] ?? '') && !(req.method === 'PUT' && req.url?.startsWith('/admin/content/')),
+    // a level's questions (up to 3 MB) and a chapter's lessons (up to 5 MB) are read later, only once a staff member is signed in (see adminRoutes)
+    type: (req) => /^application\/json\b/i.test(req.headers['content-type'] ?? '') && !(req.method === 'PUT' && /^\/admin\/(content\/|training\/[^/?]+\/(concepts|techniques)\b)/.test(req.url ?? '')),
   }));
   app.use(cookieParser());
 
@@ -81,14 +84,14 @@ export function createApp({ env, pool, mailer, log, limits = env.limits }: AppDe
 
   app.use(csrf.protect);
   app.use('/auth', authLimiter(limits.auth), authRoutes(controller, csrf.issue, requireAuth(tokens), limits.credential));
-  app.use('/learn', learnRoutes(createLearnController(content), requireAuth(tokens)));
+  app.use('/learn', learnRoutes(createLearnController(content), createTrainingController(training), requireAuth(tokens)));
   if (env.adminOrigin) {
     // the admin panel: its own tokens, cookies and origin check (see 003_staff.sql)
     const adminTokens = createTokenService(pool, env.JWT_SECRET, ADMIN_TOKENS);
     const staff = createStaffService({ pool, mailer, log, tokens: adminTokens, adminOrigin: env.adminOrigin });
     app.use('/admin/auth', authLimiter(limits.auth)); // sign-in calls only; everyday panel work is not rate limited per IP
     app.use('/admin', adminOriginOnly(env.adminOrigin),
-      adminRoutes(createAdminController(staff, env), createCurriculumController(createCurriculumService({ pool })), createContentController(content), csrf.issue, requireStaff(adminTokens, staff), limits.credential));
+      adminRoutes(createAdminController(staff, env), createCurriculumController(createCurriculumService({ pool })), createContentController(content), createTrainingAdminController(training), csrf.issue, requireStaff(adminTokens, staff), limits.credential));
   }
   app.use(notFound);
   app.use(errorHandler);

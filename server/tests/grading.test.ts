@@ -3,7 +3,6 @@ import { grade, publicDoc, score, starsFor } from '../src/services/grading.js';
 import { docSchema, type LevelDoc } from '../src/validators/contentSchemas.js';
 
 const doc: LevelDoc = docSchema.parse({ blocks: [
-  { id: 'h', type: 'heading', level: 1, text: 'Venn diagrams' },
   { id: 'q1', type: 'question', question: { kind: 'choice', prompt: 'n(A∪B)?', options: ['5', '7'], correct: [1], explanation: 'Add, then take away both.' } },
   { id: 'q2', type: 'question', question: { kind: 'multi', prompt: 'Which are sets?', options: ['a', 'b', 'c'], correct: [0, 2] } },
   { id: 'q3', type: 'question', question: { kind: 'truefalse', prompt: 'A ⊂ A', correct: true, marks: 2 } },
@@ -12,7 +11,7 @@ const doc: LevelDoc = docSchema.parse({ blocks: [
 ] });
 const q = (id: string) => {
   const b = doc.blocks.find((x) => x.id === id);
-  if (b?.type !== 'question') throw new Error('no question');
+  if (!b) throw new Error('no question');
   return b.question;
 };
 

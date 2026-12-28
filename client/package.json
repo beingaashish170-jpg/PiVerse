@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "test": "node --experimental-strip-types src/features/learning/levelParts.check.ts && node --experimental-strip-types src/features/learning/guideTalk.check.ts && node --experimental-strip-types src/features/learning/watch.check.ts",
     "lint": "eslint .",
     "preview": "vite preview"
   },

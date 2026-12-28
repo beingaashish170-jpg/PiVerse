@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { studentUrl } from '../api';
-import type { LevelDoc } from '../content/types';
+import type { LevelDoc, LevelSettings, ReadingDoc, TechniquesDoc } from '../content/types';
+
+/** What to show, as client/src/pages/learn/PreviewPage.tsx reads it. Keep the two in step. */
+export type PreviewMessage =
+  | { view: 'level'; level: { code: string; title: string; final: boolean; chapter: string } & LevelSettings; doc: LevelDoc }
+  | { view: 'concepts'; title: string; doc: ReadingDoc }
+  | { view: 'techniques'; title: string; doc: TechniquesDoc }
+  | { view: 'video'; title: string; description: string; mediaId: string | null; url: string | null };
 
 const STUDENT_ORIGIN = studentUrl ? new URL(studentUrl).origin : '';
 const WIDTH = { desktop: 1180, phone: 390 } as const;
 
 /**
- * The level as students will see it: the student app's own level page in a frame, sent every change as it happens.
+ * The page as students will see it: the student app's own page in a frame, sent every change as it happens.
  * Desktop is drawn at laptop width and scaled down to fit; phone at a phone's width.
  */
-export function LevelPreview(p: { level: { code: string; title: string; final: boolean; chapter: string }; doc: LevelDoc }) {
+export function StudentPreview({ message }: { message: PreviewMessage }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -26,8 +33,8 @@ export function LevelPreview(p: { level: { code: string; title: string; final: b
 
   // every change goes to the frame, so the preview follows the editor as you type
   useEffect(() => {
-    if (ready) frame.current?.contentWindow?.postMessage({ type: 'piverse:preview', level: p.level, doc: p.doc }, STUDENT_ORIGIN);
-  }, [ready, p.level, p.doc]);
+    if (ready) frame.current?.contentWindow?.postMessage({ type: 'piverse:preview', ...message }, STUDENT_ORIGIN);
+  }, [ready, message]);
 
   useEffect(() => {
     const el = box.current;
@@ -51,7 +58,7 @@ export function LevelPreview(p: { level: { code: string; title: string; final: b
         </div>
       </div>
       <div className="preview-stage" ref={box}>
-        <iframe ref={frame} title="Student view of this level" src={`${studentUrl}/preview/level`}
+        <iframe ref={frame} title="Student view" src={`${studentUrl}/preview/level`}
           style={{ width, height: size.h / scale, transform: `scale(${scale})`, left: device === 'phone' ? Math.max(0, (size.w - width * scale) / 2) : 0 }} />
         {!ready && <p className="preview-wait">Opening the student page… If this stays, start the student app (npm run dev starts all three).</p>}
       </div>

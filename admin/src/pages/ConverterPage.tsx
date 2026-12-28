@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react
 import { useNavigate } from 'react-router-dom';
 import { api, type CurriculumNode, type Grade, type SubjectSummary } from '../api';
 import { Icon } from '../components/Icon';
-import { LevelPreview } from '../components/LevelPreview';
+import { StudentPreview, type PreviewMessage } from '../components/StudentPreview';
 import { htmlToLines, linesToRows, textToLines } from '../content/convert';
 import { download, readDocx } from '../content/files';
 import { emptyRow, rowsToDoc, TEMPLATE_ROWS, toCsv, TYPES, type Row } from '../content/template';
@@ -13,7 +13,7 @@ const QUESTION = /^question/i;
 
 /**
  * The converter: a teacher's Google Doc, Word file or plain text becomes PiVerse template rows. The admin checks and
- * fixes the rows beside a live student preview, then downloads the spreadsheet or sends it straight into a level.
+ * fixes the rows beside a live student preview, then downloads the spreadsheet or sends it straight into a chapter.
  */
 export default function ConverterPage() {
   const nav = useNavigate();
@@ -26,7 +26,10 @@ export default function ConverterPage() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const { doc, problems } = useMemo(() => rowsToDoc(rows), [rows]);
-  const preview = useMemo(() => ({ code: '1.1', title: 'Converted level', final: false, chapter: 'Preview from the converter' }), []);
+  const [part, setPart] = useState<'lessons' | 'questions'>('lessons');
+  const preview = useMemo((): PreviewMessage => (part === 'lessons'
+    ? { view: 'concepts', title: 'Converted lesson', doc: { blocks: doc.blocks.filter((b) => b.type !== 'question' && b.type !== 'video') } }
+    : { view: 'level', doc: { blocks: doc.blocks.filter((b) => b.type === 'question') }, level: { code: '1.1', title: 'Converted level', final: false, chapter: 'Preview from the converter', difficulty: 'medium', passPercent: 0, xp: 20, needsPrevious: true } }), [doc, part]);
 
   const take = (r: Row[], what: string) => {
     setError(null);
@@ -58,7 +61,7 @@ export default function ConverterPage() {
       <div className="page-head">
         <div>
           <h1>Converter</h1>
-          <p>Turn a teacher’s Google Doc or Word file into the PiVerse level spreadsheet. Check the rows, watch the student preview, then download the spreadsheet or put it straight into a level.</p>
+          <p>Turn a teacher’s Google Doc or Word file into the PiVerse spreadsheet. Check the rows, watch the student preview, then download it or put it straight into a chapter: lessons in Concepts, questions on the mountain.</p>
         </div>
         <button type="button" className="btn ghost" onClick={() => download('PiVerse level template.csv', toCsv(TEMPLATE_ROWS))}>Download the blank template</button>
       </div>
@@ -101,7 +104,7 @@ export default function ConverterPage() {
               <li><b>Formulas</b>: <code>Formula: n(A uu B) = n(A) + n(B) - n(A nn B)</code>, or inside text between backticks: <code>`x^2 + 1`</code>.</li>
               <li><b>Worked examples</b>: a line starting <code>Example:</code> (its title after the colon), then the steps as a numbered list.</li>
               <li><b>Questions</b>: <code>Q1.</code> then the question; options on their own lines as <code>A)</code>, <code>B)</code>…; then <code>Answer: B</code> (or <code>A, C</code> for several right options, <code>True</code>, or the typed answer) and optionally <code>Explanation:</code>. No answer means a written question.</li>
-              <li><b>Pictures and videos</b> can’t come through a copy and paste. They appear as empty Picture rows: upload them in the level editor.</li>
+              <li><b>Pictures and videos</b> can’t come through a copy and paste. They appear as empty Picture rows: upload them in the editor.</li>
             </ul>
           </details>
         </div>
@@ -114,7 +117,7 @@ export default function ConverterPage() {
               <div className="panel-head"><h2 id="step2">2. Check the rows</h2><span>{rows.length} rows from {from}</span></div>
               {problems.length > 0 && (
                 <div className="notice bad conv-problems" role="status">
-                  {problems.length === 1 ? 'One row needs fixing' : `${problems.length} rows need fixing`} before they can become part of a level:
+                  {problems.length === 1 ? 'One row needs fixing' : `${problems.length} rows need fixing`} before they can be used:
                   <ul>{problems.map((p) => <li key={p}>{p.replace(/^Row (\d+)/, (_m, n: string) => `Row ${Number(n) - 1}`)}</li>)}</ul>
                 </div>
               )}
@@ -151,16 +154,21 @@ export default function ConverterPage() {
               </ol>
               <div className="panel-body"><button type="button" className="add-btn" onClick={() => setRows([...rows, emptyRow()])}><Icon name="plus" size={16} />Add a row</button></div>
             </section>
-            <aside className="preview-col"><LevelPreview level={preview} doc={doc} /></aside>
+            <aside className="preview-col">
+              <div className="seg small conv-part" role="group" aria-label="Which part to preview">
+                {(['lessons', 'questions'] as const).map((k) => <button key={k} type="button" className={part === k ? 'on' : undefined} aria-pressed={part === k} onClick={() => setPart(k)}>{k === 'lessons' ? 'Lessons' : 'Questions'}</button>)}
+              </div>
+              <StudentPreview message={preview} />
+            </aside>
           </div>
 
           <section className="panel" aria-labelledby="step3">
             <div className="panel-head"><h2 id="step3">3. Use it</h2><span>{doc.blocks.length} blocks ready{problems.length ? `, ${problems.length} rows skipped` : ''}</span></div>
             <div className="panel-body row-actions">
               <button type="button" className="btn ghost" onClick={() => download('Converted level.csv', toCsv(rows))}><Icon name="down" size={16} />Download the spreadsheet (.csv)</button>
-              <button type="button" className="btn" onClick={() => setTarget(true)}>Put it into a level…</button>
+              <button type="button" className="btn" onClick={() => setTarget(true)}>Put it into a chapter…</button>
             </div>
-            {target && <PickLevel onPick={(id) => nav(`/curriculum/levels/${id}`, { state: { rows } })} onCancel={() => setTarget(false)} />}
+            {target && <PickLevel onPick={(to) => nav(to, { state: { rows } })} onCancel={() => setTarget(false)} />}
           </section>
         </>
       )}
@@ -168,8 +176,8 @@ export default function ConverterPage() {
   );
 }
 
-/** Choosing where the converted rows go: grade and subject, then a chapter, then one of its levels. */
-function PickLevel({ onPick, onCancel }: { onPick: (nodeId: string) => void; onCancel: () => void }) {
+/** Choosing where the converted rows go: grade and subject, then a chapter, then its Concepts (the lessons) or one of its levels (the questions). */
+function PickLevel({ onPick, onCancel }: { onPick: (to: string) => void; onCancel: () => void }) {
   const [grades, setGrades] = useState<(Grade & { subjects: SubjectSummary[] })[]>([]);
   const [subjectId, setSubjectId] = useState('');
   const [nodes, setNodes] = useState<CurriculumNode[]>([]);
@@ -201,19 +209,20 @@ function PickLevel({ onPick, onCancel }: { onPick: (nodeId: string) => void; onC
           </select>
         </div>
         <div className="field">
-          <label htmlFor="pk-l">Level</label>
+          <label htmlFor="pk-l">Lessons or questions</label>
           <select id="pk-l" className="input" value={levelId} disabled={!chapterId} onChange={(e) => setLevelId(e.target.value)}>
             <option value="">Choose…</option>
-            {topics.map((t, i) => <option key={t.id} value={t.id}>Level {i + 1}: {t.title}</option>)}
-            {chapterId && <option value={chapterId}>Final level</option>}
+            {chapterId && <option value={`/curriculum/chapters/${chapterId}/concepts`}>Lessons: the chapter’s Concepts</option>}
+            {topics.map((t, i) => <option key={t.id} value={`/curriculum/levels/${t.id}`}>Questions: level {i + 1}, {t.title}</option>)}
+            {chapterId && <option value={`/curriculum/levels/${chapterId}`}>Questions: the final level</option>}
           </select>
         </div>
       </div>
       <div className="row-actions">
-        <button type="button" className="btn" disabled={!levelId} onClick={() => onPick(levelId)}>Open in the level editor</button>
+        <button type="button" className="btn" disabled={!levelId} onClick={() => onPick(levelId)}>Open in the editor</button>
         <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>
       </div>
-      <p className="hint">You’ll see the rows in the editor first. Nothing is saved until you press Save.</p>
+      <p className="hint">You’ll see the rows in the editor first. Nothing is saved until you press Save. A document with both lessons and questions goes in twice: each editor takes its own part.</p>
     </div>
   );
 }

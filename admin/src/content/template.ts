@@ -1,7 +1,8 @@
-import { newId, type Block, type LevelDoc, type Question } from './types.ts';
+import { newId, type Block, type Question, type ReadingDoc, type Tone } from './types.ts';
 
 /**
- * The PiVerse level spreadsheet: one row per block, in reading order. Teachers fill it in Google Sheets or Excel (or the
+ * The PiVerse spreadsheet: one row per block, in reading order. Its questions go to a mountain level and the rest to a
+ * chapter's Concepts; each editor takes the rows that belong to it. Teachers fill it in Google Sheets or Excel (or the
  * converter fills it from a Google Doc or Word file), the admin uploads it as .csv or .xlsx, and the level is built from it.
  */
 export const COLUMNS = ['Type', 'Text', 'Options', 'Answer', 'Explanation', 'Marks', 'Title or caption', 'Link'] as const;
@@ -12,7 +13,10 @@ export const emptyRow = (type = 'Paragraph'): Row => ({ type, text: '', options:
 export const TYPES = {
   Heading: 'A main heading', Subheading: 'A heading inside a section', 'Small heading': 'A smaller heading',
   Paragraph: 'Text. **bold**, *italic*, `formula`, "- " bullets, "1. " steps',
-  Tip: 'A helpful hint', Remember: 'Something to remember', Careful: 'A common mistake to avoid',
+  Definition: 'What a word means (Title or caption: the word)',
+  Tip: 'A helpful hint', Remember: 'Something to remember', Careful: 'Something to watch out for',
+  'Common mistake': 'What students often get wrong', Shortcut: 'A quicker way', 'Exam tip': 'How to answer it in the exam',
+  Steps: 'One step per line (Title or caption: its title)', Table: 'One row per line, cells split by |. The first line is the header',
   'Worked example': 'Steps of a solved problem (Title or caption: its title)', Formula: 'A formula on its own line, in AsciiMath',
   Picture: 'An image: Link to it, or leave Link empty and upload it in the editor', Video: 'A YouTube link, or upload the video in the editor',
   File: 'A PDF to download (upload it in the editor)',
@@ -23,7 +27,8 @@ export const TYPES = {
 export type RowType = keyof typeof TYPES;
 
 const HEADINGS: Record<string, 1 | 2 | 3> = { heading: 1, subheading: 2, 'small heading': 3 };
-const TONES: Record<string, 'tip' | 'remember' | 'warning'> = { tip: 'tip', remember: 'remember', careful: 'warning', note: 'tip', warning: 'warning' };
+const TONES: Record<string, Tone> = { tip: 'tip', remember: 'remember', careful: 'warning', 'common mistake': 'mistake', shortcut: 'shortcut', 'exam tip': 'exam', note: 'tip', warning: 'warning' };
+const TONE_TYPE: Record<Tone, RowType> = { tip: 'Tip', remember: 'Remember', warning: 'Careful', mistake: 'Common mistake', shortcut: 'Shortcut', exam: 'Exam tip' };
 const KINDS: Record<string, Question['kind']> = {
   'question: choose one': 'choice', 'question: choose all': 'multi', 'question: true or false': 'truefalse',
   'question: type the answer': 'short', 'question: written': 'written',
@@ -47,7 +52,7 @@ function media(link: string): { mediaId?: string; url?: string } {
 }
 
 /** Builds a level from spreadsheet rows. Rows that can't be read are skipped and listed, with their row number. */
-export function rowsToDoc(rows: Row[], firstRow = 2): { doc: LevelDoc; problems: string[] } {
+export function rowsToDoc(rows: Row[], firstRow = 2): { doc: ReadingDoc; problems: string[] } {
   const blocks: Block[] = [];
   const problems: string[] = [];
   rows.forEach((r, i) => {
@@ -60,6 +65,15 @@ export function rowsToDoc(rows: Row[], firstRow = 2): { doc: LevelDoc; problems:
     if (type in HEADINGS) { if (text) blocks.push({ id, type: 'heading', level: HEADINGS[type] ?? 1, text }); else problems.push(`Row ${n}: the heading has no text.`); return; }
     if (type === 'paragraph' || type === 'text' || (!type && text)) { blocks.push({ id, type: 'text', text }); return; }
     if (type in TONES) { if (text) blocks.push({ id, type: 'note', tone: TONES[type] ?? 'tip', text }); else problems.push(`Row ${n}: the ${r.type} has no text.`); return; }
+    if (type === 'definition') { if (text && r.caption.trim()) blocks.push({ id, type: 'definition', term: r.caption.trim(), text }); else problems.push(`Row ${n}: a definition needs the word (Title or caption) and what it means (Text).`); return; }
+    if (type === 'steps') { if (text) blocks.push({ id, type: 'steps', title: r.caption.trim(), steps: text.split('\n').map((s) => s.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean) }); else problems.push(`Row ${n}: there are no steps.`); return; }
+    if (type === 'table') {
+      const cells = text.split('\n').map((line) => line.split('|').map((c) => c.trim()));
+      const wide = Math.max(...cells.map((c) => c.length));
+      if (text) blocks.push({ id, type: 'table', caption: r.caption.trim(), rows: cells.map((c) => [...c, ...Array<string>(wide - c.length).fill('')]) });
+      else problems.push(`Row ${n}: the table is empty.`);
+      return;
+    }
     if (type === 'worked example' || type === 'example') { if (text) blocks.push({ id, type: 'example', title: r.caption.trim(), text }); else problems.push(`Row ${n}: the worked example has no steps.`); return; }
     if (type === 'formula') { if (text) blocks.push({ id, type: 'formula', text, caption: r.caption.trim() }); else problems.push(`Row ${n}: the formula is empty.`); return; }
     if (type === 'picture' || type === 'image') { blocks.push({ id, type: 'image', ...media(r.link.trim()), alt: text, caption: r.caption.trim() }); return; }
@@ -98,14 +112,17 @@ const KIND_TYPE: Record<Question['kind'], RowType> = {
 };
 
 /** A level as spreadsheet rows, so it can be downloaded, changed and uploaded again. Uploaded files keep their link. */
-export function docToRows(doc: LevelDoc, apiBase: string): Row[] {
+export function docToRows(doc: ReadingDoc, apiBase: string): Row[] {
   const link = (b: { mediaId?: string; url?: string }) => (b.mediaId ? `${apiBase}/media/${b.mediaId}` : b.url ?? '');
   return doc.blocks.map((b): Row => {
     const r = emptyRow();
     switch (b.type) {
       case 'heading': return { ...r, type: (['Heading', 'Subheading', 'Small heading'] as const)[b.level - 1] ?? 'Heading', text: b.text };
       case 'text': return { ...r, type: 'Paragraph', text: b.text };
-      case 'note': return { ...r, type: b.tone === 'warning' ? 'Careful' : b.tone === 'remember' ? 'Remember' : 'Tip', text: b.text };
+      case 'note': return { ...r, type: TONE_TYPE[b.tone], text: b.text };
+      case 'definition': return { ...r, type: 'Definition', text: b.text, caption: b.term };
+      case 'steps': return { ...r, type: 'Steps', text: b.steps.map((s) => s.replace(/\n+/g, ' ')).join('\n'), caption: b.title };
+      case 'table': return { ...r, type: 'Table', text: b.rows.map((x) => x.map((c) => c.replace(/\s*[|\n]\s*/g, ' ')).join(' | ')).join('\n'), caption: b.caption };
       case 'example': return { ...r, type: 'Worked example', text: b.text, caption: b.title };
       case 'formula': return { ...r, type: 'Formula', text: b.text, caption: b.caption };
       case 'image': return { ...r, type: 'Picture', text: b.alt, caption: b.caption, link: link(b) };
@@ -185,6 +202,8 @@ export const TEMPLATE_ROWS: Row[] = [
   { ...emptyRow('Paragraph'), text: 'A **set** is a well-defined collection of objects. We write the number of members of A as `n(A)`.' },
   { ...emptyRow('Paragraph'), text: '- Sets use capital letters: A, B, U\n- Members go inside curly brackets: {2, 4, 6}' },
   { ...emptyRow('Remember'), text: 'The universal set U holds every member we are talking about.' },
+  { ...emptyRow('Definition'), text: 'The set of members that are in A, in B, or in both.', caption: 'Union' },
+  { ...emptyRow('Table'), text: 'Sign | Meaning\nuu | union\nnn | intersection', caption: 'Signs for sets' },
   { ...emptyRow('Formula'), text: 'n(A uu B) = n(A) + n(B) - n(A nn B)', caption: 'The union of two sets' },
   { ...emptyRow('Worked example'), text: '1. n(A) = 20, n(B) = 15, n(A nn B) = 5\n2. n(A uu B) = 20 + 15 - 5\n3. n(A uu B) = 30', caption: 'Finding the union' },
   { ...emptyRow('Picture'), text: 'A Venn diagram of A and B overlapping', caption: 'Two overlapping sets' },

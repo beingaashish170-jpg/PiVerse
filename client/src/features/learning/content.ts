@@ -1,51 +1,65 @@
 import { authApi } from '../auth';
+import type { Difficulty } from './levelWords';
 
 /**
- * Levels as the server sends them (server/src/validators/contentSchemas.ts). A level is a list of blocks in reading
- * order; teachers can use any number of headings. Students get questions without answers; the admin preview gets the
- * full draft, answers included, so it can show the feedback a student would see.
+ * The mountain's levels and the Training Centre's lessons, as the server sends them
+ * (server/src/validators/contentSchemas.ts). Students get questions without answers; the admin preview gets the full
+ * draft, answers included, so it can show the feedback a student would see.
  */
 export type QuestionKind = 'choice' | 'multi' | 'truefalse' | 'short' | 'written';
 export type PublicQuestion = { kind: QuestionKind; prompt: string; marks: number; options?: string[] };
 export type FullQuestion = PublicQuestion & { correct?: number[] | boolean; accepted?: string[]; model?: string; explanation?: string };
 
+export type Tone = 'tip' | 'remember' | 'warning' | 'mistake' | 'shortcut' | 'exam';
+/** A block of a lesson: Concepts and Techniques only. */
 export type Block =
   | { id: string; type: 'heading'; level: 1 | 2 | 3; text: string }
   | { id: string; type: 'text'; text: string }
-  | { id: string; type: 'note'; tone: 'tip' | 'remember' | 'warning'; text: string }
+  | { id: string; type: 'note'; tone: Tone; text: string }
+  | { id: string; type: 'definition'; term: string; text: string }
   | { id: string; type: 'example'; title: string; text: string }
+  | { id: string; type: 'steps'; title: string; steps: string[] }
   | { id: string; type: 'formula'; text: string; caption: string }
+  | { id: string; type: 'table'; caption: string; rows: string[][] }
   | { id: string; type: 'image'; mediaId?: string; url?: string; alt: string; caption: string }
-  | { id: string; type: 'video'; mediaId?: string; url?: string; caption: string }
-  | { id: string; type: 'file'; mediaId?: string; label: string }
-  | { id: string; type: 'question'; question: FullQuestion };
+  | { id: string; type: 'file'; mediaId?: string; label: string };
+export type QuestionBlock = { id: string; type: 'question'; question: FullQuestion };
 
-export type LevelDoc = { blocks: Block[] };
+/** A level on the mountain holds questions and nothing else. */
+export type LevelDoc = { blocks: QuestionBlock[] };
 export type Answer = number | number[] | boolean | string;
 /** A marked answer. A failed final level gives only `correct`, so its answers can't be copied into the retry. */
 export type Checked = { correct: boolean | null; answer?: string; explanation?: string; correctOptions?: number[] };
 
 export type LevelStatus = 'done' | 'current' | 'locked' | 'soon';
-export type CourseLevel = { id: string; code: string; title: string; final: boolean; ready: boolean; status: LevelStatus; stars: number };
+/** What a level asks for and what it gives. passPercent 0: any score finishes it. */
+export type Assessment = { difficulty: Difficulty; passPercent: number; xp: number; questions: number; marks: number };
+export type CourseLevel = { id: string; code: string; title: string; final: boolean; ready: boolean; status: LevelStatus; stars: number; best: number | null; assessment?: Assessment };
 export type CourseChapter = { id: string; code: string; title: string; titleNe: string; status: LevelStatus; levels: CourseLevel[] };
-export type Course = { subject: { id: string; name: string; nameNe: string } | null; units: { id: string; title: string; titleNe: string; chapters: CourseChapter[] }[] };
+export type Course = { xp: number; subject: { id: string; name: string; nameNe: string } | null; units: { id: string; title: string; titleNe: string; chapters: CourseChapter[] }[] };
 
-export type LevelView = {
-  id: string; code: string; title: string; final: boolean; passMark: number | null;
+export type Attempt = Record<string, { answer: Answer; checked?: Checked }>;
+export type LevelView = Assessment & {
+  id: string; code: string; title: string; final: boolean;
   chapter: { id: string; code: string; title: string };
   subject: { name: string; appKey: string };
   doc: LevelDoc;
   next: { id: string; code: string; title: string } | null;
   progress: { percent: number; stars: number; passed: boolean } | null;
+  /** The attempt left open last time, by question. */
+  attempt: Attempt;
 };
-export type Completed = { percent: number; earned: number; possible: number; passed: boolean; stars: number; results: Record<string, Checked> };
+export type Completed = { percent: number; earned: number; possible: number; passed: boolean; stars: number; results: Record<string, Checked>; xpAwarded: number };
 
 export const learn = {
   openSubjects: () => authApi.call<{ open: string[] }>('/learn/subjects'),
   course: (subject: string) => authApi.call<Course>(`/learn/subjects/${encodeURIComponent(subject)}`),
   level: (id: string) => authApi.call<LevelView>(`/learn/levels/${encodeURIComponent(id)}`),
   check: (id: string, questionId: string, answer: Answer) => authApi.call<Checked>(`/learn/levels/${encodeURIComponent(id)}/check`, { questionId, answer }),
+  /** Keeps an answer of a final level, so leaving loses nothing. Nothing is marked yet. */
+  save: (id: string, questionId: string, answer: Answer) => authApi.call<void>(`/learn/levels/${encodeURIComponent(id)}/answers`, { questionId, answer }),
   complete: (id: string, answers: Record<string, Answer>) => authApi.call<Completed>(`/learn/levels/${encodeURIComponent(id)}/complete`, { answers }),
+  xp: () => authApi.call<{ xp: number }>('/learn/xp'),
 };
 
 const normalise = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.。]$/, '');

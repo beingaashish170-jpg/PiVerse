@@ -264,3 +264,6 @@ a.park-tile { transition: transform .2s var(--ease-out), box-shadow .2s; }
   .home, .pm-pop, .park-grid li, .td-bar i, .cs-row[data-shake] { animation: none; }
   .cct-line i, .cct-bus, .unit-body, .unit-chev { transition: none; }
 }
+
+/* the narrowest phones: the logo, XP and profile need the width */
+@media (max-width: 359px) { .tb-chip.streak { display: none; } }
