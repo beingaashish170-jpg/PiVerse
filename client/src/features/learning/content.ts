@@ -1,4 +1,5 @@
 import { authApi } from '../auth';
+import { PAGE, type Board } from './leaderboard';
 import type { Difficulty } from './levelWords';
 
 /**
@@ -85,3 +86,9 @@ export function checkLocally(q: FullQuestion, a: Answer): Checked {
   const answer = q.kind === 'truefalse' ? (q.correct ? 'True' : 'False') : q.kind === 'short' ? q.accepted?.[0] ?? '' : q.kind === 'written' ? q.model ?? '' : correctIdx.map((i) => opts[i]).join(', ');
   return { correct: ok, answer, explanation: q.explanation ?? '', ...(q.kind === 'choice' || q.kind === 'multi' ? { correctOptions: correctIdx } : {}) };
 }
+
+/** The leaderboard of the student's own grade; the server knows which. `subject`: one subject's id, or null for all of them. */
+export const board = {
+  standings: ({ subject, offset = 0 }: { subject: string | null; offset?: number }) =>
+    authApi.call<Board>(`/learn/leaderboard?${new URLSearchParams({ offset: String(offset), limit: String(PAGE), ...(subject && { subject }) })}`),
+};

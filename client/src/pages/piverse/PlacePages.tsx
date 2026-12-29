@@ -31,30 +31,6 @@ function PlacePage({ id, lead, children }: { id: PlaceId; lead: string; children
 
 const Soon = () => <span className="pp-soon"><Icon name="clock" size={14} />Opening soon</span>;
 
-export function LeaderboardPage() {
-  const { user } = useAuth();
-  const s = useHome().data?.stats;
-  if (!user) return null;
-  return (
-    <PlacePage id="board" lead="Points come from levels and boss tests. Your class fills this board as classmates join.">
-      <ol className="lb">
-        <li className="lb-row is-you">
-          <span className="lb-rank">1</span>
-          <span className="lb-face">{user.photo ? <img src={user.photo} alt="" /> : [...user.name][0]?.toUpperCase()}</span>
-          <span className="lb-name"><b>{user.name}</b><span>You · <span lang="ne">कक्षा {ne(user.profile.grade)}</span></span></span>
-          <span className="lb-xp"><b>{s?.xp ?? '–'}</b> XP</span>
-        </li>
-        {[2, 3, 4].map((n) => <li key={n} className="lb-row is-empty" aria-hidden="true"><span className="lb-rank">{n}</span><span className="lb-face" /><span className="lb-gap" /></li>)}
-      </ol>
-      <dl className="pp-stats">
-        <div><dt>Today</dt><dd>{s?.xpToday ?? '–'} XP</dd></div>
-        <div><dt>Streak</dt><dd>{s?.streakDays ?? '–'} days</dd></div>
-        <div><dt>Chapters done</dt><dd>{s ? `${s.chaptersDone} of ${s.chaptersTotal}` : '–'}</dd></div>
-      </dl>
-    </PlacePage>
-  );
-}
-
 const TEA: { icon: IconName; t: string; d: string }[] = [
   { icon: 'info', t: 'Doubt sessions', d: 'Ask about a problem you’re stuck on and get it explained.' },
   { icon: 'activity', t: 'Community', d: 'Talk with students from Himal, Pahad and Terai.' },

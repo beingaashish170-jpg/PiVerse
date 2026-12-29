@@ -134,7 +134,7 @@ async def main():
         # 2 browser refresh keeps the session
         await page.reload(); await expect(page.get_by_text('नमस्ते, Pema!')).to_be_visible(timeout=10000)
         ok('refresh keeps session', True)
-        await page.goto(APP + '/piverse/leaderboard?demo=progress'); await expect(page.locator('.tb-chip.xp b')).to_have_text('640', timeout=10000)
+        await page.goto(APP + '/piverse/medals?demo=progress'); await expect(page.locator('.tb-chip.xp b')).to_have_text('640', timeout=10000)
         ok('beta progress + XP still work (demo=progress)', f'piverse:mock-progress:{uid}' in await page.evaluate('JSON.stringify(Object.keys(localStorage))'))
         await page.goto(APP + '/piverse'); await expect(page.get_by_text('नमस्ते, Pema!')).to_be_visible(timeout=10000)
         ok('PiVerse has no header: the square is the whole screen', await page.locator('.topbar').count() == 0)

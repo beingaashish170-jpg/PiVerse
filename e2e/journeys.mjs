@@ -365,6 +365,25 @@ step('the admin panel', async () => {
 })]);
 
 await trek;
+await step('leaderboard', async () => {
+  const page = await open(tashi, devices['Pixel 7']);
+  // the same rule as the server, written out again: the best mark of each level once, averaged, only where something was marked
+  const average = Number(psql(`select round(avg(best), 2) from (select max(percent) best from assessment_attempts a join users u on u.id = a.user_id where u.email like 'tashi-${run}%' and submitted_at is not null and possible > 0 group by node_id) x`));
+  await page.goto(`${APP}/piverse/leaderboard`);
+  await page.getByRole('heading', { name: 'Your trekking permit' }).waitFor();
+  const { me, entries } = await tashi.must('GET', '/learn/leaderboard');
+  ok('the average is the mean of the best marks', me.average === average, `${me.average} and ${average}`);
+  ok('the permit shows it', (await page.locator('.ldr-permit').innerText()).includes(`${average}%`));
+  // Tashi has finished four levels here, and a peak takes five
+  ok('four levels don’t hold a peak', me.levels === 4 && await page.locator('.ldr-top.is-you').count() === 0 && await page.locator('#ldr-me').count() === 1);
+  ok('the permit says what a peak still takes', /1 more level and you can hold a peak/.test(await page.locator('.ldr-permit').innerText()));
+  ok('nobody else’s email is sent', !JSON.stringify(entries).includes('@'));
+  await page.locator('.tl-subs').getByText('Mathematics').click();
+  ok('one subject ranks on its own', await page.getByRole('heading', { name: 'Mathematics' }).waitFor({ timeout: 5000 }).then(() => true, () => false));
+  ok('nothing runs off a phone', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await shot(page, '50-leaderboard', true);
+  await page.context().close();
+});
 await step('unpublishing', async () => {
   await reviewer.must('POST', `/admin/training/${sets}/techniques/publish`, { published: false });
   const c = await pema.must('GET', `/learn/training/chapters/${sets}`);

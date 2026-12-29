@@ -1,9 +1,10 @@
 import { Router, type RequestHandler } from 'express';
 import type { createLearnController } from '../controllers/contentController.js';
+import type { createLeaderboardController } from '../controllers/leaderboardController.js';
 import type { createTrainingController } from '../controllers/trainingController.js';
 
 /** The student app's learning API, mounted at /learn. Every route needs a signed-in student. */
-export function learnRoutes(c: ReturnType<typeof createLearnController>, t: ReturnType<typeof createTrainingController>, requireAuth: RequestHandler): Router {
+export function learnRoutes(c: ReturnType<typeof createLearnController>, t: ReturnType<typeof createTrainingController>, board: ReturnType<typeof createLeaderboardController>, requireAuth: RequestHandler): Router {
   const r = Router();
   r.use(requireAuth);
   r.get('/subjects', c.openSubjects);
@@ -14,6 +15,8 @@ export function learnRoutes(c: ReturnType<typeof createLearnController>, t: Retu
   r.post('/levels/:id/complete', c.complete);
   r.get('/levels/:id/attempts', c.history);
   r.get('/xp', c.xp);
+  r.get('/leaderboard', board.standings);
+  r.get('/leaderboard/photos/:id', board.photo);
 
   r.get('/training', t.centre);
   r.get('/training/subjects/:id', t.subject);
