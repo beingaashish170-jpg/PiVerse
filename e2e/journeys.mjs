@@ -384,6 +384,36 @@ await step('leaderboard', async () => {
   await shot(page, '50-leaderboard', true);
   await page.context().close();
 });
+await step('the bus to the leaderboard', async () => {
+  const at = (p) => new URL(p.url()).pathname, say = (p) => p.locator('.pv-say');
+  const callUncle = async (p) => { await p.locator('[data-place=board]').focus(); await p.keyboard.press('Enter'); };
+  const page = await open(tashi);
+  await page.goto(`${APP}/piverse`); await page.locator('[data-place=board]').waitFor();
+  // every address the page takes, and whether the bus had stopped before it: a second journey or an early arrival shows here
+  await page.evaluate(() => { window.went = []; const push = history.pushState; history.pushState = function (...a) { window.went.push([a[2], Boolean(document.querySelector('.pv.is-off'))]); return push.apply(this, a); }; });
+  await callUncle(page);
+  ok('the uncle answers first', await say(page).getByText(/Yesterday’s news, Tashi/).isVisible() && at(page) === '/piverse');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(2600);
+  ok('Escape before the bus leaves stays on it', at(page) === '/piverse' && await page.locator('.route-board').count() === 0);
+  await callUncle(page); await callUncle(page);
+  await page.locator('[data-place=tea]').focus(); await page.keyboard.press('Enter');
+  await page.locator('.pv.at-town').waitFor(); await callUncle(page);
+  await callDriver(page);
+  await page.locator('.pv.at-view').waitFor(); await say(page).getByText(/right on sunrise/).waitFor();
+  await page.waitForURL('**/piverse/leaderboard', { timeout: 12000 });
+  const went = await page.evaluate(() => window.went);
+  ok('one journey, and it arrives only once the bus has stopped', went.length === 1 && went[0][1] === true, JSON.stringify(went));
+  await page.getByRole('heading', { name: 'Your trekking permit' }).waitFor();
+  await page.getByRole('link', { name: 'PiVerse' }).first().click();
+  await page.waitForURL('**/piverse'); await page.waitForTimeout(3000);
+  ok('back on the bus, and it stays there', at(page) === '/piverse' && await page.locator('.pv.at-valley').count() === 1 && await page.locator('.route-board').count() === 0);
+  await page.context().close();
+  const still = await open(tashi, { reducedMotion: 'reduce' });
+  await still.goto(`${APP}/piverse`); await callUncle(still);
+  ok('reduced motion: the words, then the page, no ride', await say(still).getByText(/Yesterday’s news/).isVisible()
+    && await still.waitForURL('**/piverse/leaderboard', { timeout: 3000 }).then(() => true, () => false));
+  await still.context().close();
+});
 await step('unpublishing', async () => {
   await reviewer.must('POST', `/admin/training/${sets}/techniques/publish`, { published: false });
   const c = await pema.must('GET', `/learn/training/chapters/${sets}`);

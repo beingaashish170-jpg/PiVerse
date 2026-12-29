@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
 import Permit from '../../components/leaderboard/Permit';
 import Register from '../../components/leaderboard/Register';
 import Summit from '../../components/leaderboard/Summit';
+import { prefersReduced } from '../../components/landingpage/motion';
 import { useAuth } from '../../features/auth';
 import { board as api } from '../../features/learning/content';
 import { count, onPeaks } from '../../features/learning/leaderboard';
@@ -14,6 +16,11 @@ const FAILED = 'The leaderboard didn’t load. Please try again.';
 /** The leaderboard (/piverse/leaderboard): the grade's top three on their peaks, the student's own permit, and everyone else on the trail. */
 export default function LeaderboardPage() {
   const { user } = useAuth();
+  // off the bus (state.arrive): the view is already there from the bus door, so the camera settles and the page comes in round it
+  const loc = useLocation(), nav = useNavigate();
+  const came = Boolean((loc.state as { arrive?: boolean } | null)?.arrive);
+  const [arrived] = useState(came && !prefersReduced());
+  useEffect(() => { if (came) nav(loc.pathname, { replace: true, state: null }); }, [came, nav, loc.pathname]); // a reload doesn't arrive again
   const [subject, setSubject] = useState<string | null>(null);
   const all = useLoad('all', () => api.standings({ subject: null }), FAILED);
   const one = useLoad(subject ?? undefined, (id) => api.standings({ subject: id }), FAILED);
@@ -24,7 +31,7 @@ export default function LeaderboardPage() {
 
   return (
     <AppShell place={placeOf('board')}>
-      <div className="ldr">
+      <div className={`ldr${arrived ? ' is-arriving' : ''}`}>
         <Summit board={board} photo={user.photo} />
         <div className="ldr-camp">
           {all.status === 'error' && !board && <p className="lp-err" role="alert">{all.error} <button type="button" className="btn btn-line sm" onClick={all.reload}>Try again</button></p>}

@@ -1,5 +1,5 @@
 import type { PlaceId } from '../../pages/piverse/placeList';
-import { B, CAB, type Camera, P, ROWS } from './camera';
+import { B, CAB, type Camera, FRONT, P, ROWS } from './camera';
 import type { BackPassenger } from './People';
 
 export type Spot = PlaceId | 'gate';
@@ -41,5 +41,15 @@ export const depth = (r: Seat['row']) => (r === 'cab' ? CAB : ROWS[r]);
 export const DRIVER_SCALE = 1.5, DRIVER_Y = -230;
 /** Where the driver is on screen (his origin, in viewBox units), for the camera walking up to him. */
 export const driverAt = (cam: Camera) => P(cam, PLANS[cam.kind].feature.tickets.x, DRIVER_Y, CAB);
+/**
+ * The doorway's two edges, as [x, depth]: the middle door in the left wall between two posts, or, on a phone, where that
+ * wall is out of frame, the front door beside the windshield.
+ */
+export const doorEdges = (side: boolean): [[number, number], [number, number]] => (side ? [[-B.wall, 0.448], [-B.wall, 0.332]] : [[-880, FRONT], [-590, FRONT]]);
+/** Where the middle of the doorway is on screen (viewBox units), for the camera walking up to it. */
+export const doorAt = (cam: Camera): [number, number] => {
+  const [[x0, s0], [x1, s1]] = doorEdges(cam.kind === 'landscape'), a = P(cam, x0, 105, s0), b = P(cam, x1, 105, s1);
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+};
 /** Depth of each part of the scene, so the camera can move through it: rows, the cab, the shell, your legs. */
 export const DEPTH = { rows: ROWS, cab: CAB, shell: 0.2, legs: 1.25, wall: B.wall } as const;

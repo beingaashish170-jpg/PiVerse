@@ -51,6 +51,28 @@
 .sc-high .sc-sky { background: linear-gradient(180deg, #6FA6DE 0%, #CFE2F6 42%, #F1F4FA 62%, #DCE6F2 100%); }
 .bus-scenery.is-forest .sc-front .sc-far i { background-image: url("../assets/bus/forest-far.svg"); }
 .bus-scenery.is-high .sc-front .sc-far i { background-image: url("../assets/bus/high-far.svg"); }
+/* the leaderboard's road: the old town before dawn, then the viewpoint in the colours of the page's own sunrise */
+.sc-town .sc-far i { background-image: url("../assets/bus/town-far.svg"); }
+.sc-town .sc-mid i { background-image: url("../assets/bus/town-mid.svg"); }
+.sc-town .sc-near i { background-image: url("../assets/bus/town-near.svg"); }
+.sc-view .sc-far i { background-image: url("../assets/bus/view-far.svg"); }
+.sc-view .sc-mid i { background-image: url("../assets/bus/view-mid.svg"); }
+.sc-view .sc-mid { top: 25%; }
+:is(.sc-town, .sc-view) .sc-near::after { display: none; } /* no daylight glare on the glass */
+.sc-view .sc-near i { background-image: url("../assets/bus/view-near.svg"); }
+.sc-town .sc-sky { background: linear-gradient(180deg, #0F1647 0%, #17205A 14%, #3D4BA0 32%, #6E5BA0 46%, #2A2748 60%); }
+.sc-view .sc-sky { background: linear-gradient(180deg, #232E78 0%, #3D4BA0 9%, #A58BB8 20%, #F5B69E 31%, #FFD9A0 40%, #6B6072 60%); }
+.bus-scenery.is-town .sc-front .sc-far i { background-image: url("../assets/bus/town-far.svg"); }
+.bus-scenery.is-view .sc-front .sc-far i { background-image: url("../assets/bus/view-far.svg"); }
+/* the same light over the road ahead */
+.sc-front .sc-sky::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s var(--ease-io); background: linear-gradient(#17205A, #6E5BA0 60%); }
+.bus-scenery.is-town .sc-front .sc-sky::after { opacity: 1; }
+.bus-scenery.is-view .sc-front .sc-sky { background: linear-gradient(#A58BB8, #F5B69E 40%, #FFD9A0 60%); }
+/* and the stop, coming nearer */
+.sc-goal { position: absolute; left: 50%; bottom: 30%; height: 46%; translate: -50% 0; transform-origin: 50% 100%; overflow: visible; animation: sc-near 2.6s cubic-bezier(.3, .1, .3, 1) both; }
+/* on a phone the windshield is higher up and shows the side strips; for this stretch the road ahead fades in behind it */
+@media (max-aspect-ratio: 1/1) { .sc-front:has(.sc-goal) { left: 20%; right: 11%; top: 3%; height: 30%; animation: ldr-fade 1.2s var(--ease-io) backwards; } }
+@keyframes sc-near { 0% { transform: translateY(-26%) scale(.06); opacity: 0; } 12% { opacity: 1; } 100% { transform: none; } }
 
 /* passengers: they sway with the bus, blink now and then, and the ones you can visit lean in when you point at them */
 .bus-sway { animation: sway 3.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
@@ -71,6 +93,26 @@
 .bus-exit:focus-visible .pl-art { filter: drop-shadow(0 0 6px #2F5BB7); }
 .bus-door-leaves { transition: transform .6s var(--ease-io), opacity .6s; transform-box: fill-box; transform-origin: 0 50%; }
 .bus-door.is-open .bus-door-leaves { transform: scaleX(.25); opacity: .5; }
+/* daylight in the doorway, and the light inside: both follow the road outside */
+.bus-day { fill: #BFE0F5; transition: fill 1.4s var(--ease-io); } .bus-day.is-ground { fill: #9FBF84; }
+.at-town .bus-day { fill: #3D4BA0; } .at-town .bus-day.is-ground { fill: #2A2748; }
+.at-view .bus-day { fill: #F5B69E; } .at-view .bus-day.is-ground { fill: #C9A2A6; }
+.bus-light { fill: #17205A; fill-opacity: 0; pointer-events: none; transition: fill 1.4s var(--ease-io), fill-opacity 1.4s var(--ease-io); }
+.at-town .bus-light { fill-opacity: .34; } .at-view .bus-light { fill: #F59A6A; fill-opacity: .13; }
+/* the uncle lowers his paper, looks at you over it and nods */
+.nu-paper, .nu-head { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .45s var(--ease-out); }
+.is-news .nu-paper { transform: translateY(44px) rotate(-3deg); }
+.is-news .nu-head { animation: nu-nod .7s var(--ease-io) .25s; }
+@keyframes nu-nod { 35% { transform: translateY(9px) rotate(3deg); } 70% { transform: translateY(-3px) rotate(-1deg); } }
+/* the bus stops: it leans into the brakes once and stands still */
+.is-stopped .bus-rock { animation: bus-halt .8s var(--ease-out); } .is-off .bus-rock { animation: none; }
+@keyframes bus-halt { 30% { transform: translateY(-7px) scale(1.012); } 62% { transform: translateY(2.5px) scale(.998); } }
+.is-off .bus-ui { opacity: 0; pointer-events: none; }
+.sc-front { transition: opacity .35s; } .is-off .sc-front { opacity: 0; } /* the road ahead is drawn for your seat, not for the door */
+/* outside the door: the leaderboard's own view, where its page will have it, under the height of the top bar */
+.pv-out { position: absolute; inset: 0; z-index: 4; overflow: hidden; padding-top: 65px; opacity: 0; background: linear-gradient(var(--night) 66px, var(--snow) 66px); pointer-events: none; }
+.pv-out :is(.ldr-intro, .ldr-pole) { visibility: hidden; } /* the words and the climbers come with the page */
+.pv-out .ldr-view { transform: scale(1.06); transform-origin: 50% 62%; }
 .bus-guide-hit { cursor: pointer; outline: none; }
 .bus-guide-hit:focus-visible rect { stroke: #2F5BB7; stroke-width: 4; }
 .bus-guide .arm { animation: wave 1s var(--ease-out) .8s 2; }
@@ -92,6 +134,9 @@
 .pv-say { box-sizing: border-box; width: 100%; padding: 14px 18px; border-radius: 18px; background: #fff; color: var(--night);
   box-shadow: 0 14px 30px -16px rgba(13, 15, 26, .55); font-size: 19px; line-height: 1.4; animation: say-in .26s var(--ease-out); position: relative; }
 .pv-say::after { content: ""; position: absolute; left: 62%; bottom: -9px; width: 18px; height: 18px; background: #fff; rotate: 45deg; border-radius: 0 0 4px 0; }
+/* the uncle's: the tail points back at him, on the left */
+.pv-say.is-news:not(.is-low)::after { left: 14px; bottom: -7px; }
+span.pv-face { cursor: default; } .pv-face svg { display: block; width: 100%; height: 100%; }
 .pv-say.is-low { padding-left: 82px; min-height: 92px; }
 .pv-say.is-low::after { left: 30px; top: -9px; bottom: auto; rotate: 225deg; display: none; }
 /* on a phone the guide talks from the bubble: their face in a round frame, tap it for the tour */
@@ -234,6 +279,7 @@
 /* ---------- the journey: a route board across the top while the landscape changes ---------- */
 .route-board { position: absolute; z-index: 5; left: 50%; top: 14px; translate: -50% 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: min(360px, 88vw); padding: 10px 16px 12px; border-radius: 14px;
   background: var(--night); color: #fff; box-shadow: inset 0 0 0 2px var(--glow), 0 12px 24px -14px rgba(0, 0, 0, .6); animation: say-in .3s var(--ease-out); }
+@media (min-aspect-ratio: 1/1) and (max-width: 1250px) and (max-height: 780px) { .route-board { left: 14px; translate: none; width: 250px; } } /* a phone held sideways, a small tablet: beside the bubble, not under it */
 .rb-row { display: flex; justify-content: space-between; gap: 12px; font: 700 .8rem var(--display); color: #C9CDE6; }
 .rb-to { font: 700 clamp(1rem, 2vw, 1.2rem)/1.2 var(--display); }
 .rb-to [lang=ne] { display: block; font: 700 .95rem var(--deva); color: var(--glow); }
@@ -419,6 +465,6 @@
   .db-plate { transition: none; }
   .tk, .tk.is-picked, .tk.is-picked .tk-stamp, .rb-line i, .counter-say { animation-duration: .01s !important; animation-delay: 0s !important; }
   .mt-clouds, .mt-fire, .mt-guide-fig, .camp-glow, .mt-guide .arm, .mt-flag, .mt-guide-ask { animation: none !important; }
-  .sc-set { transition: none; }
+  .sc-set, .bus-light, .bus-day, .nu-paper { transition: none; } .is-news .nu-head { animation: none; }
   .bus-pax .pl-art, .bus-door-leaves { transition: none; }
 }

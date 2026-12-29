@@ -105,21 +105,25 @@ export function ChiyaDai() {
   );
 }
 
-/** Uncle in a Dhaka topi and glasses, a newspaper open in both hands: its back page is the results table. */
+const NEWS_SKIN = '#C68A5A';
+/** His face on its own, for the bubble he talks from on a phone. */
+export const UncleFace = () => <Face skin={NEWS_SKIN} hair="topi" hairC="#9A9A9A" glasses mustache blink={2.4} />;
+
+/** Uncle in a Dhaka topi and glasses, a newspaper open in both hands: its back page is the results table. He lowers it to talk (CSS, .pv.is-news). */
 export function NewsUncle() {
-  const skin = '#C68A5A';
+  const skin = NEWS_SKIN;
   return (
     <TurnedPassenger skin={skin} top="#5B6C8C" sleeve="#4C5C7A"
-      face={<Face skin={skin} hair="topi" hairC="#9A9A9A" glasses mustache blink={2.4} />}
+      face={<g className="nu-head"><UncleFace /></g>}
       prop={
-        <g transform="translate(0 -40)">
+        <g className="nu-paper"><g transform="translate(0 -40)">
           <path d="M-150 -60l146 -8v104l-146 6z" fill="#F4EFE2" /><path d="M150 -60l-146 -8v104l146 6z" fill="#EAE3D2" />
           <path d="M-4 -68v104" stroke="#C9BFA8" strokeWidth="3" />
           <text x="-78" y="-36" textAnchor="middle" className="bus-t" fontSize="22" fill="#B3222A">अंक बोर्ड</text>
           {[0, 1, 2, 3].map((i) => <g key={i}><circle cx="-128" cy={-14 + i * 15} r="5" fill={['#FFB534', '#C9CBD8', '#D69A6A', '#8FA0C8'][i]} /><rect x="-118" y={-18 + i * 15} width={96 - i * 14} height="7" rx="3" fill="#2F3A6B" opacity=".75" /></g>)}
           {[0, 1, 2, 3, 4].map((i) => <rect key={i} x="14" y={-52 + i * 16} width={120 - (i % 2) * 30} height="6" rx="3" fill="#8A8070" opacity=".6" />)}
           <ellipse cx="-150" cy="-10" rx="16" ry="20" fill={skin} /><ellipse cx="150" cy="-10" rx="16" ry="20" fill={skin} />
-        </g>
+        </g></g>
       } />
   );
 }

@@ -1,9 +1,8 @@
 import { B, type Camera, FRONT, NEAR, P, poly } from './camera';
+import { doorEdges } from './seating';
 
 /** Window posts along each wall, nearest first; the panes between them are cut out of the wall so the scenery shows through. */
 const POSTS = [NEAR, 0.95, 0.7, 0.52, 0.45, 0.33, 0.28] as const;
-/** The middle door in the left wall (wide screens), between two posts so it reads at a usable size from the back. */
-const DOOR = { near: 0.448, far: 0.332 } as const;
 
 /** Shared fills: the patterned seat upholstery, the aisle mat, light on the ceiling. */
 export function BusDefs() {
@@ -78,7 +77,7 @@ function Wall({ cam, dir, door }: { cam: Camera; dir: -1 | 1; door: boolean }) {
 export function Door({ cam, open, side }: { cam: Camera; open: boolean; side: boolean }) {
   type W = [number, number, number];
   // the doorway's near and far edge (side door) or left and right edge (front door), as world x/depth pairs
-  const A: [number, number] = side ? [-B.wall, DOOR.near] : [-880, FRONT], Z: [number, number] = side ? [-B.wall, DOOR.far] : [-590, FRONT];
+  const [A, Z] = doorEdges(side);
   const at = (u: number, y: number): W => [A[0] + (Z[0] - A[0]) * u, y, A[1] + (Z[1] - A[1]) * u];
   const quad = (u0: number, u1: number, y0: number, y1: number) => poly(cam, [at(u0, y0), at(u1, y0), at(u1, y1), at(u0, y1)]);
   const line = (a: W, b: W) => `M${P(cam, ...a).join(' ')}L${P(cam, ...b).join(' ')}`;
@@ -87,8 +86,8 @@ export function Door({ cam, open, side }: { cam: Camera; open: boolean; side: bo
   return (
     <g className={`bus-door${open ? ' is-open' : ''}`}>
       {/* daylight through the doorway, and the stairwell going down below the floor */}
-      <polygon points={quad(0, 1, top, sill + 150)} fill="#BFE0F5" />
-      <polygon points={quad(0, 1, 120, sill + 150)} fill="#9FBF84" />
+      <polygon points={quad(0, 1, top, sill + 150)} className="bus-day" />
+      <polygon points={quad(0, 1, 120, sill + 150)} className="bus-day is-ground" />
       {[0, 1, 2].map((i) => (
         <g key={i}>
           <polygon points={quad(0.04, 0.96, sill + i * 50, sill + i * 50 + 46)} fill={i ? '#5A5660' : '#6B6670'} />
@@ -106,6 +105,7 @@ export function Door({ cam, open, side }: { cam: Camera; open: boolean; side: bo
           </g>
         ))}
       </g>
+      <polygon className="bus-doorway" points={quad(0.12, 0.88, top + 20, sill)} fill="none" /> {/* the opening between the poles: what you step out through (dolly.ts) */}
       {/* the steel frame round the doorway */}
       <path d={`M${P(cam, ...at(0, sill)).join(' ')}L${P(cam, ...at(0, top)).join(' ')}L${P(cam, ...at(1, top)).join(' ')}L${P(cam, ...at(1, sill)).join(' ')}`} stroke="#8E939E" strokeWidth={34 * k} fill="none" strokeLinejoin="round" />
       <path d={`M${P(cam, ...at(0, sill)).join(' ')}L${P(cam, ...at(0, top)).join(' ')}L${P(cam, ...at(1, top)).join(' ')}`} stroke="#C3C7D0" strokeWidth={10 * k} fill="none" strokeLinejoin="round" />

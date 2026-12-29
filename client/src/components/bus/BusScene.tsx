@@ -96,6 +96,7 @@ export default function BusScene(p: BusSceneProps) {
       ))}
         <g data-k={DEPTH.legs}><Legs cam={cam} /></g>
       </g>
+      <rect className="bus-light" x="-1000" y="-500" width="3600" height="2400" /> {/* the light in here: dark in the town before dawn, warm at sunrise */}
       <g className="bus-ui">
       {/* the guide is a button too: tap for a tour */}
       {g && (
