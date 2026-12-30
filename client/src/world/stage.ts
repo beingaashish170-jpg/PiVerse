@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { GuideId } from '../features/auth/types';
+import { journey, type Kind, type Place, type RideEvent } from './journey';
 
 /**
  * What the pages and the 3D world say to each other. A page says where it is (`useScene`); the world, one canvas behind
@@ -30,13 +31,9 @@ export type Scene = {
   /** the lights go down while a video plays */
   dim?: boolean;
 };
-/** Where the bus can take you. */
-export type Ride = 'trek' | 'training' | 'board' | 'home';
-export type RideEvent = 'boarded' | 'moving' | 'stopping' | 'arrived';
-
-/** The part of the world pages can call once it is running. */
+/** The part of the world journeys can call once it is running. `ride` says whether there will be one. */
 export type WorldHandle = {
-  ride: (to: Ride, quick: boolean, on: (e: RideEvent) => void) => void;
+  ride: (from: Place, to: Place, kind: Kind, quick: boolean, on: (e: RideEvent) => void) => boolean;
   skipRide: () => void;
 };
 
@@ -95,6 +92,9 @@ export function anchor(id: string) {
 /** Is this page shown in the 3D valley? False: draw the page's own scenery instead. */
 export const useWorld = () => useSyncExternalStore(stage.on, () => state.status !== 'off', () => false);
 export const useWorldStatus = () => useSyncExternalStore(stage.on, () => state.status, () => 'off' as const);
+
+/** Is the bus still on its way here? Then the page is open but not seen yet: what should be watched waits for it. */
+export const useTravelling = () => useSyncExternalStore(journey.on, () => journey.get() !== null, () => false);
 
 /** Says where this page is in the valley. Null while the page doesn't know yet: the camera stays where it is. */
 export function useScene(scene: Scene | null) {

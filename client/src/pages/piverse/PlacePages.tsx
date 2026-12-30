@@ -10,7 +10,7 @@ import { MEDALS, useProgress, type Progress } from '../../features/learning/prog
 import Sheet from '../../components/app/Sheet';
 import SubjectMark from '../../components/landingpage/SubjectMark';
 import { SUBJECTS } from '../../data/curriculum';
-import { setWorldPref, useScene, useWorld, worldPref, type Scene, type WorldPref } from '../../world/stage';
+import { setWorldPref, useScene, useTravelling, useWorld, worldPref, type Scene, type WorldPref } from '../../world/stage';
 import { boardExam, daysUntil } from '../../features/onboarding/flow';
 import { squareJpeg, toBlob } from '../../features/onboarding/photo';
 import PlaceArt from '../../components/town/PlaceArt';
@@ -70,12 +70,14 @@ function Medals({ id, p, look, setLook }: { id: string; p: Progress; look: numbe
   // medals won since the last visit get their moment: they are handed over once
   const [fresh] = useState(() => { const seen = seenMedals(id); return MEDALS.findIndex((m, i) => won[i] && !seen.has(m.t)); });
   const [show, setShow] = useState(fresh >= 0);
+  const travelling = useTravelling(); // the new medal waits until the bus is here
   useEffect(() => {
+    if (travelling) return;
     try { localStorage.setItem(seenKey(id), JSON.stringify(MEDALS.filter((_, i) => won[i]).map((m) => m.t))); } catch { /* private mode: shown again next time */ }
     if (fresh < 0) return;
     const t = window.setTimeout(() => setShow(false), 4200);
     return () => window.clearTimeout(t);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once per visit
+  }, [travelling]); // eslint-disable-line react-hooks/exhaustive-deps -- once per visit
   const next = MEDALS.map((m, i) => ({ m, i, left: m.of - m.got(p) })).filter((x) => x.left > 0).sort((a, b) => a.left / a.m.of - b.left / b.m.of)[0];
   return (
     <PlacePage id="medals" scene={{ wins: won, pick: look ?? (show ? fresh : undefined) }} lead={count === MEDALS.length ? 'Every medal on the shelf is yours.' : `${count} of ${MEDALS.length} medals on the shelf are yours.${next ? ` Next: ${next.m.t.toLowerCase()}.` : ''}`}>

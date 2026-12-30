@@ -1,7 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3,
 } from 'three';
-import { C, clamp, coneShape, lerp, M, Mold, noise, reseed, rnd, smooth } from './kit';
+import { C, clamp, coneShape, lerp, M, Mold, noise, reseed, rnd, smooth } from './kit.ts';
 
 /**
  * The lie of the land. South is toward the camera (+z), north is the Himalaya (-z). The village stands on a flat in the
@@ -11,14 +11,17 @@ import { C, clamp, coneShape, lerp, M, Mold, noise, reseed, rnd, smooth } from '
 export const AT = {
   bus: [0, 14], tea: [-12.5, 3.5], medals: [13, 3.5], office: [-10, -13.5], temple: [9.5, -14], chautari: [0.5, -2.5],
   centre: [-38, -46], view: [41, -47], gate: [3, -64], stop: [35, 42.4], mountain: [3, -152],
+  boudha: [57, 3], summit: [45, -76], durbar: [17, -37],
 } as const;
 
 type Pad = { x: number; z: number; r: number; fall: number; y: number };
 const PADS: Pad[] = [
-  { x: AT.centre[0], z: AT.centre[1], r: 15, fall: 20, y: 8 },
-  { x: AT.view[0], z: AT.view[1], r: 9, fall: 24, y: 14 },
+  { x: AT.centre[0], z: AT.centre[1], r: 15, fall: 20, y: 6.4 },
+  { x: AT.view[0], z: AT.view[1], r: 9, fall: 24, y: 10 },
   { x: AT.gate[0], z: AT.gate[1] - 6, r: 17, fall: 20, y: 5 },
   { x: AT.stop[0], z: AT.stop[1], r: 9, fall: 16, y: -1.5 },
+  { x: AT.boudha[0], z: AT.boudha[1], r: 15, fall: 14, y: 1.4 },
+  { x: AT.durbar[0], z: AT.durbar[1], r: 11, fall: 8, y: 0.9 },
   { x: 3, z: -108, r: 20, fall: 24, y: 7 }, // the meadow below the mountain, so nothing hides its lower camps
 ];
 
@@ -38,30 +41,60 @@ function hills(x: number, z: number) {
 }
 
 const line = (...p: [number, number][]) => new CatmullRomCurve3(p.map(([x, z]) => new Vector3(x, 0, z)), false, 'centripetal');
-/** The bus's roads. All leave from the bus park (0, 14) heading west, and it comes home round the ring from the east. */
+type Way = [number, number][];
+const WEST: Way = [[0, 14], [-9, 14], [-19, 11.5], [-24.5, 2], [-23, -13]], EAST: Way = [[6, -26.5], [23, -26], [32.5, -25.5], [38, -19], [37, -4], [31, 9], [21, 14.5], [10, 14.2], [0, 14]];
+/**
+ * The bus's roads. It goes round the ring one way only, clockwise: out through the city gate in the west, past the durbar
+ * square in the north, home by the great stupa in the east. Side roads leave the ring and come back to it in a loop, so
+ * the bus never has to turn on the spot. `arrive` is the road down from the pass, where every student first comes in.
+ */
 const PATHS = {
+  ring: line(...WEST, [-12, -24.5], ...EAST),
   training: line([0, 14], [-9, 14], [-19, 11.5], [-25, 3], [-28, -9], [-31, -21], [-29, -29], [-23, -36]),
   trek: line([0, 14], [-9, 14], [-19, 11.5], [-24.5, 2], [-23, -13], [-14, -24], [-5, -32], [-4, -41], [-9, -50], [-14.5, -56]),
-  board: line([0, 14], [-9, 14], [-19, 11.5], [-24.5, 2], [-23, -13], [-12, -24.5], [6, -26.5], [23, -26], [33, -31], [38, -39]),
-  home: line([33, -31], [38, -19], [37, -4], [31, 9], [21, 14.5], [10, 14.2], [0, 14]),
-  arrive: line([62, 58], [50, 48], [40, 38], [31, 27], [22, 17.5], [10, 14.2], [0, 14]),
+  board: line([0, 14], [-9, 14], [-19, 11.5], [-24.5, 2], [-23, -13], [-12, -24.5], [6, -26.5], [23, -26], [34, -27], [45, -28], [53, -33.5], [54.5, -41.5], [49, -48], [44.5, -51.5]),
+  trainingBack: line([-19, 11.5], [-25, 3], [-28, -9], [-31, -21], [-29, -29], [-23, -36], [-15, -38.5], [-8, -35], [-1, -29], ...EAST),
+  trekBack: line([-14, -24], [-5, -32], [-4, -41], [-9, -50], [-14.5, -56], [-21.5, -57.5], [-25, -51], [-21.5, -43], [-15, -38.5], [-8, -35], [-1, -29], ...EAST),
+  arrive: line([94, 75], [84, 71], [73, 65], [62, 58], [50, 48], [40, 38], [31, 27], [22, 17.5], [10, 14.2], [0, 14]),
 };
+/** The river that comes down from the eastern hills, under the bridge the bus crosses, and away along the south. */
+const RIVER = line([98, 2], [84, 15], [66, 22], [50, 24.5], [36, 32.5], [24, 42], [4, 47], [-24, 45], [-52, 52], [-90, 50]);
 /** Footpaths: from the bus to the gate and over the meadow to the first step of the trail, and up to the school. */
 const WALKS = [line([-7, -49], [0, -54], [3, -60], [3, -70], [-3, -84], [-14, -96], [-21, -103]), line([-27, -33], [-31, -36], [-36, -37])];
 export type RoadId = keyof typeof PATHS;
 
 /** A road as points a third of a metre or so apart, each at its own smoothed height, with how far along it is. */
 export type Road = { p: Vector3[]; len: number };
-function survey(c: CatmullRomCurve3): Road {
+function survey(c: CatmullRomCurve3, laid: Road[] = []): Road {
   const len = c.getLength(), n = Math.round(len / 0.7), p = c.getSpacedPoints(n);
   const y = p.map((q) => hills(q.x, q.z));
-  for (let k = 0; k < 40; k++) for (let i = 1; i < n; i++) y[i] = (y[i - 1]! + y[i]! * 2 + y[i + 1]!) / 4;
+  // where it runs along a road that is already there it is that road; between those stretches it takes one even slope
+  const held = p.map((q, i) => { let d = 1.4, on = i === 0 && laid.length > 0; for (const o of laid) for (const r of o.p) { const e = Math.hypot(r.x - q.x, r.z - q.z); if (e < d) { d = e; y[i] = r.y; on = true; } } return on; });
+  for (let k = 0; k < 420; k++) for (let i = 1; i < n; i++) if (!held[i]) y[i] = (y[i - 1]! + y[i]! * 2 + y[i + 1]!) / 4;
   p.forEach((q, i) => { q.y = y[i]!; });
   return { p, len };
 }
-export const ROADS = Object.fromEntries(Object.entries(PATHS).map(([k, c]) => [k, survey(c)])) as Record<RoadId, Road>;
+/** The spot `s` metres along a road. The ring has no ends; the others go on straight past theirs. */
+export function along(r: Road, s: number, o: Vector3) {
+  const n = r.p.length - 1, x = (r === ROADS.ring ? ((s % r.len) + r.len) % r.len : s) / r.len * n, i = Math.min(n - 1, Math.max(0, Math.floor(x)));
+  return o.lerpVectors(r.p[i]!, r.p[i + 1]!, x - i);
+}
+/** How far along a road the point nearest to (x, z) is, in metres. */
+export function reach(r: Road, x: number, z: number) {
+  let best = 0, d = Infinity;
+  r.p.forEach((p, i) => { const e = Math.hypot(p.x - x, p.z - z); if (e < d) { d = e; best = i; } });
+  return (best / (r.p.length - 1)) * r.len;
+}
+export const ROADS = (() => { const laid: Road[] = []; return Object.fromEntries(Object.entries(PATHS).map(([k, c]) => { const r = survey(c, laid); laid.push(r); return [k, r]; })) as Record<RoadId, Road>; })();
 
-const LANES = WALKS.map(survey);
+const LANES = WALKS.map((w) => survey(w));
+const WATER = survey(RIVER);
+const toWater = (x: number, z: number) => { let d = 99; for (const p of WATER.p) { const e = Math.abs(p.x - x) > 9 ? 99 : Math.hypot(p.x - x, p.z - z); if (e < d) d = e; } return d; };
+/** Where the road crosses the river. */
+export const BRIDGE = (() => { let at = 0, d = Infinity; ROADS.arrive.p.forEach((p, i) => { const e = toWater(p.x, p.z); if (e < d) { d = e; at = i; } }); return (at / (ROADS.arrive.p.length - 1)) * ROADS.arrive.len; })();
+const GATE_AT = along(ROADS.ring, reach(ROADS.ring, -22.2, 7), new Vector3());
+/** The great things on the way, for the camera to look at. */
+export const SIGHTS: Record<'boudha' | 'square' | 'gate', [number, number, number]> = { boudha: [AT.boudha[0], 9, AT.boudha[1]], square: [AT.durbar[0] + 4, 7, AT.durbar[1] - 1], gate: [GATE_AT.x, GATE_AT.y + 4, GATE_AT.z] };
 const every = [...Object.values(ROADS), ...LANES].flatMap((r) => r.p.filter((_, i) => i % 2 === 0));
 // roads in a coarse grid, so the ground asks only the road pieces near it
 const cells = new Map<string, Vector3[]>();
@@ -77,8 +110,8 @@ function nearRoad(x: number, z: number) {
 
 /** The height of the ground, anywhere. */
 export function ground(x: number, z: number) {
-  const y = hills(x, z), r = nearRoad(x, z);
-  return r.d < 10 ? lerp(r.y - 0.28, y, smooth(4.4, 10, r.d)) : y;
+  const y = hills(x, z), r = nearRoad(x, z), bed = 2.1 * (1 - smooth(1.7, 5, toWater(x, z)));
+  return (r.d < 10 ? lerp(r.y - 0.28, y, smooth(4.4, 10, r.d)) : y) - bed;
 }
 
 const tone = new Color(), other = new Color();
@@ -140,6 +173,7 @@ function roads() {
     }
   });
   for (const r of LANES) { const s = strip(r, 0.95, 0.03, C.path); pos.push(...s.pos); col.push(...s.col); }
+  for (const [w, l, c] of [[3.4, -1.2, '#6FA9DE'], [1.5, -1.16, '#8CC0EC'], [0.4, -1.13, '#C3E0F7']] as const) { const s = strip(WATER, w, l, c); pos.push(...s.pos); col.push(...s.col); }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); g.computeVertexNormals();
   const m = new Mesh(g, M.thin); m.receiveShadow = true;
@@ -206,10 +240,10 @@ export const treeShape = () => {
 };
 
 /** Is this spot free: off the roads and clear of everything built? */
-const BUILT: [number, number, number][] = [[0, -2, 31], [-38, -46, 21], [41, -47, 14], [3, -64, 14], [39, 49, 20], [3, -52, 9], [-28, -28, 11]];
-const free = (x: number, z: number, room = 0) => nearRoad(x, z).d > 4 + room && BUILT.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + room);
+const BUILT: [number, number, number][] = [[0, -2, 31], [-38, -46, 21], [41, -47, 14], [3, -64, 14], [39, 49, 20], [3, -52, 9], [-28, -28, 11], [57, 3, 20], [17, -38, 16], [-18, -47, 10], [-30, 9, 9]];
+const free = (x: number, z: number, room = 0) => nearRoad(x, z).d > 4 + room && toWater(x, z) > 4.5 && BUILT.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + room);
 
-function woods(many_: number) {
+function woods(many_: number, clear: (x: number, y: number, z: number, s: number) => boolean) {
   reseed(4242);
   const pines = [], trees = [], rocks = [];
   for (let i = 0; i < many_ * 9 && pines.length < many_; i++) {
@@ -217,13 +251,15 @@ function woods(many_: number) {
     if (!free(x, z) || z > 62 || (z > 24 && Math.abs(x) < 30)) continue;
     const thick = noise(x * 0.035, z * 0.035, 11) + (y > 11 ? 0.45 : 0);
     if (thick < 0.12) continue;
-    pines.push({ x, y, z, s: 1.1 + rnd() * 1.15, r: rnd() * 6, c: rnd() < 0.3 ? '#d6e2c8' : '#ffffff' });
+    const s = 1.1 + rnd() * 1.15;
+    if (clear(x, y, z, s)) pines.push({ x, y, z, s, r: rnd() * 6, c: rnd() < 0.3 ? '#d6e2c8' : '#ffffff' });
   }
   for (let i = 0; i < 700 && trees.length < many_ / 4; i++) {
     const a = rnd() * Math.PI * 2, d = 27 + rnd() * 62, x = Math.cos(a) * d, z = Math.sin(a) * d - 8, y = ground(x, z);
     if (!free(x, z) || (z > 26 && Math.abs(x) < 26)) continue;
     // laligurans, the national flower, among the green
-    trees.push({ x, y, z, s: 1.05 + rnd() * 0.8, r: rnd() * 6, c: y > 5 && rnd() < 0.34 ? '#ff7d78' : rnd() < 0.4 ? '#e2f0c4' : '#ffffff' });
+    const s = 1.05 + rnd() * 0.8;
+    if (clear(x, y, z, s)) trees.push({ x, y, z, s, r: rnd() * 6, c: y > 5 && rnd() < 0.34 ? '#ff7d78' : rnd() < 0.4 ? '#e2f0c4' : '#ffffff' });
   }
   for (let i = 0; i < 400 && rocks.length < 60; i++) {
     const x = (rnd() - 0.5) * 170, z = rnd() * -110 + 40;
@@ -246,8 +282,9 @@ function clouds() {
   return g;
 }
 
-export function buildLand(rich: boolean) {
+/** `clear` says whether a tree may stand somewhere: none grow where the camera flies. */
+export function buildLand(rich: boolean, clear: (x: number, y: number, z: number, s: number) => boolean) {
   const land = new Group(), sky = clouds();
-  land.add(terrain(rich ? 124 : 92), roads(), range(), ...woods(rich ? 420 : 240), sky);
+  land.add(terrain(rich ? 124 : 92), roads(), range(), ...woods(rich ? 420 : 240, clear), sky);
   return { land, clouds: sky };
 }

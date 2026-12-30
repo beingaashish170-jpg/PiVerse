@@ -1,12 +1,19 @@
 import { Group, Mesh, type Object3D, Vector3 } from 'three';
-import { board, C, clamp, lerp, M, Mold, ring } from './kit';
-import type { Road } from './land';
+import { board, C, lerp, M, Mold, ring } from './kit';
+import { along, type Road } from './land';
 
 /**
  * The PiVerse bus: front toward +z, standing on y = 0, its door on the left (+x), as buses are in Nepal.
  * It is painted like the ones on the highway: a bright body, a decorated brow over the windscreen, and luggage on the roof.
  */
-export type Bus = { root: Group; doors: (open: number) => void; at: (r: Road, u: number) => void; bob: (t: number, speed: number) => void; lamp: Object3D };
+export type Bus = {
+  root: Group; lamp: Object3D;
+  doors: (open: number) => void;
+  /** Stands or drives `s` metres along a road: both axles on it, the wheels turned as far as it has rolled, the front ones steering. */
+  at: (r: Road, s: number) => void;
+  /** The body on its springs. speed in m/s, push: speeding up (+) or braking (-), lean: how hard it is cornering, both about -1 to 1. */
+  bob: (t: number, speed: number, push?: number, lean?: number) => void;
+};
 
 export function buildBus(): Bus {
   const root = new Group(), hull = new Group(), m = new Mold(0.015), lit = new Mold(0.01), soft = new Mold(0.01);
@@ -58,24 +65,29 @@ export function buildBus(): Bus {
   });
   const wheel = new Mold(0.01);
   wheel.post(0.5, 0.5, 0.3, '#2A2A35', 0, -0.15, 0, 16); wheel.post(0.27, 0.27, 0.34, C.stoneLt, 0, -0.17, 0, 10); for (let i = 0; i < 5; i++) wheel.ball(0.05, C.night, Math.cos(i * 1.257) * 0.17, 0.18, Math.sin(i * 1.257) * 0.17);
-  const wg = wheel.geometry(), wheels: Mesh[] = [];
-  for (const s of [-1, 1]) for (const z of [-2.55, 2]) { const hub = new Group(), w = new Mesh(wg, M.flat); hub.rotation.z = -s * (Math.PI / 2); hub.position.set(s * 1.13, 0.5, z); hub.add(w); wheels.push(w); w.userData.s = s; root.add(hub); }
+  const wg = wheel.geometry(), wheels: Mesh[] = [], steer: Group[] = [];
+  for (const s of [-1, 1]) for (const z of [-2.55, 2]) { const hub = new Group(), w = new Mesh(wg, M.flat); hub.rotation.z = -s * (Math.PI / 2); hub.position.set(s * 1.13, 0.5, z); hub.add(w); wheels.push(w); w.userData.s = s;
+    const arm = new Group(); arm.position.copy(hub.position); hub.position.set(0, 0, 0); arm.add(hub); root.add(arm); if (z > 0) steer.push(arm);
+  }
   root.add(hull);
   const lamp = new Group(); lamp.position.set(0, 1, L / 2 + 0.3); root.add(lamp);
   root.traverse((o) => { o.castShadow = false; }); // it moves, and the shadows are baked: it carries its own soft one
-  const a = new Vector3(), b = new Vector3();
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
   return {
     root, lamp,
     doors(open) { leaves[0]!.rotation.y = -open * 1.45; leaves[1]!.rotation.y = open * 1.45; },
-    at(r, u) {
-      const n = r.p.length - 1, f = (k: number, o: Vector3) => { const x = clamp(k, 0, 1) * n, i = Math.min(n - 1, Math.floor(x)); return o.lerpVectors(r.p[i]!, r.p[i + 1]!, x - i); };
-      const half = 2.3 / r.len; // both axles sit on the road, so it turns and climbs like a bus, not like a bead on a string
-      f(u + half, a); f(u - half, b);
+    at(r, s) {
+      along(r, s + 2.3, a); along(r, s - 2.3, b); along(r, s + 6, c); // both axles sit on the road, so it turns and climbs like a bus, not like a bead on a string
       root.position.set((a.x + b.x) / 2, lerp(a.y, b.y, 0.5) + 0.06, (a.z + b.z) / 2);
-      if (u + half > 1 || u - half < 0) { const o = f(u, new Vector3()); root.position.copy(o).y += 0.06; }
-      root.rotation.set(-Math.atan2(a.y - b.y, Math.hypot(a.x - b.x, a.z - b.z)), Math.atan2(a.x - b.x, a.z - b.z), 0, 'YXZ');
-      for (const w of wheels) w.rotation.y = -w.userData.s * ((u * r.len) / 0.5);
+      const turn = Math.atan2(a.x - b.x, a.z - b.z), next = Math.atan2(c.x - a.x, c.z - a.z) - turn;
+      root.rotation.set(-Math.atan2(a.y - b.y, Math.hypot(a.x - b.x, a.z - b.z)), turn, 0, 'YXZ');
+      for (const k of steer) k.rotation.y = Math.max(-0.5, Math.min(0.5, Math.atan2(Math.sin(next), Math.cos(next)) * 1.3));
+      for (const w of wheels) w.rotation.y = -w.userData.s * (s / 0.5);
     },
-    bob(t, speed) { hull.position.y = Math.sin(t * 19) * 0.012 * clamp(speed * 2 + 0.25) + Math.sin(t * 7) * 0.02 * speed; hull.rotation.z = Math.sin(t * 5.1) * 0.008 * speed; },
+    bob(t, speed, push = 0, tilt = 0) {
+      const v = Math.min(1, speed / 14);
+      hull.position.y = Math.sin(t * 19) * 0.012 * Math.min(1, v * 2 + 0.25) + Math.sin(t * 7) * 0.02 * v;
+      hull.rotation.x = -push * 0.028; hull.rotation.z = Math.sin(t * 5.1) * 0.006 * v + tilt * 0.045;
+    },
   };
 }

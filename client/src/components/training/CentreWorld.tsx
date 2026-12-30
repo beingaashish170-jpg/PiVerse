@@ -3,9 +3,7 @@ import { WOOD, WOOD_DK, WOOD_LT, ROOF, ROOF_DK, ROOF_LT, PLASTER, PLASTER_DK, ST
 import { Bush, Crown } from '../town/Trees';
 import { useAuth } from '../../features/auth';
 import { useScene, useWorld } from '../../world/stage';
-
-/** The 3D school has three classroom doors; grades 10, 11 and 12 have one each, and any other grade shares the nearest. */
-const doorOf = (grade: number) => Math.min(2, Math.max(0, grade - 10));
+import { doorOf } from '../../pages/training/place';
 
 /**
  * The Training Centre's courtyard, behind every one of its pages: a stone yard below terraced fields, a timber school

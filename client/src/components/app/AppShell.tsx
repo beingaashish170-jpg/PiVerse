@@ -54,7 +54,7 @@ export default function AppShell({ xp, place, fill = false, bar = !fill, childre
       {bar && <header className="topbar">
         <div className="tb-in">
           {place
-            ? <Link className="tb-back" to="/piverse" state={{ back: place.id }}><Icon name="chevron" size={20} className="flip" />PiVerse</Link>
+            ? <Link className="tb-back" to="/piverse" state={{ back: place.id }}><Icon name="chevron" size={18} className="flip" /><Icon name="bus" size={20} />PiVerse</Link>
             : <span className="tb-logo"><Logo to="/piverse" /></span>}
           {place && <p className="tb-place"><b>{place.en}</b><span lang="ne">{place.ne}</span></p>}
           <div className="tb-right">

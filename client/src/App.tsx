@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './features/auth';
+import Journey from './components/app/Journey';
 import WorldStage from './world/WorldStage';
 import LandingPage from './pages/LandingPage';
 
@@ -29,6 +30,7 @@ export default function App() {
   return (
     <>
     <WorldStage />
+    <Journey />
     <Suspense fallback={null}>
     <Routes>
       <Route path="/" element={<LandingPage />} />

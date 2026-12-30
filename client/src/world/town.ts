@@ -5,14 +5,14 @@ import { AT, ground, ROADS } from './land';
 /** Everything people built in the valley. Each builder draws facing south (+z) round its own middle; `buildTown` puts it in its place. */
 
 /** A carved window: dark frame, lattice, sill and open shutters. Lit from inside when `on`. */
-function win(m: Mold, lit: Mold, x: number, y: number, z: number, w = 1, h = 1.25, on = true) {
+export function win(m: Mold, lit: Mold, x: number, y: number, z: number, w = 1, h = 1.25, on = true) {
   m.box(w + 0.34, h + 0.3, 0.16, C.woodDk, x, y - 0.15, z);
   (on ? lit : m).box(w, h, 0.05, on ? C.lit : C.glass, x, y, z + 0.08);
   for (const k of [-0.25, 0, 0.25]) m.box(0.06, h, 0.07, C.wood, x + k * w, y, z + 0.1);
   for (const k of [0.33, 0.66]) m.box(w, 0.06, 0.07, C.wood, x, y + h * k, z + 0.1);
   m.box(w + 0.6, 0.12, 0.34, C.woodLt, x, y - 0.24, z + 0.08); m.box(w + 0.52, 0.13, 0.24, C.wood, x, y + h + 0.12, z + 0.05);
 }
-function door(m: Mold, x: number, y: number, z: number, w = 1.3, h = 2.1, c: string = C.dusk) {
+export function door(m: Mold, x: number, y: number, z: number, w = 1.3, h = 2.1, c: string = C.dusk) {
   m.box(w + 0.4, h + 0.22, 0.2, C.woodDk, x, y, z);
   for (const s of [-1, 1]) { m.box(w / 2 - 0.04, h, 0.08, c, x + (s * w) / 4, y, z + 0.1); m.box(w / 2 - 0.26, h * 0.32, 0.05, C.peach, x + (s * w) / 4, y + h * 0.58, z + 0.14); m.box(w / 2 - 0.26, h * 0.32, 0.05, C.sky, x + (s * w) / 4, y + h * 0.14, z + 0.14); }
   m.box(w + 0.9, 0.16, 0.34, C.wood, x, y + h + 0.2, z + 0.05);
@@ -28,7 +28,7 @@ export function tiles(m: Mold, w: number, d: number, h: number, rows: number, x:
   m.box(w * leave + 0.2, 0.2, d * leave + 0.2, dk, x, y + h, z);
 }
 /** The struts that carry a Newari roof, leaning out from the wall. */
-function struts(m: Mold, w: number, d: number, y: number, out: number, up: number) {
+export function struts(m: Mold, w: number, d: number, y: number, out: number, up: number) {
   for (const s of [-1, 1]) {
     for (let i = 0, n = Math.max(2, Math.round(w / 1.7)); i < n; i++) { const x = lerp(-w / 2 + 0.3, w / 2 - 0.3, i / (n - 1)); m.bar([x, y, (s * d) / 2], [x, y + up, s * (d / 2 + out)], 0.075, C.woodLt); }
     for (let i = 0, n = Math.max(2, Math.round(d / 1.7)); i < n; i++) { const z = lerp(-d / 2 + 0.3, d / 2 - 0.3, i / (n - 1)); m.bar([(s * w) / 2, y, z], [s * (w / 2 + out), y + up, z], 0.075, C.woodLt); }
@@ -91,7 +91,7 @@ function pagoda(m: Mold, lit: Mold) {
 export function stupa(m: Mold, soft: Mold, s = 1) {
   m.at(0, 0, 0, 0, () => {
     m.box(7.4, 0.55, 7.4, C.lime, 0, -0.2, 0); m.box(6, 0.55, 6, C.cream, 0, 0.35, 0); m.box(6.06, 0.12, 6.06, C.lali, 0, 0.74, 0);
-    soft.orb(2.55, C.white, 0, 0.9, 0, 0.84); soft.add(ring(2.42, 0.08), C.glow, 0, 1.55, 0, 1, 1, 1, Math.PI / 2);
+    soft.at(0, 0, 0, 0, () => soft.orb(2.55, C.white, 0, 0.9, 0, 0.84).add(ring(2.42, 0.08), C.glow, 0, 1.55, 0, 1, 1, 1, Math.PI / 2), s);
     m.box(1.5, 1.15, 1.5, C.gold, 0, 2.95, 0); m.box(1.7, 0.14, 1.7, C.lali, 0, 4.1, 0);
     for (let k = 0; k < 4; k++) m.at(0, 0, 0, (k * Math.PI) / 2, () => {
       for (const x of [-0.34, 0.34]) { m.box(0.46, 0.2, 0.05, C.white, x, 3.45, 0.75); m.box(0.18, 0.18, 0.07, C.night, x + 0.02, 3.46, 0.75); m.box(0.52, 0.07, 0.07, C.lali, x, 3.72, 0.75, 0, 0, x > 0 ? 0.14 : -0.14); }
@@ -298,12 +298,13 @@ export function buildTown() {
     [23, -9.5, -0.5, { floors: 3, w: 5 }], [22.5, -1, -0.62, { floors: 2, wall: C.lime, w: 5, door: C.leafDk }], [-19.2, -8, 0.7, { floors: 2, w: 4.6, wall: C.brickDk }],
     [0.4, -19, 0.05, { floors: 3, w: 6, wall: C.brick, door: C.lali }], [17.4, -18.6, -0.3, { floors: 2, wall: C.ochre, w: 5 }],
   ] as [number, number, number, House][]) within([m, lit], x, ground(x, z), z, ry, () => house(m, lit, o));
-  for (const [x, z, ry, t] of [[-33, 14, 0.5, 1], [-41, 4, 0.7, 0], [-31, 25, 0.4, 0], [46, 6, -0.6, 1], [44, -10, -0.8, 0], [-52, -22, 0.5, 1], [-14, -45, 0.3, 0], [22, -44, -0.3, 1], [47, 21, -0.6, 0], [-58, -2, 0.8, 1], [60, -30, -0.8, 1]] as const)
+  for (const [x, z, ry, t] of [[-43, 4, 0.7, 0], [-33, 27, 0.4, 0], [-52, -22, 0.5, 1], [57, 36, -0.6, 0], [78, 52, -0.4, 1], [-58, -2, 0.8, 1], [60, -30, -0.8, 1]] as const)
     within([m, lit], x, ground(x, z) + 0.1, z, ry, () => farm(m, lit, t === 1));
   within([m], 6.5, 0, 5.6, -0.25, () => tap(m));
   for (const [x, z] of [[-6, 8.8], [6.8, 9.4], [-18, 6.6], [19.2, 8]] as const) pot(m, x, z, ground(x, z), 1.1);
   // stone walls along the ring road, and a wood stack
-  for (let i = 0; i < 26; i++) { const p = ROADS.home.p[14 + i * 2]; if (p) m.box(1.5, 0.75, 0.6, i % 2 ? C.stone : C.stoneDk, p.x + 3.9, p.y - 0.15, p.z, 0.3 + i * 0.1); }
+  const east = ROADS.ring.p.filter((p, i) => i % 2 === 0 && p.x > 30 && p.z > -17 && p.z < 8);
+  for (let i = 0; i < east.length; i++) { const p = east[i]; if (p) m.box(1.5, 0.75, 0.6, i % 2 ? C.stone : C.stoneDk, p.x + 3.9, p.y - 0.15, p.z, 0.3 + i * 0.1); }
   const poles: [number, number][] = [[-24, 8.6], [-5.2, 10], [5.6, 10], [24.5, 9.4]];
   for (const [x, z] of poles) m.at(x, ground(x, z), z, 0, () => pole(m));
   for (let i = 0; i < poles.length - 1; i++) for (const o of [-0.7, 0.7]) {
@@ -315,7 +316,7 @@ export function buildTown() {
   w('centre', 0.32, () => school(far, farLit));
   w('gate', 0, () => gate(far, farSoft));
   w('stop', 2.31, () => shelter(far));
-  w('view', 0, () => { far.at(-4.4, 0, -3.2, 0.5, () => stupa(far, farSoft, 0.8)); });
+  w('view', 0, () => { far.at(-4.4, 0, -3.2, 0.5, () => farSoft.at(-4.4, 0, -3.2, 0.5, () => stupa(far, farSoft, 0.8))); });
   viewpoint(far);
   const [cx, cz] = AT.centre, cy = ground(cx, cz);
   far.at(cx, cy, cz, 0.32, () => {

@@ -27,7 +27,7 @@ export default function LeaderboardPage() {
   const all = useLoad('all', () => api.standings({ subject: null }), FAILED);
   const one = useLoad(subject ?? undefined, (id) => api.standings({ subject: id }), FAILED);
   const world = useWorld(), top = all.data && onPeaks(all.data);
-  useScene(user && all.status !== 'loading' ? { shot: 'board', guide: user.profile.guide, peaks: [1, 2, 3].map((p) => top?.find((c) => c.place === p)?.rank ?? 0) } : null);
+  useScene(user ? { shot: 'board', guide: user.profile.guide, peaks: top && [1, 2, 3].map((p) => top.find((c) => c.place === p)?.rank ?? 0) } : null); // the view is there before the names are
   if (!user) return null;
   const board = all.data, view = subject ? one : all;
   const name = board?.subjects.find((s) => s.id === subject)?.name;

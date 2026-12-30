@@ -250,8 +250,9 @@ await step('Training Centre', async () => {
   await page.waitForTimeout(1200); await shot(page, '06-centre', true);
   ok('a grade with nothing ready says so', /Not ready yet/.test(await page.locator('.dr', { hasText: 'Grade 12' }).innerText()));
   ok('subjects with nothing ready aren’t links', await page.locator('.sb.is-blank').count() > 0 && await page.locator('a.sb').count() === 1);
-  await page.locator('.dr', { hasText: 'Grade 11' }).click(); await page.waitForTimeout(600); await shot(page, '07-grade11');
-  await page.locator('.dr', { hasText: 'Grade 10' }).click();
+  await page.locator('.dr-sign', { hasText: 'Grade 11' }).click(); await page.waitForTimeout(600); await shot(page, '07-grade11');
+  ok('another door opens on that grade’s shelf', await page.getByRole('heading', { name: 'Grade 11 subjects' }).isVisible());
+  await page.locator('.dr-sign', { hasText: 'Grade 10' }).click();
   await page.locator('a.sb').click();
   await page.locator('a.ch-row').first().waitFor();
   await shot(page, '08-chapters', true);
@@ -411,6 +412,7 @@ await step('the bus to the leaderboard', async () => {
   await page.getByRole('heading', { name: 'Your trekking permit' }).waitFor();
   await page.getByRole('link', { name: 'PiVerse' }).first().click();
   await page.waitForURL('**/piverse'); await page.waitForTimeout(3000);
+  await page.locator('.route-board').waitFor({ state: 'detached', timeout: slow(20000) }); // in 3D the bus drives home as well
   ok('back on the bus, and it stays there', at(page) === '/piverse' && await page.locator(IN3D ? '[data-place=board]' : '.pv.at-valley').count() === 1 && await page.locator('.route-board').count() === 0);
   await page.context().close();
   const still = await open(tashi, { reducedMotion: 'reduce' });

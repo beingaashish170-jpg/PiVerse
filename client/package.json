@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "test": "node --experimental-strip-types src/features/learning/levelParts.check.ts && node --experimental-strip-types src/features/learning/guideTalk.check.ts && node --experimental-strip-types src/features/learning/watch.check.ts && node --experimental-strip-types src/features/learning/leaderboard.check.ts",
+    "test": "node --experimental-strip-types src/features/learning/levelParts.check.ts && node --experimental-strip-types src/features/learning/guideTalk.check.ts && node --experimental-strip-types src/features/learning/watch.check.ts && node --experimental-strip-types src/features/learning/leaderboard.check.ts && node --experimental-strip-types src/world/journey.check.ts && node --experimental-strip-types src/world/film.check.ts",
     "lint": "eslint .",
     "preview": "vite preview"
   },

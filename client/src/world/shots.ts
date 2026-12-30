@@ -4,6 +4,7 @@ import { clamp, lerp } from './kit';
 import { AT, ground } from './land';
 import { DOORS } from './town';
 import type { Mountain } from './peaks';
+import { SUMMIT } from './summit';
 
 /** Where the camera stands on each page, and the light there. */
 export type Mood = 'day' | 'dawn' | 'golden' | 'alpine';
@@ -39,11 +40,11 @@ const SHOTS: Record<Exclude<Shot, 'deck' | 'camp' | 'level' | 'porch' | 'room'>,
   stop: { at: near('stop', 3.6, 2.4, -3.6), yaw: 24, pitch: 8, far: 21, wide: 15, fov: 36, shift: [-0.24, 0.05], mood: 'golden', lit: [38, 0, 40, 26], tall: { shift: [0, -0.33], fov: 50, wide: 15, pitch: 10 } },
   gate: { at: near('gate', 0, 5.4, 0), yaw: 0, pitch: 6, far: 26, wide: 17, fov: 38, shift: [0, -0.06], mood: 'alpine', lit: [3, 6, -64, 26], tall: { fov: 52, wide: 13, shift: [0, -0.16] } },
   mountain: { at: [3, 37, -134], yaw: 0, pitch: 5, far: 128, wide: 66, fov: 35, shift: [0.14, 0.02], mood: 'alpine', lit: [3, 30, -128, 50], tall: { at: [3, 38, -134], fov: 50, wide: 53, shift: [0, 0.05] } },
-  centre: { at: near('centre', 1, 3.6, 3), yaw: 18, pitch: 9, far: 31, wide: 26, fov: 36, shift: [0, -0.12], mood: 'golden', lit: [-38, 8, -44, 24], tall: { fov: 50, wide: 23, shift: [0, -0.27] } },
-  board: { at: [78, 38, -160], yaw: -21, pitch: 2, far: 128, wide: 104, fov: 40, shift: [0, 0.35], mood: 'dawn', lit: [41, 14, -47, 24], tall: { fov: 58, wide: 122, shift: [0, 0.1] } },
+  centre: { at: near('centre', 1, 3.4, 3), yaw: 18, pitch: 8, far: 29, wide: 26, fov: 36, shift: [0, -0.175], mood: 'golden', lit: [-38, 8, -44, 24], tall: { fov: 50, wide: 23, shift: [0, -0.25] } },
+  board: { at: [SUMMIT.x, SUMMIT.y + 3.1, SUMMIT.z], yaw: SUMMIT.yaw, pitch: 3.5, far: 20, wide: 15, fov: 40, shift: [0.13, -0.03], mood: 'dawn', lit: [SUMMIT.x, SUMMIT.y, SUMMIT.z, 15], tall: { fov: 52, wide: 9.6, shift: [0, -0.13] } },
   tea: { at: near('tea', 0.4, 2, 1.6), yaw: 16, pitch: 7, far: 14.5, wide: 9, fov: 36, shift: [0, -0.15], mood: 'golden', lit: VILLAGE, tall: { fov: 50, wide: 8.6, shift: [0, -0.3] } },
-  medals: { at: near('medals', -0.3, 2.5, 0), yaw: -16, pitch: 3, far: 15.5, wide: 7.6, fov: 36, shift: [0, -0.15], mood: 'golden', lit: VILLAGE, tall: { fov: 50, wide: 7.2, shift: [0, -0.24] } },
-  office: { at: near('office', 0.8, 2.5, 3), yaw: 9, pitch: 6, far: 16, wide: 10, fov: 36, shift: [0, -0.15], mood: 'day', lit: VILLAGE, tall: { fov: 50, wide: 9, shift: [0, -0.32] } },
+  medals: { at: near('medals', -0.3, 2.5, 0), yaw: -16, pitch: 3, far: 17.5, wide: 8.6, fov: 36, shift: [0, -0.13], mood: 'golden', lit: VILLAGE, tall: { fov: 50, wide: 7.6, shift: [0, -0.17] } },
+  office: { at: near('office', 0.6, 2.7, 3), yaw: 25, pitch: 5, far: 15.5, wide: 11, fov: 36, shift: [0, -0.18], mood: 'day', lit: VILLAGE, tall: { fov: 50, wide: 9, shift: [0, -0.22] } },
   rest: { at: near('chautari', 0, 3, 0), yaw: 10, pitch: 9, far: 19, wide: 13, fov: 36, shift: [0, -0.18], mood: 'golden', lit: VILLAGE, tall: { fov: 50, wide: 11, shift: [0, -0.28] } },
 };
 

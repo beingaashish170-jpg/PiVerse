@@ -4,15 +4,14 @@ import { board, C, clamp, lerp, M, Mold, noise, reseed, rnd, smooth } from './ki
 import { AT, face, many, peak, pineShape } from './land';
 import { flags, stupa } from './town';
 
-/** The three peaks across the valley from the viewpoint, first place first. The leaders' names stand on them. */
-export const PEAKS = [{ x: 88, z: -176, r: 50, h: 92, s: 3 }, { x: 47, z: -190, r: 42, h: 73, s: 12 }, { x: 124, z: -150, r: 40, h: 62, s: 27 }];
+/** The three peaks across the valley from the viewpoint, first place first. They stand behind the leaders' podium (summit.ts). */
+const PEAKS = [{ x: 88, z: -176, r: 50, h: 92, s: 3 }, { x: 47, z: -190, r: 42, h: 73, s: 12 }, { x: 124, z: -150, r: 40, h: 62, s: 27 }];
 export function buildPeaks() {
   const m = new Mold(0.03);
   for (const p of PEAKS) peak(m, p.x, p.z, -6, p.r, p.h, p.s, '#7F88AC', 0.48);
   const g = m.mesh(); g.receiveShadow = false; g.castShadow = false;
   return g;
 }
-export const summitOf = (i: number) => { const p = PEAKS[i]!; return new Vector3(p.x, p.h - 14, p.z); };
 
 const seedOf = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
 /** What each subject's mountain is made of, so no two climbs look alike. */
@@ -75,7 +74,7 @@ export function buildMountain(subject: string, n: number): Mountain {
   for (let i = 0; i < steps; i++) for (let k = 0; k < 4; k++) { const p = new Vector3().lerpVectors(trail[i]!, trail[i + 1]!, k / 4); if (camps.some((c) => c.distanceTo(p) < 2.7)) continue; st.box(1.15, 0.28, 0.95, (i + k) % 3 ? '#E8D9BC' : '#D6C29C', p.x, p.y - 1.62, p.z, Math.atan2(trail[i + 1]!.x - p.x, trail[i + 1]!.z - p.z) + 0.1 * noise(i, k)); }
   const top = new Vector3(0, base(0, 0), 0);
   const last = trail[steps]!; for (let k = 1; k < 22; k++) { const t = k / 22, x = lerp(last.x, 0, t) + Math.sin(t * 9) * 1.3 * (1 - t), h = lerp(last.y, top.y - 1, t), p = onFace(x, h); st.box(0.8, 0.26, 0.7, '#CFC9DA', p.x, p.y - 1.45, p.z, t); }
-  const sm = new Mold(0.02), ss = new Mold(0.01); sm.at(0, top.y - 3.6, 0, 0, () => stupa(sm, ss, 0.62));
+  const sm = new Mold(0.02), ss = new Mold(0.01); sm.at(0, top.y - 3.6, 0, 0, () => ss.at(0, top.y - 3.6, 0, 0, () => stupa(sm, ss, 0.62)));
   // pines, boulders and snow drifts between the turns of the trail
   reseed(s + 3); const pines = [], rocks = [];
   for (let i = 0; i < 900 && pines.length < 70; i++) {
