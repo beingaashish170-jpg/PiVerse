@@ -1,33 +1,42 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './features/auth';
+import WorldStage from './world/WorldStage';
 import LandingPage from './pages/LandingPage';
-import SignupPage from './pages/auth/SignupPage';
-import LoginPage from './pages/auth/LoginPage';
-import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
-import PiVersePage from './pages/piverse/PiVersePage';
-import MountainPage from './pages/piverse/MountainPage';
-import LeaderboardPage from './pages/piverse/LeaderboardPage';
-import { MedalsPage, OfficePage, TeaShopPage } from './pages/piverse/PlacePages';
-import NotYetPage from './pages/NotYetPage';
-import TrekPage from './pages/piverse/TrekPage';
-import CentrePage from './pages/training/CentrePage';
-import ChapterPage from './pages/training/ChapterPage';
-import SessionPage from './pages/training/SessionPage';
-import SubjectPage from './pages/training/SubjectPage';
-import CampPage from './pages/learn/CampPage';
-import LevelPage from './pages/learn/LevelPage';
-import PreviewPage from './pages/learn/PreviewPage';
+
+// every page but the landing is fetched when it is first opened
+const SignupPage = lazy(() => import('./pages/auth/SignupPage'));
+const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
+const HomePage = lazy(() => import('./pages/piverse/HomePage'));
+const MountainPage = lazy(() => import('./pages/piverse/MountainPage'));
+const LeaderboardPage = lazy(() => import('./pages/piverse/LeaderboardPage'));
+const MedalsPage = lazy(() => import('./pages/piverse/PlacePages').then((m) => ({ default: m.MedalsPage })));
+const OfficePage = lazy(() => import('./pages/piverse/PlacePages').then((m) => ({ default: m.OfficePage })));
+const TeaShopPage = lazy(() => import('./pages/piverse/PlacePages').then((m) => ({ default: m.TeaShopPage })));
+const NotYetPage = lazy(() => import('./pages/NotYetPage'));
+const TrekPage = lazy(() => import('./pages/piverse/TrekPage'));
+const CentrePage = lazy(() => import('./pages/training/CentrePage'));
+const ChapterPage = lazy(() => import('./pages/training/ChapterPage'));
+const SessionPage = lazy(() => import('./pages/training/SessionPage'));
+const SubjectPage = lazy(() => import('./pages/training/SubjectPage'));
+const CampPage = lazy(() => import('./pages/learn/CampPage'));
+const LevelPage = lazy(() => import('./pages/learn/LevelPage'));
+const PreviewPage = lazy(() => import('./pages/learn/PreviewPage'));
 
 /** All routes. Pages that need an account are wrapped in <RequireAuth>. */
 export default function App() {
   return (
+    <>
+    <WorldStage />
+    <Suspense fallback={null}>
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       {/* PiVerse: the square, and the places around it */}
-      <Route path="/piverse" element={<RequireAuth><PiVersePage /></RequireAuth>} />
+      <Route path="/piverse" element={<RequireAuth><HomePage /></RequireAuth>} />
       <Route path="/piverse/tickets" element={<Navigate to="/piverse/trek" replace />} />{/* the old ticket counter: subjects are picked at the gateway now */}
       {/* the two places the driver goes: the mountains, which only test, and the Training Centre, which only teaches */}
       <Route path="/piverse/trek" element={<RequireAuth><TrekPage /></RequireAuth>} />
@@ -54,5 +63,7 @@ export default function App() {
       ))}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
+    </>
   );
 }

@@ -1,6 +1,8 @@
 import { Link, useLocation } from 'react-router-dom';
 import AppShell from '../components/app/AppShell';
 import Icon from '../components/app/Icon';
+import { useAuth } from '../features/auth';
+import { useScene } from '../world/stage';
 
 const NAMES: [RegExp, string][] = [
   [/^\/levels\//, 'Level player'], [/^\/chapters\/[^/]+\/boss/, 'Boss test'], [/^\/chapters\//, 'Level map'],
@@ -11,6 +13,8 @@ const NAMES: [RegExp, string][] = [
 /** Shown for student pages that are planned but not built yet, so every link on Home leads somewhere honest. */
 export default function NotYetPage() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
+  useScene(user ? { shot: 'rest', guide: user.profile.guide } : null);
   const name = NAMES.find(([r]) => r.test(pathname))?.[1] ?? 'This page';
   return (
     <AppShell>

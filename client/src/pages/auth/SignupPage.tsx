@@ -1,6 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import StopScene from '../../components/illustrations/StopScene';
 import { Arrow } from '../../components/landingpage/ui';
 import {
   ApiError, CodeField, authApi, normalizeEmail, useAuth, validateCode, validateEmail, validateName, validatePassword, validatePhone,
@@ -112,7 +111,7 @@ export default function SignupPage() {
   return (
     <AuthShell
       switchTo={{ text: 'Already riding?', label: 'Log in', to: '/login' }}
-      scene={<StopScene progress={progress} rider={d.guide} />}
+      progress={progress} rider={d.guide ?? 'gurung'}
       aside={<TicketPreview d={d} xp={xp} printed={id === 'ticket'} />}
     >
       <RouteProgress step={step} canGo={canGo} onGo={(i) => act({ type: 'go', step: i })} />

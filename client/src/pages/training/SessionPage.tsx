@@ -27,7 +27,7 @@ export default function SessionPage() {
   return (
     <AppShell place={TRAINING_PLACE}>
       <div className={`lp lv tr${dim ? ' is-dim' : ''}`}>
-        <CentreWorld dim={dim} />
+        <CentreWorld shot="room" grade={c?.grade.level} dim={dim} />
         <Link className="lp-back" to={`/piverse/training/chapters/${chapterId}`}><Icon name="chevron" size={18} className="flip" />{c ? `${c.code} ${c.title}` : 'Back to the chapter'}</Link>
         {chapter.status === 'loading' && !c && <p className="lp-wait" role="status">Opening the room…</p>}
         {chapter.status === 'error' && !c && <p className="lp-err" role="alert">{chapter.error} <button type="button" className="btn btn-line sm" onClick={chapter.reload}>Try again</button></p>}

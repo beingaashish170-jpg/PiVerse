@@ -18,7 +18,7 @@ export default function SubjectPage() {
   return (
     <AppShell place={TRAINING_PLACE}>
       <div className="lp tr">
-        <CentreWorld />
+        <CentreWorld shot="porch" grade={data?.grade.level} />
         <Link className="lp-back" to={`/piverse/training${data ? `?grade=${data.grade.level}` : ''}`}><Icon name="chevron" size={18} className="flip" />All subjects</Link>
         {status === 'loading' && !data && <p className="lp-wait" role="status">Opening the book…</p>}
         {status === 'error' && <p className="lp-err" role="alert">{error} <button type="button" className="btn btn-line sm" onClick={reload}>Try again</button></p>}

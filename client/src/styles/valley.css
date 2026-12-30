@@ -1,0 +1,188 @@
+/* The 3D valley behind the app (src/world). The canvas never takes a click: everything you can press is HTML above it. */
+.world { position: fixed; inset: 0; z-index: 0; height: 100lvh; overflow: hidden; pointer-events: none; background: linear-gradient(#7FAAE6 0%, #C9DDF6 48%, #F6DCCB 76%, #B9CC9A 76.2%, #97B878 100%); }
+.world canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .5s var(--ease-out); }
+.world.is-on canvas { opacity: 1; }
+.world-wait { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; background: rgba(255, 255, 255, .9); font: 600 .95rem/1.3 var(--display); transition: opacity .3s; }
+.world-wait i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--night); animation: ww-turn .7s linear infinite; }
+.world.is-on .world-wait { opacity: 0; visibility: hidden; }
+@keyframes ww-turn { to { transform: rotate(1turn); } }
+
+/* ---------- pages above the valley ---------- */
+/* :where, so a page root that is fixed by its own style (the landing, its intro) stays fixed */
+:where(#root > :not(.world)) { position: relative; z-index: 1; }
+.has-world .app { background: none; }
+.has-world body { background: #97B878; }
+/* not quite opaque on purpose: under a fully opaque bar Chrome leaves out the canvas's last 64 px */
+.has-world .topbar { background: rgba(238, 237, 249, .97); backdrop-filter: none; -webkit-backdrop-filter: none; } /* blurring a moving canvas is too dear for a phone */
+.app-fill > .topbar { position: absolute; inset: 0 0 auto; }
+
+/* ---------- signposts pinned to the world ---------- */
+.pin { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; }
+.pin[data-off], .vl:not(.is-list) .pin:not([style]) { visibility: hidden; }
+.pin-a { position: absolute; left: 0; bottom: 0; translate: -50% 0; display: block; padding: 0 0 12px; border: 0; background: none; color: var(--night); text-decoration: none; cursor: pointer; transform-origin: 50% 100%; transition: transform .16s var(--ease-out); -webkit-tap-highlight-color: transparent; }
+.sign { position: relative; display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 6px 14px 6px 11px; border-radius: 14px; background: #fff; box-shadow: 0 10px 22px -12px rgba(13, 15, 26, .7), 0 0 0 1.5px rgba(23, 32, 90, .1); white-space: nowrap; transition: background-color .16s, color .16s; }
+.sign::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 13px; height: 13px; margin-left: -6.5px; rotate: 45deg; background: inherit; border-radius: 0 0 3px 0; }
+.sign .ico { flex: none; color: var(--dusk); }
+.sign-t { display: grid; text-align: left; }
+.sign b { font: 700 1rem/1.1 var(--display); letter-spacing: -.01em; }
+.sign [lang=ne] { font: 600 .84rem/1.25 var(--deva); color: #B3222A; }
+.is-exit .sign { min-height: 40px; }
+.pin-a:active { transform: scale(.96); }
+.pin-a:focus-visible { outline: none; }
+.pin-a:focus-visible .sign { outline: 3px solid var(--glow); outline-offset: 3px; }
+.pin-a.is-told .sign { background: var(--night); color: #fff; }
+.pin-a.is-told .ico, .pin-a.is-told [lang=ne] { color: var(--glow); }
+.pin:has(.is-told, :focus-visible) { z-index: 3; }
+@media (hover: hover) and (pointer: fine) { .pin-a:hover .sign { background: var(--night); color: #fff; } .pin-a:hover .ico, .pin-a:hover [lang=ne] { color: var(--glow); } .pin:hover { z-index: 3; } }
+
+/* ---------- the village ---------- */
+.vl { position: absolute; inset: 0; overflow: hidden; overflow: clip; }
+.vl-signs { transition: opacity .25s var(--ease-out), visibility .25s; }
+.vl.is-riding .vl-signs, .vl.is-counter .vl-signs { opacity: 0; visibility: hidden; }
+/* until the valley is drawn, the places are a plain list: nobody waits for the graphics to get where they are going */
+.vl.is-list .vl-signs { position: absolute; left: 50%; top: 42%; translate: -50% -50%; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: min(640px, 100% - 32px); }
+.vl.is-list .pin { position: static; width: auto; height: auto; transform: none !important; visibility: visible; }
+.vl.is-list .pin-a { position: static; translate: none; padding: 0; }
+.vl.is-list .sign::after { display: none; }
+.vl-talk { position: absolute; z-index: 4; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 12px; width: min(430px, 100% - 32px); pointer-events: none; }
+.vl-talk > * { pointer-events: auto; }
+.vl-face { flex: none; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: transform .16s var(--ease-out); }
+.vl-face .gd-head { width: 62px; height: 62px; }
+.vl-face:active { transform: scale(.95); }
+.vl-face:focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; }
+.vl-talk .pv-say { flex: 1; font-size: 17px; }
+.vl-talk .pv-say:has(.mt-say-x) { padding-right: 40px; }
+.vl-talk .pv-say::after { left: -7px; bottom: 22px; border-radius: 0 0 0 4px; }
+.vl-on { display: inline-flex; max-width: 100%; margin-top: 10px; min-height: 44px; }
+.vl-on span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb-says { font-size: .9rem; line-height: 1.4; color: #D5D8EE; }
+.route-board.is-home { width: auto; text-align: center; margin: 0; }
+@media (max-width: 700px) {
+  .vl .sign { padding: 4px 10px 4px 8px; gap: 6px; min-height: 44px; }
+  .vl .sign b { font-size: .88rem; } .vl .sign [lang=ne] { font-size: .78rem; } .vl .sign .ico { width: 18px; }
+}
+@media (max-width: 700px) and (orientation: portrait) { .vl-talk { left: 16px; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .pin-a, .vl-face, .world canvas, .vl-signs { transition: none; } .world-wait i { animation-duration: 2s; } }
+
+/* ---------- a page's paper, over the scene ---------- */
+.sheet-room { padding-top: var(--peek); }
+.sheet { box-sizing: border-box; width: min(1040px, 100%); min-height: calc(100svh - 64px - var(--peek)); margin-inline: auto; padding: 26px clamp(18px, 4vw, 44px) 56px; border-radius: 28px 28px 0 0; background: var(--snow); box-shadow: 0 -18px 50px -26px rgba(13, 15, 26, .6); animation: sheet-up .5s var(--ease-out) both; }
+@keyframes sheet-up { from { transform: translateY(48px); opacity: 0; } }
+.has-world .app-main { padding-bottom: 0; }
+.has-world .place-page { animation: none; } /* one entrance per page: the sheet */
+.sheet.pp { max-width: none; padding-top: 26px; align-content: start; }
+.sheet .pp-head { grid-template-columns: 1fr; }
+@media (min-width: 960px) {
+  .sheet-room.is-side { padding: 28px var(--side) 0; }
+  .sheet-room.is-side .sheet { width: min(620px, 50vw); min-height: calc(100svh - 92px); margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+
+/* ---------- medals and the office ---------- */
+.win b [lang=ne] { font: 600 .84rem var(--deva); color: #B3222A; margin-left: 4px; }
+.win-bar { grid-column: 2; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.win-bar progress { flex: 1; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--line); accent-color: var(--dusk); appearance: none; -webkit-appearance: none; }
+.win-bar progress::-webkit-progress-bar { background: var(--line); } .win-bar progress::-webkit-progress-value { background: var(--dusk); } .win-bar progress::-moz-progress-bar { background: var(--dusk); }
+.win.is-new { background: #FFF6E2; animation: win-new .6s var(--ease-out) .5s both; }
+@keyframes win-new { from { transform: scale(.94); opacity: .4; } }
+.stamp { overflow: hidden; } .stamp .smark { width: 24px; height: 24px; } .stamp b { font-size: .84rem; line-height: 1.12; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.om-prog { display: grid; gap: 18px; }
+@media (min-width: 760px) { .om-prog { grid-template-columns: 1fr 280px; } .om-prog > h2 { grid-column: 1 / -1; } }
+.om-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 0; align-content: start; }
+.om-nums div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.om-nums dt { font-size: .84rem; line-height: 1.3; color: var(--quiet); }
+.om-nums dd { margin: 0; font: 700 clamp(1.4rem, 3vw, 1.9rem)/1.1 var(--display); letter-spacing: -.02em; }
+.om-h3 { font: 600 .95rem var(--display); }
+.om-days { list-style: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 10px 0 0; padding: 0; }
+.om-days li { position: relative; height: 26px; border-radius: 6px; background: #E4E3F3; }
+.om-days [data-n="1"] { background: #A9BDEB; } .om-days [data-n="2"] { background: #6277C8; } .om-days [data-n="3"] { background: var(--night); }
+.om-days li:focus-visible { outline: 3px solid var(--glow); outline-offset: 1px; }
+.om-days li:is(:hover, :focus-visible)::after { content: attr(data-tip); position: absolute; z-index: 3; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; width: max-content; max-width: 200px; padding: 6px 10px; border-radius: 8px; background: var(--night); color: #fff; font: 600 .8rem/1.3 var(--display); text-align: center; pointer-events: none; }
+.om-days li:nth-child(7n+1)::after, .om-days li:nth-child(7n+2)::after { left: 0; translate: none; } .om-days li:nth-child(7n)::after, .om-days li:nth-child(7n+6)::after { left: auto; right: 0; translate: none; }
+.om-key { font-size: .88rem; }
+.om-pref { display: grid; gap: 8px; margin: 10px 0 16px; padding: 0; border: 0; }
+.om-pref legend { margin-bottom: 8px; color: var(--quiet); }
+.om-pref label { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--line); cursor: pointer; }
+.om-pref label:has(:checked) { box-shadow: inset 0 0 0 2px var(--dusk); }
+.om-pref input { width: 20px; height: 20px; accent-color: var(--dusk); }
+.om-pref span { display: grid; font-size: .9rem; line-height: 1.35; color: var(--quiet); } .om-pref b { font: 700 1rem var(--display); color: var(--night); }
+@media (min-width: 760px) { .om-pref { grid-template-columns: repeat(3, 1fr); } .om-pref legend { grid-column: 1 / -1; } }
+
+/* ---------- sign up, log in: the bus stop ---------- */
+.auth.in-world, .in-world .auth-art { background: none; }
+.in-world .auth-main { background: var(--snow); border-radius: 28px 28px 0 0; box-shadow: 0 -18px 50px -26px rgba(13, 15, 26, .6); }
+@media (max-width: 959px) { .in-world .auth-art { min-height: 40svh; } }
+@media (min-width: 960px) { .in-world .auth-main { border-radius: 34px 0 0 34px; box-shadow: -18px 0 60px -30px rgba(13, 15, 26, .7); } }
+@media (max-height: 520px) { .vl-talk { width: 300px; left: auto; } .vl-talk .pv-say { font-size: 15px; padding-block: 10px; } .vl-face .gd-head { width: 46px; height: 46px; } }
+
+/* ---------- the learning pages: their content on paper, the scene above it (or beside it) ---------- */
+.has-world .lp { box-sizing: border-box; width: min(1120px, 100%); min-height: calc(100svh - 64px - 42svh); margin-top: 42svh; padding: 22px clamp(16px, 4vw, 44px) 56px; border-radius: 28px 28px 0 0; background: var(--snow); box-shadow: 0 -18px 50px -26px rgba(13, 15, 26, .6); animation: sheet-up .5s var(--ease-out) both; }
+.has-world .lp.lv { width: min(920px, 100%); margin-top: 36svh; }
+.has-world .lp.is-centre { margin-top: 50svh; }
+.has-world .notyet { width: min(620px, 100% - 32px); margin: 46svh auto 40px; padding: 28px 24px; border-radius: 28px; background: var(--snow); box-shadow: 0 18px 50px -26px rgba(13, 15, 26, .6); }
+@media (min-width: 960px) { .has-world .lp.cp { width: min(640px, 52vw); min-height: calc(100svh - 92px); margin: 28px 0 28px var(--side); border-radius: 28px; } }
+/* the guide stands in the valley: on the paper only their words stay */
+.has-world :is(.tr-guide, .ls-guide) .gd { display: none; }
+.has-world .ls { background: none; min-height: 0; }
+.has-world .ls-me { position: static; min-height: 44px; padding: 0; width: auto; height: auto; }
+.has-world .ls-me.is-still { display: none; }
+.has-world .ls-me-tag { position: static; transform: none; translate: none; }
+/* a first arrival: the name of the place over the flight there */
+.has-world .li { background: linear-gradient(rgba(13, 15, 26, .1), rgba(13, 15, 26, .62)); } .has-world .li-stage { display: none; }
+.has-world .li::backdrop { background: none; }
+.has-world body:has(.li[open]:not(.is-out)) .lp { opacity: 0; animation: none; }
+
+/* ---------- the gateway, the mountain, the peaks ---------- */
+.gt.in-valley, .mt.in-valley, .ldr.in-valley { background: none; }
+.mt-pins { position: absolute; inset: 0; }
+.cpin { padding: 0 0 9px; }
+.cpin-n { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; height: 30px; padding: 0 9px; border-radius: 10px; background: #fff; color: var(--night); font: 700 .95rem/1 var(--display); font-variant-numeric: tabular-nums; box-shadow: 0 8px 16px -9px rgba(13, 15, 26, .8), 0 0 0 1.5px rgba(23, 32, 90, .1); }
+.cpin-n::before { content: ""; position: absolute; inset: -9px -4px; } /* a thumb-sized target round a small plate */
+.cpin-n::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 9px; height: 9px; margin-left: -4.5px; rotate: 45deg; background: inherit; }
+.cpin.is-done .cpin-n { background: #E4F4EA; } .cpin.is-done .ico { color: var(--ok); }
+.cpin.is-locked .cpin-n { background: #E4E2EE; color: #55597A; }
+.cpin.is-current .cpin-n { height: 38px; padding: 0 14px; font-size: 1.15rem; background: var(--glow); }
+.cpin-t { position: absolute; left: 50%; bottom: calc(100% + 2px); translate: -50% 0; width: max-content; max-width: 220px; padding: 5px 11px; border-radius: 9px; background: var(--night); color: #fff; font: 600 .88rem/1.25 var(--display); text-align: center; opacity: 0; visibility: hidden; transition: opacity .16s var(--ease-out), visibility .16s; pointer-events: none; }
+.cpin:is(:focus-visible, .is-on) .cpin-t { opacity: 1; visibility: visible; }
+@media (hover: hover) and (pointer: fine) { .cpin:hover .cpin-t { opacity: 1; visibility: visible; } }
+.cpin:focus-visible .cpin-n { outline: 3px solid var(--night); outline-offset: 2px; }
+.pin:has(.cpin.is-current) { z-index: 3; } .pin:has(.cpin:is(:hover, .is-on, :focus-visible)) { z-index: 4; }
+.mt-face { position: absolute; z-index: 4; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); }
+.mt-say.in-valley { left: 16px; right: auto; bottom: 16px; width: min(430px, 100% - 32px); }
+.mt-say.in-valley::after { display: none; }
+.in-valley .mt-card { left: 16px; right: auto; top: auto; bottom: 16px; translate: none; transform: none; width: min(380px, 100% - 32px); }
+.in-valley .mt-card::after, .in-valley .mt-card::before { display: none; }
+
+.ws { height: 62svh; }
+.ws-tops .ldr-told { display: block; min-height: 0; padding: 0; color: var(--night); }
+.ws-tops .ldr-rank { color: var(--quiet); } .ws-tops .ldr-lv { color: var(--quiet); } .ws-tops .ldr-avg { font-size: 1.4rem; } .ws-tops .ldr-name { font-size: 1rem; }
+.ws-tops .ldr-face { width: 46px; height: 46px; }
+.ws-intro { padding: 18px var(--side) 0; text-align: center; color: var(--night); }
+.ws-intro h1 { font: 700 clamp(1.7rem, 4.4vw, 3rem)/1.05 var(--display); letter-spacing: -.035em; }
+.ws-intro p { margin-top: 6px; font-weight: 600; }
+.ws-tops { position: fixed; inset: 0; z-index: 0; display: block; width: auto; margin: 0; padding: 0; } /* fixed like the canvas: the page slides up over the peaks and their names */
+.ws-tops > .ldr-top { position: absolute; display: block; width: 0; height: 0; margin: 0; padding: 0; }
+.ws-card { position: absolute; left: 0; bottom: 14px; translate: -50% 0; display: grid; justify-items: center; gap: 2px; width: max-content; max-width: 190px; padding: 10px 14px; border-radius: 16px; background: #fff; text-align: center; box-shadow: 0 14px 28px -16px rgba(13, 15, 26, .8); }
+.ws-card::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 13px; height: 13px; margin-left: -6.5px; rotate: 45deg; background: inherit; }
+.ws-tops .is-1 .ws-card { background: #FFF3D6; }
+.ws-tops .ldr-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.in-valley .ldr-camp { position: relative; z-index: 1; box-sizing: border-box; width: min(1240px, 100%); margin-top: 0; padding: 30px clamp(16px, 4vw, 40px) 56px; border-radius: 28px 28px 0 0; background: var(--snow); box-shadow: 0 -18px 50px -26px rgba(13, 15, 26, .6); }
+@media (max-width: 700px) { .ws { height: 58svh; } .ws-card { max-width: 116px; padding: 7px 9px; } .ws-card .ldr-lv { display: none; } }
+@media (prefers-reduced-motion: reduce) { .has-world .lp { animation: none; } .cpin-t { transition: none; } }
+
+/* ---------- the landing ---------- */
+.dk.in-valley, .in-valley .dk-slide { background: none; }
+.in-valley .dk-slide::before, .in-valley .dk-slide::after { display: none; }
+.in-valley .dk-slide[data-fly] { box-shadow: none; }
+/* the words stand on paper; what the valley shows for real (the mountain, the students) is not drawn a second time */
+.in-valley :is(.dawn-copy, .uni-left, .climb-copy, .bu-copy, .sum-col) { box-sizing: border-box; padding: clamp(16px, 2.4vw, 30px); border-radius: 26px; background: rgba(238, 237, 249, .95); box-shadow: 0 24px 60px -30px rgba(13, 15, 26, .75); }
+.in-valley :is(.ex-copy, .ex-sky) { box-sizing: border-box; padding: clamp(16px, 2.4vw, 30px); border-radius: 26px; background: rgba(23, 32, 90, .95); box-shadow: 0 24px 60px -30px rgba(13, 15, 26, .75); }
+.in-valley :is(.dawn-drift, .dawn-emblem, .dawn-map, .climb-mtn, .ex-watch, .sum-crew, .sum-rays) { display: none; }
+@media (max-width: 700px) { .ws-intro p { display: none; } }
+.in-valley .uni-left { margin-left: -14px; padding-inline: 14px; }
+.in-world .auth-top a { padding: 6px 14px 6px 8px; border-radius: 14px; background: var(--snow); }
+@media (min-width: 701px) { .ws { height: 66svh; } .ws-intro { text-align: left; max-width: 520px; } }
+@media (max-width: 959px) { .in-valley .dk-pane.ex > :is(.ex-copy, .ex-sky) { background: none; box-shadow: none; padding: 0; } .in-valley .dk-pane.ex { box-sizing: border-box; height: max-content; margin-block: auto; padding: 16px; border-radius: 26px; background: rgba(23, 32, 90, .95); } }
+.has-world:has(.tr.is-dim) .world { background: var(--night); } /* what shows through when a video dims the valley */
+.has-world .tr.is-dim .lp-back { color: inherit; }
+@media (max-width: 480px) { .vl:not(.is-list) .pin-a .ico { display: none; } } /* six signs fit side by side without their pictures */

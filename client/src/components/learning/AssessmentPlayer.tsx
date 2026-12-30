@@ -25,12 +25,14 @@ type Props = {
   finish: (answers: Record<string, Answer>) => Promise<Completed>;
   /** What to offer once the level is marked (next level, back to the camp…). */
   after: (done: Completed) => ReactNode;
+  /** how far through the questions the student is, 0 to 1: the guide climbs with them in the 3D valley */
+  onClimb?: (p: number) => void;
   /** In the student app (not the editor's preview): the arrival the first time, and the celebration on passing. */
   live?: { id: string; camp: string; next: { code: string; title: string } | null };
 };
 
 /** A level on the mountain: its questions on the bridge, the result, and the way on. Learning happens in the Training Centre. */
-export default function AssessmentPlayer({ head, guide, name, questions, final, asks, attempt, save, check, finish, after, live }: Props) {
+export default function AssessmentPlayer({ head, guide, name, questions, final, asks, attempt, save, check, finish, after, onClimb, live }: Props) {
   const [done, setDone] = useState<Completed | null>(null);
   const [party, setParty] = useState(false);
   const facts: Facts = { code: head.code, final, questions: asks.questions, marks: asks.marks, passMark: asks.passPercent, difficulty: asks.difficulty, xp: asks.xp };
@@ -51,7 +53,7 @@ export default function AssessmentPlayer({ head, guide, name, questions, final, 
       <LevelScene guide={guide} title={head.title} code={head.code} sub={head.sub} greeting={greeting(name || null, facts)} facts={facts} high={final}>
         <AssessmentFacts a={asks} />
       </LevelScene>
-      <QuizRunner guide={guide} line={bridgeLine(facts)} questions={questions} mode={final ? 'exam' : 'practice'} passMark={asks.passPercent} attempt={attempt} save={save} check={check} finish={finishNow} after={after} />
+      <QuizRunner guide={guide} line={bridgeLine(facts)} questions={questions} mode={final ? 'exam' : 'practice'} passMark={asks.passPercent} attempt={attempt} save={save} check={check} finish={finishNow} after={after} onClimb={onClimb} />
       {party && done && live && <Celebrate guide={guide} done={done} final={final} camp={live.camp} next={live.next} actions={after(done)} onClose={() => {
         setParty(false);
         requestAnimationFrame(() => { if (document.activeElement === document.body) document.querySelector<HTMLElement>('.qz-res')?.focus(); });

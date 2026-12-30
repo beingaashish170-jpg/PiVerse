@@ -26,6 +26,7 @@ type Props = {
   finish: (answers: Record<string, Answer>) => Promise<Completed>;
   /** What to offer once the level is finished (next level, back to the camp…). */
   after: (done: Completed) => ReactNode;
+  onClimb?: (p: number) => void;
 };
 
 const LETTERS = 'ABCDEFGH';
@@ -33,7 +34,7 @@ const LETTERS = 'ABCDEFGH';
 const SPARKS = [[-80, 34], [-38, 42], [0, 38], [40, 44], [82, 34], [-120, 26], [120, 28], [180, 22]] as const;
 
 /** A level's questions, one at a time, with a moment for each answer. */
-export default function QuizRunner({ guide, line, questions, mode, passMark, attempt = {}, save, check, finish, after }: Props) {
+export default function QuizRunner({ guide, line, questions, mode, passMark, attempt = {}, save, check, finish, after, onClimb }: Props) {
   const exam = mode === 'exam';
   const n = questions.length;
   const resuming = questions.some((q) => attempt[q.id]);
@@ -50,6 +51,8 @@ export default function QuizRunner({ guide, line, questions, mode, passMark, att
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Completed | null>(null);
   const [said, setSaid] = useState<{ id: string; right: boolean } | null>(null); // the guide's reaction to the answer just checked
+  const climbed = done ? (done.passed ? 1 : 0.95) : Math.min(at / Math.max(1, n), 0.95); // only a pass reaches the camp
+  useEffect(() => { onClimb?.(climbed); }, [climbed, onClimb]);
   const head = useRef<HTMLDivElement>(null);
   const first = useRef(true);
 

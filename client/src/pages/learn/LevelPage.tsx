@@ -6,6 +6,7 @@ import AssessmentPlayer from '../../components/learning/AssessmentPlayer';
 import { useAuth } from '../../features/auth';
 import { ApiError } from '../../features/auth/types';
 import { learn, type Completed, type LevelView } from '../../features/learning/content';
+import { useScene, useWorld, type CampMark } from '../../world/stage';
 
 /** Each level starts fresh, including when "Next" moves to the following one. */
 export default function LevelRoute() {
@@ -23,17 +24,23 @@ function LevelPage() {
 
   // a final level's "next" is the next camp, which the level itself doesn't know: it comes from the mountain's outline
   const [nextCamp, setNextCamp] = useState<{ code: string; title: string } | null>(null);
+  // which camp of the 3D mountain this is, and how far up its path the student has come
+  const world = useWorld();
+  const [where, setWhere] = useState<{ camps: CampMark[]; camp: number } | null>(null);
+  const [climbed, setClimbed] = useState(0);
+  useScene(level && user && where ? { shot: 'level', guide: user.profile.guide, subject, ...where, climbed } : null);
   useEffect(() => {
-    if (!level?.final) return;
+    if (!level || !(level.final || world)) return;
     let on = true;
     learn.course(subject).then((c) => {
       const camps = c.units.flatMap((u) => u.chapters);
       const i = camps.findIndex((ch) => ch.id === level.chapter.id);
       const n = i >= 0 ? camps[i + 1] : undefined;
-      if (on && n) setNextCamp({ code: `Camp ${n.code}`, title: n.title });
+      if (on && i >= 0) setWhere({ camps: camps.map((ch): CampMark => ch.status), camp: i });
+      if (on && n && level.final) setNextCamp({ code: `Camp ${n.code}`, title: n.title });
     }, () => undefined); // without it the celebration simply doesn't name the next camp
     return () => { on = false; };
-  }, [level, subject]);
+  }, [level, subject, world]);
 
   useEffect(() => {
     let live = true;
@@ -75,7 +82,7 @@ function LevelPage() {
           head={{ code: level.code, title: level.title, sub: <>{level.final ? `The final level of camp ${level.chapter.code}.` : `${level.subject.name} · Camp ${level.chapter.code}, ${level.chapter.title}`}
             {level.progress?.passed && ` Passed before: best score ${level.progress.percent}%.`}</> }}
           save={level.final ? (q, a) => learn.save(levelId, q, a) : undefined}
-          check={(q, a) => learn.check(levelId, q, a)} finish={(answers) => learn.complete(levelId, answers)} after={after}
+          check={(q, a) => learn.check(levelId, q, a)} finish={(answers) => learn.complete(levelId, answers)} onClimb={setClimbed} after={after}
           live={{ id: level.id, camp: level.chapter.code, next: level.final ? nextCamp : level.next }} />
       </div>
     </AppShell>

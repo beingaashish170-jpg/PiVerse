@@ -5,7 +5,8 @@
  *   npm i --no-save playwright && npx playwright install chromium     (and ffmpeg on the PATH, for a test video)
  *   E2E_DB_URL=postgresql://piverse_app:PASS@localhost:5432/piverse_e2e node e2e/journeys.mjs
  * Use a throwaway database: the test signs people up and publishes made-up lessons. Raise RATE_LIMIT_AUTH and
- * RATE_LIMIT_SENSITIVE on that server. E2E_SHOTS=dir keeps screenshots.
+ * RATE_LIMIT_SENSITIVE on that server. E2E_SHOTS=dir keeps screenshots. E2E_WORLD=3d walks the same journeys through the
+ * 3D valley (a browser without a graphics chip gets the light pages otherwise); drawn by the processor, it is slow.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -20,6 +21,8 @@ const API = process.env.E2E_API ?? 'http://localhost:4000';
 const DB = process.env.E2E_DB_URL;
 const SERVER = join(import.meta.dirname, '../server');
 const SHOTS = process.env.E2E_SHOTS;
+const IN3D = process.env.E2E_WORLD === '3d';
+const slow = (ms) => (IN3D ? ms * 4 : ms);
 if (!DB || !/e2e|test/.test(DB)) throw new Error('E2E_DB_URL must name a throwaway database (its name contains e2e or test).');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -117,12 +120,13 @@ await write(interest, 'concepts', { blocks: [{ id: 'i1', type: 'text', text: 'In
 ok('editors can’t publish, reviewers can’t write', (await editor.call('POST', `/admin/training/${sets}/concepts/publish`, { published: true })).status === 403 && (await reviewer.call('POST', `/admin/training/${sets}/videos`, { title: 'x', url: 'https://youtu.be/dQw4w9WgXcQ' })).status === 403);
 
 // ---- students
-const browser = await chromium.launch();
+const browser = await chromium.launch(IN3D ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {});
 const errors = [];
 const open = async (who, opts = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, storageState: await who.ctx.storageState(), ...opts });
   await ctx.route(/youtube|ytimg/, (r) => r.abort()); // no network in the test: its player is covered by the button
-  ctx.setDefaultTimeout(8000);
+  if (IN3D) await ctx.addInitScript(() => localStorage.setItem('piverse:world', '3d'));
+  ctx.setDefaultTimeout(IN3D ? 25000 : 8000);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errors.push(m.text()); });
@@ -154,12 +158,12 @@ const trek = step('Direct Trek', async () => {
   await page.waitForTimeout(600);
   await callDriver(page);
   await page.locator('.db.is-trek').press('Enter');
-  await page.locator('.ride-skip').click({ timeout: 6000 });
+  await page.locator('.ride-skip').click({ timeout: slow(6000) });
   await page.waitForURL('**/piverse/trek');
   await page.locator('.tk').first().waitFor(); await page.waitForTimeout(1200);
   await shot(page, '20-gateway');
   await page.getByRole('button', { name: /Math/i }).press('Enter');
-  await page.waitForURL('**/piverse/climb/maths', { timeout: 6000 });
+  await page.waitForURL('**/piverse/climb/maths', { timeout: slow(6000) });
   await page.waitForTimeout(3500); await shot(page, '21-mountain');
   await page.goto(`${APP}/piverse/climb/maths/camp/${sets}`);
   await page.locator('.cp-row').first().waitFor(); await page.waitForTimeout(1200);
@@ -167,7 +171,7 @@ const trek = step('Direct Trek', async () => {
   const row = await page.locator('.cp-row').first().innerText();
   ok('a level shows what it asks', /Easy/.test(row) && /5 questions/.test(row) && /20 XP/.test(row), row);
   ok('later levels are locked', await page.locator('a.cp-row').count() === 1);
-  const learn = await page.goto(`${APP}/piverse/climb/maths/level/${topics[1]}`).then(() => page.getByRole('alert').first().waitFor({ timeout: 5000 }).then(() => true, () => false));
+  const learn = await page.goto(`${APP}/piverse/climb/maths/level/${topics[1]}`).then(() => page.getByRole('alert').first().waitFor({ timeout: slow(5000) }).then(() => true, () => false));
   ok('a locked level can’t be opened by its address', learn);
   await page.goto(`${APP}/piverse/climb/maths/level/${topics[0]}`);
   await page.locator('.qz-card').waitFor();
@@ -186,13 +190,13 @@ const trek = step('Direct Trek', async () => {
   ok('a passed level gives its XP', /\+20 XP/.test(await page.locator('.cb-card').innerText()), await page.locator('.cb-card').innerText());
   await page.locator('.cb-card').getByRole('button', { name: /^Next:/ }).click();
   await page.waitForURL(`**/level/${topics[1]}`);
-  ok('the next level opens', await page.locator('.qz-card').waitFor({ timeout: 6000 }).then(() => true, () => false));
+  ok('the next level opens', await page.locator('.qz-card').waitFor({ timeout: slow(6000) }).then(() => true, () => false));
   // leave halfway and come back
   await page.waitForTimeout(2500);
   const act = page.locator('.qz-card .qz-acts .btn').first();
   await page.locator('.qz-opt').first().click(); await act.click(); await page.locator('.qz-r').waitFor();
   await page.reload();
-  await page.getByText(/Question 2 of 3/).first().waitFor({ timeout: 6000 }).then(() => ok('an attempt carries on after leaving', true), () => ok('an attempt carries on after leaving', false));
+  await page.getByText(/Question 2 of 3/).first().waitFor({ timeout: slow(6000) }).then(() => ok('an attempt carries on after leaving', true), () => ok('an attempt carries on after leaving', false));
   // a second pass gives nothing more
   const again = await tashi.must('POST', `/learn/levels/${topics[0]}/complete`, { answers: { a: 0, b: [0, 2], c: true, d: '8' } });
   ok('XP is given once', again.xpAwarded === 0 && again.xp === 20, JSON.stringify(again));
@@ -220,22 +224,22 @@ await step('bus to the Training Centre', async () => {
   await shot(page, '01-bus');
   await callDriver(page);
   const boards = page.getByRole('dialog', { name: /where would you like to go/i });
-  await boards.waitFor({ timeout: 8000 });
+  await boards.waitFor({ timeout: slow(8000) });
   ok('the driver asks where to go', await boards.getByText('Where would you like to go today?').isVisible());
   ok('exactly two destinations', await boards.locator('.db').count() === 2);
   await page.waitForTimeout(1000);
   await shot(page, '02-boards');
   ok('the first board has focus', await page.evaluate(() => document.activeElement?.classList.contains('is-trek')));
   await page.keyboard.press('Escape');
-  await boards.waitFor({ state: 'detached', timeout: 8000 });
+  await boards.waitFor({ state: 'detached', timeout: slow(8000) });
   ok('Escape goes back to the seat', true);
   await page.waitForTimeout(1800); // the walk back down the aisle
   await callDriver(page);
   await boards.locator('.is-training').press('Enter');
   await page.waitForTimeout(450); await shot(page, '03-picked');
-  await page.locator('.route-board').waitFor({ timeout: 6000 });
+  await page.locator('.route-board').waitFor({ timeout: slow(6000) });
   await page.waitForTimeout(1800); await shot(page, '04-ride');
-  await page.waitForURL('**/piverse/training', { timeout: 12000 });
+  await page.waitForURL('**/piverse/training', { timeout: slow(12000) });
   await page.waitForTimeout(450); await shot(page, '05-doors');
   ok('the bus stops at the Training Centre', true);
 });
@@ -265,19 +269,19 @@ await step('videos', async () => {
   await page.locator('.lx-poster').click();
   await page.waitForTimeout(4000); await shot(page, '11-playing');
   await page.locator('video').evaluate((v) => v.pause());
-  await page.getByText(/\d+% watched/).first().waitFor({ timeout: 5000 });
+  await page.getByText(/\d+% watched/).first().waitFor({ timeout: slow(5000) });
   const part = Number(psql(`select max(position) from video_progress p join users u on u.id = p.user_id where u.email like 'pema-${run}%'`));
   ok('the place is kept on the server', part >= 2, `position ${part}`);
   await page.reload();
-  ok('carries on where they left it', await page.getByText(/Carry on from 0:0[2-9]/).isVisible().catch(() => false) || await page.getByText(/Carry on from/).waitFor({ timeout: 4000 }).then(() => true, () => false));
+  ok('carries on where they left it', await page.getByText(/Carry on from 0:0[2-9]/).isVisible().catch(() => false) || await page.getByText(/Carry on from/).waitFor({ timeout: slow(4000) }).then(() => true, () => false));
   await page.locator('.lx-poster').click();
-  await page.waitForFunction(() => document.querySelector('video')?.ended, null, { timeout: 20000 });
-  await page.locator('.vr-cap .is-done').waitFor({ timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('video')?.ended, null, { timeout: slow(20000) });
+  await page.locator('.vr-cap .is-done').waitFor({ timeout: slow(5000) });
   ok('watching it through marks it watched', true);
   await page.getByRole('button', { name: 'Next video' }).click();
   ok('a linked video isn’t done just by opening', await page.locator('.vr-cap .is-done').count() === 0);
   await page.getByRole('button', { name: /I’ve watched this video/ }).click();
-  await page.getByRole('link', { name: /Next: Concepts/ }).waitFor({ timeout: 5000 });
+  await page.getByRole('link', { name: /Next: Concepts/ }).waitFor({ timeout: slow(5000) });
   await shot(page, '12-videos-done');
   ok('all videos watched opens Concepts', true);
   await page.getByRole('link', { name: /Next: Concepts/ }).click();
@@ -296,13 +300,13 @@ await step('concepts and techniques', async () => {
   await page.waitForTimeout(1200); await shot(page, '15-prepared', true);
   ok('the chapter is prepared', psql(`select count(*) from chapter_preparation p join users u on u.id = p.user_id where u.email like 'pema-${run}%' and p.prepared_at is not null`) === '1');
   await page.locator('a.rm', { hasText: 'Concepts' }).click();
-  ok('finished rooms open again', await page.getByText('Finished', { exact: true }).last().waitFor({ timeout: 5000 }).then(() => true, () => false));
+  ok('finished rooms open again', await page.getByText('Finished', { exact: true }).last().waitFor({ timeout: slow(5000) }).then(() => true, () => false));
   ok('training changes nothing on the mountain', psql(`select count(*) from xp_awards a join users u on u.id = a.user_id where u.email like 'pema-${run}%'`) === '0');
   await page.goto(`${APP}/piverse/training/chapters/${interest}`);
   await page.getByText('Being set up').first().waitFor();
   await shot(page, '16-one-room', true);
   await page.goto(`${APP}/piverse/training/chapters/${growth || interest}`);
-  if (growth) ok('an empty chapter says so', await page.getByRole('alert').waitFor({ timeout: 5000 }).then(() => true, () => false));
+  if (growth) ok('an empty chapter says so', await page.getByRole('alert').waitFor({ timeout: slow(5000) }).then(() => true, () => false));
   await shot(page, '17-empty-chapter');
 });
 
@@ -328,14 +332,14 @@ step('slow and failing networks', async () => {
   const s = await open(pema);
   await s.route(`${API}/learn/training**`, async (r) => { await new Promise((f) => setTimeout(f, 1500)); await r.continue().catch(() => undefined); });
   await s.goto(`${APP}/piverse/training`);
-  ok('says it is loading', await s.getByRole('status').filter({ hasText: 'Opening the Training Centre' }).waitFor({ timeout: 3000 }).then(() => true, () => false));
+  ok('says it is loading', await s.getByRole('status').filter({ hasText: 'Opening the Training Centre' }).waitFor({ timeout: slow(3000) }).then(() => true, () => false));
   await s.unrouteAll({ behavior: 'ignoreErrors' });
   await s.route(`${API}/learn/training`, (r) => r.abort());
   await s.goto(`${APP}/piverse/training`);
   await s.getByRole('alert').waitFor(); await shot(s, '30-error');
   await s.unroute(`${API}/learn/training`);
   await s.getByRole('button', { name: 'Try again' }).click();
-  ok('an error can be tried again', await s.getByRole('radio').first().waitFor({ state: 'attached', timeout: 5000 }).then(() => true, () => false));
+  ok('an error can be tried again', await s.getByRole('radio').first().waitFor({ state: 'attached', timeout: slow(5000) }).then(() => true, () => false));
   await s.context().close();
 }),
 
@@ -349,12 +353,12 @@ step('the admin panel', async () => {
   await a.getByRole('heading', { name: 'A new video' }).last().waitFor();
   ok('a new video is a draft students can’t see', (await pema.must('GET', `/learn/training/chapters/${sets}/videos`)).videos.length === 2);
   await a.locator('.video-row').first().getByRole('button', { name: 'Preview' }).click();
-  ok('a video can be previewed', await a.frameLocator('.video-preview iframe').locator('.vr-h').waitFor({ timeout: 15000 }).then(() => true, () => false));
+  ok('a video can be previewed', await a.frameLocator('.video-preview iframe').locator('.vr-h').waitFor({ timeout: slow(15000) }).then(() => true, () => false));
   for (const [k, url, sel] of [['41-admin-concepts', `/curriculum/chapters/${sets}/concepts`, '.lv-def'], ['42-admin-techniques', `/curriculum/chapters/${sets}/techniques`, '.tq-one'], ['43-admin-level', `/curriculum/levels/${topics[0]}`, '.qz-card']]) {
     await a.goto(ADMIN + url); await a.waitForTimeout(1200);
     const frame = a.locator('iframe').first();
     if (!await frame.count()) await a.getByRole('button', { name: /preview/i }).or(a.getByRole('tab', { name: /preview/i })).first().click();
-    ok(`${k.slice(3)}: live preview`, await a.frameLocator('iframe').first().locator(sel).first().waitFor({ timeout: 15000 }).then(() => true, () => false));
+    ok(`${k.slice(3)}: live preview`, await a.frameLocator('iframe').first().locator(sel).first().waitFor({ timeout: slow(15000) }).then(() => true, () => false));
     await a.waitForTimeout(500); await shot(a, k, true);
   }
   ok('no lesson blocks can be added to a level', !/Definition|Worked example|Heading/.test(await a.locator('main').innerText()));
@@ -379,7 +383,7 @@ await step('leaderboard', async () => {
   ok('the permit says what a peak still takes', /1 more level and you can hold a peak/.test(await page.locator('.ldr-permit').innerText()));
   ok('nobody else’s email is sent', !JSON.stringify(entries).includes('@'));
   await page.locator('.tl-subs').getByText('Mathematics').click();
-  ok('one subject ranks on its own', await page.getByRole('heading', { name: 'Mathematics' }).waitFor({ timeout: 5000 }).then(() => true, () => false));
+  ok('one subject ranks on its own', await page.getByRole('heading', { name: 'Mathematics' }).waitFor({ timeout: slow(5000) }).then(() => true, () => false));
   ok('nothing runs off a phone', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await shot(page, '50-leaderboard', true);
   await page.context().close();
@@ -397,21 +401,22 @@ await step('the bus to the leaderboard', async () => {
   ok('Escape before the bus leaves stays on it', at(page) === '/piverse' && await page.locator('.route-board').count() === 0);
   await callUncle(page); await callUncle(page);
   await page.locator('[data-place=tea]').focus(); await page.keyboard.press('Enter');
-  await page.locator('.pv.at-town').waitFor(); await callUncle(page);
+  if (!IN3D) await page.locator('.pv.at-town').waitFor(); // the drawn ride names its stretches of road; the 3D one is just the road
+  await callUncle(page);
   await callDriver(page);
-  await page.locator('.pv.at-view').waitFor(); await say(page).getByText(/right on sunrise/).waitFor();
-  await page.waitForURL('**/piverse/leaderboard', { timeout: 12000 });
+  if (!IN3D) { await page.locator('.pv.at-view').waitFor(); await say(page).getByText(/right on sunrise/).waitFor(); }
+  await page.waitForURL('**/piverse/leaderboard', { timeout: slow(12000) });
   const went = await page.evaluate(() => window.went);
-  ok('one journey, and it arrives only once the bus has stopped', went.length === 1 && went[0][1] === true, JSON.stringify(went));
+  ok('one journey, and it arrives only once the bus has stopped', went.length === 1 && (IN3D || went[0][1] === true), JSON.stringify(went));
   await page.getByRole('heading', { name: 'Your trekking permit' }).waitFor();
   await page.getByRole('link', { name: 'PiVerse' }).first().click();
   await page.waitForURL('**/piverse'); await page.waitForTimeout(3000);
-  ok('back on the bus, and it stays there', at(page) === '/piverse' && await page.locator('.pv.at-valley').count() === 1 && await page.locator('.route-board').count() === 0);
+  ok('back on the bus, and it stays there', at(page) === '/piverse' && await page.locator(IN3D ? '[data-place=board]' : '.pv.at-valley').count() === 1 && await page.locator('.route-board').count() === 0);
   await page.context().close();
   const still = await open(tashi, { reducedMotion: 'reduce' });
   await still.goto(`${APP}/piverse`); await callUncle(still);
   ok('reduced motion: the words, then the page, no ride', await say(still).getByText(/Yesterday’s news/).isVisible()
-    && await still.waitForURL('**/piverse/leaderboard', { timeout: 3000 }).then(() => true, () => false));
+    && await still.waitForURL('**/piverse/leaderboard', { timeout: slow(3000) }).then(() => true, () => false));
   await still.context().close();
 });
 await step('unpublishing', async () => {

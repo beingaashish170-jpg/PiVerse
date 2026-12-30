@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { prefersReduced } from '../landingpage/motion';
 import { Flags, Pagoda, Stupa } from '../illustrations/Landmarks';
+import { useWorld } from '../../world/stage';
 import type { Place } from '../../features/learning/levelParts';
 
 /**
@@ -74,6 +75,7 @@ function landmark(place: Place) {
 /** The world behind the page. `dim` turns the lights down while a video plays. */
 export default function World({ place, dim = false }: { place: Place; dim?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const valley = useWorld();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -92,6 +94,7 @@ export default function World({ place, dim = false }: { place: Place; dim?: bool
     window.addEventListener('scroll', on, { passive: true });
     return () => { ro.disconnect(); window.removeEventListener('scroll', on); cancelAnimationFrame(raf); };
   }, []);
+  if (valley) return null; // the 3D valley is this place
   return (
     <div ref={ref} className={`lw is-${place}`} data-dim={dim || undefined} aria-hidden="true">
       <Layers place={place} />

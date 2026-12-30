@@ -5,6 +5,7 @@ import { Wordmark } from '../Logo';
 import {
   FLAT, FOLD_EASE, FOLD_MS, SETTLE_MS, TIMING, UNFOLD_MS, backside, crease, drop, held, order, packIn, packOut, settle, shade, type Panel,
 } from './pamphlet';
+import { stage as valley, useScene, useWorld } from '../../../world/stage';
 import Stage, { type StageHandle } from './Stage';
 import { LAST, SLIDES } from './scenes';
 
@@ -92,22 +93,26 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
   const [announce, setAnnounce] = useState('');
 
   /** The world behind the sheets: the camera pans across the range as the deck moves. */
+  const world = useWorld();
+  useScene({ shot: 'deck', at: 0 });
   const apply = useCallback((p: number) => {
+    if (world) { valley.set({ scene: { shot: 'deck', at: p } }); return; }
     stage.current?.render(p, deck.current?.clientWidth ?? window.innerWidth);
-  }, []);
+  }, [world]);
 
   /** Release phase: a spring seeded with the gesture's velocity (slides per second). Interruptible. */
   const animateTo = useCallback((target: number, v0?: number) => {
     cancelAnimationFrame(raf.current);
     if (prefersReduced()) { pos.current = target; vel.current = 0; apply(target); return; }
     vel.current = v0 ?? vel.current; // a retarget mid-glide keeps its momentum instead of stopping dead
-    const c = 2 * SPRING.zeta * Math.sqrt(SPRING.k);
+    const k = world ? 16 : SPRING.k; // in 3D a stop is a flight across the valley, not a sheet: give it time
+    const c = 2 * SPRING.zeta * Math.sqrt(k);
     let last = performance.now();
     const step = (now: number) => {
       const dt = Math.min(0.032, (now - last) / 1000) / 2;
       last = now;
       for (let i = 0; i < 2; i++) {
-        const a = -SPRING.k * (pos.current - target) - c * vel.current;
+        const a = -k * (pos.current - target) - c * vel.current;
         vel.current += a * dt;
         pos.current += vel.current * dt;
       }
@@ -119,7 +124,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
       raf.current = requestAnimationFrame(step);
     };
     raf.current = requestAnimationFrame(step);
-  }, [apply]);
+  }, [apply, world]);
 
   /** Pauses auto-advance for a while after the visitor does anything. */
   const poke = useCallback(() => {
@@ -167,11 +172,11 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
     const out = sheet(prev), inn = sheet(next);
     if (!out || !inn) return;
     endFold();
-    if (prefersReduced()) {
-      // no flight: the new sheet simply fades in over a moment
+    if (world || prefersReduced()) {
+      // no paper to fold: in 3D the camera flies there; with reduced motion nothing does: the new sheet simply fades in over a moment
       flights.current.forEach((a) => a.cancel()); flights.current.clear();
       delete out.dataset.fly; out.style.transform = '';
-      inn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease' });
+      inn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: world ? 600 : 220, delay: world ? 250 : 0, fill: 'backwards', easing: 'ease' });
       return;
     }
     deck.current?.classList.add('has-flown');
@@ -215,7 +220,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
       sides(open, UNFOLD_MS, true);
       return opening.finished.then(() => { if (foldId.current === id) endFold(); });
     }).catch(() => { /* cancelled by a newer turn */ });
-  }, [endFold]);
+  }, [endFold, world]);
 
   const move = useCallback((to: number, opts: { manual?: boolean; v?: number; from?: string } = {}) => {
     const i = Math.max(0, Math.min(LAST, to));
@@ -392,18 +397,18 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
   );
 
   return (
-    <section ref={deck} className={`dk${active === LAST ? ' at-end' : ''}`} aria-roledescription="carousel" aria-label="PIVERSE in six stops"
+    <section ref={deck} className={`dk${world ? ' in-valley' : ''}${active === LAST ? ' at-end' : ''}`} aria-roledescription="carousel" aria-label="PIVERSE in six stops"
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}
       onKeyDownCapture={(e) => { if (editable(e.target)) poke(); }} onInput={poke}
       onFocus={(e) => setFocusIn(!!(e.target as Element).closest('.dk-slide') && e.target !== e.target.closest('.dk-slide'))}
       onBlur={(e) => { if (!e.relatedTarget || !(e.relatedTarget as Element).closest?.('.dk-slide')) setFocusIn(false); }}>
-      <Stage ref={stage} />
+      {!world && <Stage ref={stage} />}
 
       <div className="dk-track">
         {SLIDES.map((s, i) => (
           <div key={s.id} className={`dk-slide dk-${s.id}${i === active ? ' is-active' : ''}`} role="group" aria-roledescription="slide"
             aria-label={`${i + 1} of ${SLIDES.length}: ${s.label}`} inert={i !== active} tabIndex={-1}>
-            <SheetScene i={i} />
+            {!world && <SheetScene i={i} />}
             {slides[i]?.(i === active && ready)}
           </div>
         ))}

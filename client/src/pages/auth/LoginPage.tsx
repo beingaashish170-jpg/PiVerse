@@ -1,6 +1,5 @@
 import { type FormEvent, useId, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import StopScene from '../../components/illustrations/StopScene';
 import { Arrow } from '../../components/landingpage/ui';
 import { ApiError, CodeField, authApi, normalizeEmail, useAuth, validateCode, validateEmail } from '../../features/auth';
 import { Field } from '../../features/onboarding/Steps';
@@ -46,7 +45,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthShell switchTo={{ text: 'New here?', label: 'Get your route pass', to: '/signup' }} scene={<StopScene progress={1} rider="newar" />}>
+    <AuthShell switchTo={{ text: 'New here?', label: 'Get your route pass', to: '/signup' }} progress={1} rider="newar">
       <form className="flow solo" onSubmit={onSubmit} noValidate>
         {verifyFor ? (
           <>

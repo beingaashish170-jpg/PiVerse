@@ -31,7 +31,7 @@ export default function ChapterPage() {
   return (
     <AppShell place={TRAINING_PLACE}>
       <div className="lp tr">
-        <CentreWorld />
+        <CentreWorld shot="porch" grade={c?.grade.level} />
         <Link className="lp-back" to={c ? `/piverse/training/subjects/${c.subject.id}` : '/piverse/training'}><Icon name="chevron" size={18} className="flip" />{c ? `${c.subject.name}, ${c.grade.name}` : 'Training Centre'}</Link>
         {status === 'loading' && !c && <p className="lp-wait" role="status">Opening the chapter…</p>}
         {status === 'error' && <p className="lp-err" role="alert">{error} <button type="button" className="btn btn-line sm" onClick={reload}>Try again</button></p>}

@@ -11,6 +11,7 @@ import { ne, SUBJECTS, type SubjectId } from '../../data/curriculum';
 import { useAuth } from '../../features/auth';
 import { training, type Centre } from '../../features/learning/training';
 import { useLoad } from '../../features/learning/useLoad';
+import { useWorld } from '../../world/stage';
 import { TRAINING_PLACE } from './place';
 
 type Subject = Centre['grades'][number]['subjects'][number];
@@ -22,6 +23,7 @@ export default function CentrePage() {
   const centre = useLoad('centre', training.centre, 'The Training Centre didn’t open. Please try again.');
   const [arrived] = useState(Boolean((useLocation().state as { arrive?: boolean } | null)?.arrive) && !prefersReduced());
   const [query, setQuery] = useSearchParams(); // the open door is in the address, so Back from a subject returns to it
+  const world = useWorld();
   if (!user) return null;
   const grades = centre.data?.grades ?? [];
   const wanted = Number(query.get('grade')) || centre.data?.grade || 0;
@@ -33,9 +35,9 @@ export default function CentrePage() {
 
   return (
     <AppShell place={TRAINING_PLACE}>
-      <div className="lp tr">
-        <CentreWorld />
-        {arrived && <div className="tr-doors" aria-hidden="true"><i /><i /></div>}
+      <div className="lp tr is-centre">
+        <CentreWorld shot="centre" grade={grade?.level} />
+        {arrived && !world && <div className="tr-doors" aria-hidden="true"><i /><i /></div>}
         <header className="tr-head">
           <div>
             <h1 className="tr-h1">Training Centre <span lang="ne">तालिम केन्द्र</span></h1>

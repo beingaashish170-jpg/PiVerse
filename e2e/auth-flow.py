@@ -134,8 +134,8 @@ async def main():
         # 2 browser refresh keeps the session
         await page.reload(); await expect(page.get_by_text('नमस्ते, Pema!')).to_be_visible(timeout=10000)
         ok('refresh keeps session', True)
-        await page.goto(APP + '/piverse/medals?demo=progress'); await expect(page.locator('.tb-chip.xp b')).to_have_text('640', timeout=10000)
-        ok('beta progress + XP still work (demo=progress)', f'piverse:mock-progress:{uid}' in await page.evaluate('JSON.stringify(Object.keys(localStorage))'))
+        await page.goto(APP + '/piverse/medals'); await expect(page.locator('.tb-chip.xp b')).to_have_text('0', timeout=10000)
+        ok('XP comes from the server: a new student has none', psql(f"select count(*) from xp_awards where user_id='{uid}'") == '0')
         await page.goto(APP + '/piverse'); await expect(page.get_by_text('नमस्ते, Pema!')).to_be_visible(timeout=10000)
         ok('PiVerse has no header: the square is the whole screen', await page.locator('.topbar').count() == 0)
 
@@ -150,7 +150,7 @@ async def main():
         ok(f'3 tabs refresh at once, nobody logged out (live/total in family {fam})', fam.startswith('1/'))
         # 4 log out in one tab (from the office) -> the others follow
         await page.goto(APP + '/piverse/office')
-        ok('photo shows in the office', await page.locator('.om-photo img').count() == 1)
+        await expect(page.locator('.om-photo img')).to_be_visible(timeout=10000); ok('photo shows in the office', True)
         await page.get_by_role('main').get_by_role('button', name='Log out').click()
         await page.wait_for_url(APP + '/')
         await expect(t2).to_have_url(re.compile('/login'), timeout=5000)

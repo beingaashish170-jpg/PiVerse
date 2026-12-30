@@ -22,8 +22,18 @@ import './styles/trail.css';
 import './styles/world.css';
 import './styles/training.css';
 import './styles/leaderboard.css';
+import './styles/valley.css';
 import App from './App';
 import { AuthProvider } from './features/auth';
+
+// a tab left open across a release asks for page files that are gone: load the new release (once a minute at most, so no loop when offline)
+window.addEventListener('vite:preloadError', (e) => {
+  const last = Number(sessionStorage.getItem('piverse:reloaded') ?? 0);
+  if (Date.now() - last < 60_000) return;
+  sessionStorage.setItem('piverse:reloaded', String(Date.now()));
+  e.preventDefault();
+  location.reload();
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

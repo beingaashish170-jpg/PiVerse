@@ -4,11 +4,13 @@ import AppShell from '../../components/app/AppShell';
 import Permit from '../../components/leaderboard/Permit';
 import Register from '../../components/leaderboard/Register';
 import Summit from '../../components/leaderboard/Summit';
+import WorldSummit from '../../components/leaderboard/WorldSummit';
 import { prefersReduced } from '../../components/landingpage/motion';
 import { useAuth } from '../../features/auth';
 import { board as api } from '../../features/learning/content';
 import { count, onPeaks } from '../../features/learning/leaderboard';
 import { useLoad } from '../../features/learning/useLoad';
+import { useScene, useWorld } from '../../world/stage';
 import { placeOf } from './placeList';
 
 const FAILED = 'The leaderboard didn’t load. Please try again.';
@@ -24,6 +26,8 @@ export default function LeaderboardPage() {
   const [subject, setSubject] = useState<string | null>(null);
   const all = useLoad('all', () => api.standings({ subject: null }), FAILED);
   const one = useLoad(subject ?? undefined, (id) => api.standings({ subject: id }), FAILED);
+  const world = useWorld(), top = all.data && onPeaks(all.data);
+  useScene(user && all.status !== 'loading' ? { shot: 'board', guide: user.profile.guide, peaks: [1, 2, 3].map((p) => top?.find((c) => c.place === p)?.rank ?? 0) } : null);
   if (!user) return null;
   const board = all.data, view = subject ? one : all;
   const name = board?.subjects.find((s) => s.id === subject)?.name;
@@ -31,8 +35,8 @@ export default function LeaderboardPage() {
 
   return (
     <AppShell place={placeOf('board')}>
-      <div className={`ldr${arrived ? ' is-arriving' : ''}`}>
-        <Summit board={board} photo={user.photo} />
+      <div className={`ldr${world ? ' in-valley' : arrived ? ' is-arriving' : ''}`}>
+        {world ? <WorldSummit board={board} photo={user.photo} /> : <Summit board={board} photo={user.photo} />}
         <div className="ldr-camp">
           {all.status === 'error' && !board && <p className="lp-err" role="alert">{all.error} <button type="button" className="btn btn-line sm" onClick={all.reload}>Try again</button></p>}
           {board ? <Permit board={board} user={user} /> : all.status === 'loading' && <div className="ldr-permit is-wait" aria-hidden="true" />}

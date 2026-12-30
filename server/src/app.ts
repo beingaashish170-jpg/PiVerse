@@ -11,6 +11,8 @@ import { createAdminController } from './controllers/adminController.js';
 import { createAuthController } from './controllers/authController.js';
 import { createContentController, createLearnController, mediaHandler } from './controllers/contentController.js';
 import { createCurriculumController } from './controllers/curriculumController.js';
+import { createProgressController } from './controllers/progressController.js';
+import { createProgressService } from './services/progressService.js';
 import { createLeaderboardController } from './controllers/leaderboardController.js';
 import { createTrainingAdminController, createTrainingController } from './controllers/trainingController.js';
 import type { Mailer } from './emails/mailer.js';
@@ -86,7 +88,7 @@ export function createApp({ env, pool, mailer, log, limits = env.limits }: AppDe
 
   app.use(csrf.protect);
   app.use('/auth', authLimiter(limits.auth), authRoutes(controller, csrf.issue, requireAuth(tokens), limits.credential));
-  app.use('/learn', learnRoutes(createLearnController(content), createTrainingController(training), createLeaderboardController(createLeaderboardService({ pool })), requireAuth(tokens)));
+  app.use('/learn', learnRoutes(createLearnController(content), createTrainingController(training), createLeaderboardController(createLeaderboardService({ pool })), createProgressController(createProgressService(pool)), requireAuth(tokens)));
   if (env.adminOrigin) {
     // the admin panel: its own tokens, cookies and origin check (see 003_staff.sql)
     const adminTokens = createTokenService(pool, env.JWT_SECRET, ADMIN_TOKENS);

@@ -1,4 +1,4 @@
-/* PiVerse admin: a calm work tool in the PiVerse brand. Tokens match client/src/styles/tokens.css. */
+/* PiVerse admin: a calm work tool in the PiVerse brand. /valley.webp is a picture of the student app's 3D valley, so the panel shows the same place without running it. Tokens match client/src/styles/tokens.css. */
 :root {
   --night: #17205A;
   --night-2: #222C6E;
@@ -8,6 +8,8 @@
   --ok: #2E9D6A;
   --ink: #17205A;
   --quiet: #4B5480;
+  --powder: #8DB9F0;
+  --peach: #F5B69E;
   --line: #D6D5EC;
   --ground: #F6F6FB;
   --paper: #FFFFFF;
@@ -73,13 +75,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .notice.bad { background: #FDF1F1; border-color: #F0C6C8; color: #8F1D23; }
 .notice.good { background: #EEF8F3; border-color: #BFE2D0; color: #1E6B48; }
 
-/* ---- sign-in pages: a night panel with the lattice beside a plain form */
+/* ---- sign-in pages: the valley at first light with the lattice beside a plain form */
 .auth { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
-.auth-side { background: var(--night); color: #fff; padding: 40px clamp(28px, 4vw, 56px); display: flex; flex-direction: column; justify-content: space-between; gap: 32px; position: relative; overflow: hidden; }
+.auth-side { background: linear-gradient(180deg, var(--night) 44%, rgba(23, 32, 90, 0) 62%, rgba(23, 32, 90, 0) 74%, var(--night) 88%), url(/valley.webp) 42% 100% / auto 62% no-repeat var(--night); color: #fff; padding: 40px clamp(28px, 4vw, 56px); display: flex; flex-direction: column; gap: 48px; position: relative; overflow: hidden; }
 .auth-side::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 54px; background: var(--lattice); opacity: .9; }
 .auth-side h1 { font-size: clamp(26px, 3vw, 34px); max-width: 15ch; color: #fff; }
 .auth-side p { color: #C9CEEA; max-width: 38ch; margin-top: 12px; }
-.auth-side .who { margin-bottom: 70px; font-size: 14px; color: #C9CEEA; }
+.auth-side .who { margin: auto 0 44px; font-size: 14px; color: #fff; }
 .auth-main { display: grid; place-items: center; padding: 40px 20px; }
 .auth-form { width: min(400px, 100%); display: grid; gap: 18px; }
 .auth-form h2 { font-size: 22px; }
@@ -87,7 +89,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .auth-form .foot { font-size: 14px; color: var(--quiet); }
 @media (max-width: 820px) {
   .auth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .auth-side { padding: 22px 20px 40px; gap: 18px; }
+  .auth-side { padding: 22px 20px 40px; gap: 18px; background: linear-gradient(90deg, var(--night) 45%, rgba(23, 32, 90, .45)), url(/valley.webp) 50% 45% / cover var(--night); }
   .auth-side::after { height: 18px; }
   .auth-side h1 { font-size: 22px; max-width: none; }
   .auth-side p, .auth-side .who { display: none; }
@@ -97,20 +99,26 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---- the signed-in shell: a night sidebar and the page */
 .shell { min-height: 100dvh; display: grid; grid-template-columns: 236px minmax(0, 1fr); }
 .side { background: var(--night); color: #fff; display: flex; flex-direction: column; padding: 22px 14px; position: sticky; top: 0; height: 100dvh; }
+/* the same hills at the foot of the menu, dark enough to read a name over */
+.side { background: linear-gradient(180deg, var(--night) 58%, rgba(23, 32, 90, .84)), url(/valley.webp) 60% 100% / auto 46% no-repeat var(--night); }
 .side .brand { padding: 0 8px 22px; }
 .nav { display: grid; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border-radius: 8px; color: #D7DAF0; text-decoration: none; font-weight: 600; }
 .nav a .icon { flex: none; opacity: .75; }
-.nav a.active { background: rgba(255, 255, 255, .12); color: #fff; }
+.nav a.active { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: inset 3px 0 0 var(--glow); }
 .nav a.active .icon { color: var(--glow); opacity: 1; }
 @media (hover: hover) and (pointer: fine) { .nav a:not(.active):hover { background: rgba(255, 255, 255, .06); color: #fff; } }
 .me { margin-top: auto; border-top: 1px solid rgba(255, 255, 255, .12); padding: 16px 8px 0; display: grid; gap: 10px; }
 .me b { display: block; font-size: 14px; }
-.me span { font-size: 13px; color: #B9BEE0; }
+.me span { font-size: 13px; overflow-wrap: anywhere; color: #B9BEE0; }
 .me .btn { background: transparent; border-color: rgba(255, 255, 255, .25); }
 .topbar { display: none; }
 .page { padding: 36px clamp(18px, 4vw, 48px) 60px; max-width: 1080px; width: 100%; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 26px; }
+/* the front page opens on the valley; working pages keep a plain head */
+.page-head.is-home { min-height: 190px; padding: 26px clamp(20px, 3vw, 32px); border-radius: 18px; align-items: center; background: linear-gradient(90deg, rgba(238, 237, 249, .97) 46%, rgba(238, 237, 249, .7) 62%, rgba(238, 237, 249, 0) 84%), url(/valley.webp) 50% 42% / cover; }
+.page-head.is-home > div { max-width: 46ch; }
+@media (max-width: 620px) { .page-head.is-home { min-height: 0; padding-top: 128px; background: linear-gradient(0deg, rgba(238, 237, 249, .98) 55%, rgba(238, 237, 249, 0) 88%), url(/valley.webp) 50% 0 / 100% auto no-repeat var(--snow); } }
 .page-head p { color: var(--quiet); margin-top: 6px; max-width: 62ch; }
 @media (max-width: 860px) {
   .shell { grid-template-columns: minmax(0, 1fr); }

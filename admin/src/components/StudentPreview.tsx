@@ -46,7 +46,7 @@ export function StudentPreview({ message }: { message: PreviewMessage }) {
 
   if (!STUDENT_ORIGIN) return <p className="notice bad">Set VITE_STUDENT_URL in admin/.env so the preview can show the student page.</p>;
   const width = WIDTH[device];
-  const scale = Math.min(1, size.w / width);
+  const scale = Math.min(1, size.w / width) || 1; // the box has no width for a moment while its page opens
   return (
     <div className="preview">
       <div className="preview-bar">

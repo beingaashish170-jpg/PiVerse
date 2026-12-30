@@ -11,6 +11,7 @@ import { SUBJECTS, type SubjectId } from '../../data/curriculum';
 import { useAuth } from '../../features/auth';
 import type { CourseLevel } from '../../features/learning/content';
 import { useCourse } from '../../features/learning/useCourse';
+import { useScene, type CampMark } from '../../world/stage';
 
 const WORD = { done: 'Done', current: 'Open', locked: 'Locked', soon: 'Coming soon' } as const;
 
@@ -27,12 +28,13 @@ export default function CampPage() {
   const { subject = '', chapterId = '' } = useParams();
   const { user } = useAuth();
   const course = useCourse(subject);
+  const all = course.data?.units.flatMap((u) => u.chapters), camp = all?.find((c) => c.id === chapterId);
+  useScene(user && all && camp ? { shot: 'camp', guide: user.profile.guide, subject, camps: all.map((c): CampMark => c.status), camp: all.indexOf(camp) } : null);
   if (!user) return null;
   if (!user.profile.subjects.includes(subject as SubjectId)) return <Navigate to="/piverse" replace />;
   const sub = SUBJECTS[subject as SubjectId];
   const mountain = `/piverse/climb/${subject}`;
   const unit = course.data?.units.find((u) => u.chapters.some((c) => c.id === chapterId));
-  const camp = unit?.chapters.find((c) => c.id === chapterId);
   const done = camp?.levels.filter((l) => l.status === 'done').length ?? 0;
   const open = (l: CourseLevel) => l.status === 'done' || l.status === 'current';
   const g = guideOf(user.profile.guide), first = user.name.split(' ')[0];
@@ -44,7 +46,7 @@ export default function CampPage() {
 
   return (
     <AppShell xp={course.data?.xp}>
-      <div className="lp">
+      <div className="lp cp">
         <Link className="lp-back" to={mountain}><Icon name="chevron" size={18} className="flip" />{sub.en} mountain</Link>
         {course.status === 'loading' && <p className="lp-wait" role="status">Loading the camp…</p>}
         {course.status === 'error' && <p className="lp-err" role="alert">{course.error} <button type="button" className="btn btn-line sm" onClick={course.reload}>Try again</button></p>}

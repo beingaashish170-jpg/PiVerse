@@ -38,7 +38,7 @@ export default function HomePage() {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head is-home">
         <div>
           <h1>Namaste, {staff.name.split(' ')[0]}</h1>
           <p>You’re signed in as {roleInSentence(staff.role)}. {ROLES[staff.role].does}</p>

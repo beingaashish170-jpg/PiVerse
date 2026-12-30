@@ -3,11 +3,14 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import AppShell from '../../components/app/AppShell';
 import { guideOf } from '../../components/illustrations/studentIds';
 import { prefersReduced } from '../../components/landingpage/motion';
+import { GuideHead } from '../../components/learning/Trail';
 import MountainScene, { type Camp } from '../../components/mountain/MountainScene';
+import CampPins from '../../components/mountain/CampPins';
 import { baseCamp, campSpots, frameFor } from '../../components/mountain/path';
 import { SUBJECTS, type SubjectId } from '../../data/curriculum';
 import { useAuth } from '../../features/auth';
 import { useCourse } from '../../features/learning/useCourse';
+import { useScene, useWorld } from '../../world/stage';
 
 const size = () => `${window.innerWidth}x${window.innerHeight}`; // a string, so the snapshot is stable
 const onResize = (cb: () => void) => { window.addEventListener('resize', cb); return () => window.removeEventListener('resize', cb); };
@@ -60,6 +63,9 @@ export default function MountainPage() {
   const current = list.find((c) => c.status === 'current') ?? list.find((c) => c.status === 'open');
   const done = list.filter((c) => c.status === 'done').length;
 
+  const in3d = useWorld();
+  useScene(user && subject && home.status !== 'loading' ? { shot: 'mountain', guide: user.profile.guide, subject, camps: list.map((c) => (c.soon ? 'soon' : c.status)) } : null);
+
   // the first visit to this mountain starts the guide's explanation
   useEffect(() => {
     if (!user || !subject) return;
@@ -73,6 +79,7 @@ export default function MountainPage() {
     if (!arrive || prefersReduced()) return;
     const w = world.current;
     if (!w) return;
+    if (in3d) { nav(loc.pathname, { replace: true, state: null }); return; } // the valley's own camera makes the trip
     const b = baseCamp(f);
     w.style.transformOrigin = `${(b.bus.x / f.w) * 100}% ${((b.bus.y - 90 * b.bus.k) / f.h) * 100}%`;
     const a = w.animate([{ transform: 'scale(3.2)', opacity: 0 }, { offset: 0.2, opacity: 1 }, { transform: 'none', opacity: 1 }], { duration: 1600, easing: 'cubic-bezier(.22, 1, .36, 1)' });
@@ -88,7 +95,7 @@ export default function MountainPage() {
   const sample = !course;
   const toBus = () => {
     const w = world.current, go = () => nav('/piverse', { state: { from: subject } });
-    if (!w || prefersReduced()) { go(); return; }
+    if (!w || in3d || prefersReduced()) { go(); return; }
     const b = baseCamp(f);
     w.style.transformOrigin = `${(b.bus.x / f.w) * 100}% ${((b.bus.y - 90 * b.bus.k) / f.h) * 100}%`; // the parked bus
     w.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(3)', opacity: 0 }], { duration: 800, easing: 'cubic-bezier(.55, 0, .7, .3)', fill: 'forwards' }).finished.then(go, go);
@@ -119,12 +126,12 @@ export default function MountainPage() {
 
   // the guide's bubble sits over Base Camp, by the guide: above them on wide screens, beside them on tall ones
   const b = baseCamp(f), [gx, gy, gw] = b.guide;
-  const sayAt = tall
+  const sayAt = in3d ? undefined : tall
     ? { left: `${((gx + gw * 0.9) / f.w) * 100}%`, right: '10px', bottom: '12px' }
     : { left: `max(12px, ${(gx / f.w) * 100}%)`, bottom: `${((f.h - gy + gw * 1.92 + 30) / f.h) * 100}%`, width: 'min(440px, calc(100% - 24px))' };
   const open = step !== null || talk;
   const bubble = open && (
-    <div className={`pv-say mt-say${tall ? ' is-tall' : ''}`} style={sayAt} role="status" aria-live="polite" key={step !== null ? `s${step}` : ask ?? 'idle'}>
+    <div className={`pv-say mt-say${tall ? ' is-tall' : ''}${in3d ? ' in-valley' : ''}`} style={sayAt} role="status" aria-live="polite" key={step !== null ? `s${step}` : ask ?? 'idle'}>
       {step !== null ? (
         <>
           {step === 0 ? <p><b><span lang="ne">नमस्ते</span>, {first}!</b> Welcome to <b>{sub.en} Grade {grade}</b> Base Camp. I'm your {g.title}, and I'll be right here at the bottom of the mountain.</p>
@@ -167,11 +174,12 @@ export default function MountainPage() {
 
   return (
     <AppShell fill>
-      <div className={`mt${step !== null ? ' is-intro' : ''}`} ref={world}>
-        <MountainScene f={f} unit={unit} subject={sub.en} subjectNe={sub.ne} grade={grade} list={list} picked={picked} pointed={pointed} guide={user.profile.guide} asking={open}
+      <div className={`mt${in3d ? ' in-valley' : ''}${step !== null ? ' is-intro' : ''}`} ref={world}>
+        {in3d ? <CampPins list={list} picked={picked} onBus={toBus} onPick={(id) => { setPicked(id === picked ? null : id); setStep(null); setTalk(false); }} /> : <MountainScene f={f} unit={unit} subject={sub.en} subjectNe={sub.ne} grade={grade} list={list} picked={picked} pointed={pointed} guide={user.profile.guide} asking={open}
           onGuide={() => { if (step === null) { setAsk(null); setTalk(!talk); } }} onBus={toBus}
-          onPick={(id) => { setPicked(id === picked ? null : id); setStep(null); setTalk(false); }} onPoint={setPointed} />
+          onPick={(id) => { setPicked(id === picked ? null : id); setStep(null); setTalk(false); }} onPoint={setPointed} />}
         {bubble}
+        {in3d && !open && !pick && <button type="button" className="vl-face mt-face" onClick={() => { setAsk(null); setTalk(true); }} aria-label={`Ask ${g.title} about the climb`}><GuideHead id={user.profile.guide} /></button>}
         <div className="mt-hud">
           <button type="button" className="mt-back" onClick={toBus}>Back to the bus</button>
         </div>
@@ -186,7 +194,7 @@ export default function MountainPage() {
         </div>
         {course && home.status === 'error' && <p className="mt-err" role="alert">{home.error} <button type="button" onClick={home.reload}>Try again</button></p>}
         {pick && (
-          <div className={`mt-card${below ? ' is-below' : ''}${tall ? ' is-tall' : ''}`} style={tall ? undefined : cardAt} role="dialog" aria-label={`Camp ${pick.code}: ${pick.title}`}>
+          <div className={`mt-card${below && !in3d ? ' is-below' : ''}${tall ? ' is-tall' : ''}`} style={tall || in3d ? undefined : cardAt} role="dialog" aria-label={`Camp ${pick.code}: ${pick.title}`}>
             <button type="button" className="mt-card-x" aria-label="Close" onClick={() => setPicked(null)}>×</button>
             <span className="mt-card-k">{pick.sample ? `Sample camp ${pick.code}` : `Camp ${pick.code} · ${pick.unit}`}</span>
             <b className="mt-card-h">{pick.title}</b>

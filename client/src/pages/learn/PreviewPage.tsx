@@ -45,7 +45,7 @@ export default function PreviewPage() {
     const empty = data.view === 'concepts' ? !data.doc.blocks.length : data.view === 'techniques' && !data.doc.techniques.length;
     return (
       <div className="lp lv tr is-preview">
-        <CentreWorld />
+        <CentreWorld shot="room" />
         <h1 className="tr-h1">{data.title}</h1>
         {empty ? <p className="lp-wait">Nothing here yet. Add something in the editor and it appears here.</p>
           : data.view === 'concepts' ? <Concepts blocks={data.doc.blocks} media={mediaUrl} guide="gurung" />

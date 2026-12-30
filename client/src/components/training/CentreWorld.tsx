@@ -1,13 +1,22 @@
 import { Flags } from '../illustrations/Landmarks';
 import { WOOD, WOOD_DK, WOOD_LT, ROOF, ROOF_DK, ROOF_LT, PLASTER, PLASTER_DK, STONE_DK } from '../town/palette';
 import { Bush, Crown } from '../town/Trees';
+import { useAuth } from '../../features/auth';
+import { useScene, useWorld } from '../../world/stage';
+
+/** The 3D school has three classroom doors; grades 10, 11 and 12 have one each, and any other grade shares the nearest. */
+const doorOf = (grade: number) => Math.min(2, Math.max(0, grade - 10));
 
 /**
  * The Training Centre's courtyard, behind every one of its pages: a stone yard below terraced fields, a timber school
  * on each side, a pipal tree to sit under. Low, sheltered and still, where the mountain is high, cold and open.
  * `dim` turns the lights down while a video plays.
  */
-export default function CentreWorld({ dim = false }: { dim?: boolean }) {
+export default function CentreWorld({ shot, grade, dim = false }: { shot: 'centre' | 'porch' | 'room'; /** the grade whose classroom door stands open */ grade?: number; dim?: boolean }) {
+  const { user } = useAuth();
+  const valley = useWorld();
+  useScene(user ? { shot, guide: user.profile.guide, pick: grade === undefined ? undefined : doorOf(grade), dim } : null);
+  if (valley) return null;
   return (
     <div className="lw tw" data-dim={dim || undefined} aria-hidden="true">
       <svg className="tw-hills" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" focusable="false">

@@ -1,6 +1,5 @@
 import { type FormEvent, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import StopScene from '../../components/illustrations/StopScene';
 import { Arrow } from '../../components/landingpage/ui';
 import { ApiError, CodeField, authApi, normalizeEmail, passwordChecks, validateCode, validateEmail, validatePassword } from '../../features/auth';
 import { Field } from '../../features/onboarding/Steps';
@@ -66,7 +65,7 @@ export default function ForgotPasswordPage() {
   const button: Record<Stage, string> = { email: busy ? 'Sending…' : 'Send code', code: busy ? 'Checking…' : 'Continue', password: busy ? 'Saving…' : 'Save new password', done: '' };
 
   return (
-    <AuthShell switchTo={{ text: 'Remembered it?', label: 'Log in', to: '/login' }} scene={<StopScene progress={0.55} rider="madhesi" />}>
+    <AuthShell switchTo={{ text: 'Remembered it?', label: 'Log in', to: '/login' }} progress={0.55} rider="madhesi">
       {stage === 'done' ? (
         <div className="flow solo" role="status">
           <h1 className="step-h">{heading.done[0]}</h1>
