@@ -113,7 +113,7 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
   };
 
   return (
-    <div className={`lx-watch${videos.length > 1 ? ' has-list' : ''}${playing ? ' is-playing' : ''}`} ref={box}>
+    <div className={`lx-watch${videos.length > 1 ? ' has-list' : ''}${playing ? ' is-playing' : ''}${started ? ' is-started' : ''}`} ref={box}>
       <div className="vr-main">
         <figure className="lx-player">
           <div className="lx-screen">
@@ -131,6 +131,7 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
                 {from > 0 && <span className="vr-resume">Carry on from {clock(from)}</span>}
               </button>
             )}
+            <i className="vr-curtain" aria-hidden="true" /><i className="vr-curtain is-r" aria-hidden="true" />
           </div>
           <figcaption className="vr-cap">
             <span className="lx-count">Video {at + 1} of {videos.length}</span>
@@ -144,13 +145,15 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
         <div className="lx-next vr-acts">
           {v.url && !v.completedAt && onMark && <button type="button" className="btn btn-line" disabled={busy} onClick={mark}><Icon name="check" size={18} />{busy ? 'Saving…' : 'I’ve watched this video'}</button>}
           {at > 0 && <button type="button" className="btn btn-line" onClick={() => pick(at - 1)}><Icon name="chevron" size={18} className="flip" />Previous</button>}
-          {at < videos.length - 1 && <button type="button" className={`btn ${v.completedAt ? 'btn-night' : 'btn-line'}`} onClick={() => pick(at + 1)}>Next video<Icon name="arrow" size={18} className="arrow" /></button>}
+          {at < videos.length - 1 && <button type="button" className={`btn ${v.completedAt ? 'btn-glow' : 'btn-line'}`} onClick={() => pick(at + 1)}>Next video<Icon name="arrow" size={18} className="arrow" /></button>}
           {next}
         </div>
         </div>
       </div>
 
       {videos.length > 1 && (
+        <div className="vr-side">
+        <p className="vr-sum"><b>{videos.filter((b) => b.completedAt).length} of {videos.length}</b> watched</p>
         <ol className="lx-list" aria-label="Videos in this chapter">
           {videos.map((b, i) => (
             <li key={b.id}>
@@ -163,6 +166,7 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
             </li>
           ))}
         </ol>
+        </div>
       )}
     </div>
   );

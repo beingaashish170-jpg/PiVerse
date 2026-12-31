@@ -4,26 +4,29 @@ import {
 import { anchors, markSlow, stage, worldPref, type Scene, type Shot, type WorldHandle } from './stage';
 import { buildBus } from './bus';
 import { faceTo, person, shade, type Person } from './folk';
-import { clamp, easeIO, easeOut, lerp, M, smooth } from './kit';
-import { clearOf, flightPaths, HANG_BACK, HOMEWARD, plan, SHELTER, shoot, type Plan } from './film';
+import { clamp, drop, easeIO, easeOut, lerp, M, smooth, wind } from './kit';
+import { clearOf, flightPaths, FORK, HANG_BACK, ONWARD, plan, SHELTER, shoot, type Plan } from './film';
 import { buildBirds, buildHeritage } from './heritage';
 import type { Kind, Place, RideEvent } from './journey';
 import { AT, buildLand, ground, ROADS, type RoadId } from './land';
-import { buildMountain, buildPeaks, drop, medal, type Mountain } from './peaks';
+import { buildMountain, buildPeaks, medal, type Mountain } from './peaks';
 import { buildSummit } from './summit';
-import { ALIVE, viewOf, type Mood, type View } from './shots';
-import { buildTown, DOORS, leaf, NICHES, wind } from './town';
+import { buildSchool, DEEP, inside, roomOf, ROOMS, standing, walkway } from './school';
+import { ALIVE, doorstep, viewOf, type Mood, type View } from './shots';
+import { buildTown, DOORS, leaf, NICHES } from './town';
 
 /** The light of each hour: sky from the top to the horizon, sun, fill from sky and ground, haze. */
 const LIGHT: Record<Mood, { top: string; low: string; glow: string; sun: string; power: number; from: [number, number, number]; sky: string; land: string; fill: number; haze: string; near: number; far: number }> = {
   day: { top: '#5E97E3', low: '#D6E7FA', glow: '#FFF3D6', sun: '#FFF1D8', power: 2.7, from: [-0.62, 0.86, 0.6], sky: '#CFE0FF', land: '#B5A184', fill: 1.55, haze: '#C9DDF6', near: 90, far: 560 },
+  indoors: { top: '#5B3B28', low: '#7A5238', glow: '#7A5238', sun: '#FFE3BC', power: 2.35, from: [-0.42, 0.8, 0.75], sky: '#FFF1DC', land: '#C89B74', fill: 1.75, haze: '#7A5238', near: 200, far: 700 },
+  cinema: { top: '#0F0C22', low: '#1B1636', glow: '#1B1636', sun: '#FFC58A', power: 0.5, from: [-0.42, 0.8, 0.75], sky: '#A9B4FF', land: '#5A3148', fill: 0.95, haze: '#1B1636', near: 200, far: 700 },
   dawn: { top: '#6F86CF', low: '#FBD3BD', glow: '#FFD9A6', sun: '#FFCFA3', power: 2.5, from: [0.72, 0.42, 0.5], sky: '#CBD0F6', land: '#B08F86', fill: 1.5, haze: '#EBCDCB', near: 70, far: 520 },
   golden: { top: '#7BA8E8', low: '#FCE3CC', glow: '#FFE3B0', sun: '#FFE0B5', power: 2.75, from: [-0.5, 0.7, 0.72], sky: '#D6DEFB', land: '#B99C80', fill: 1.55, haze: '#E6DCE6', near: 80, far: 540 },
   alpine: { top: '#4F86DA', low: '#DDE8FB', glow: '#FFF6E2', sun: '#FFF0D8', power: 2.7, from: [-0.7, 0.72, 0.62], sky: '#CBDCFF', land: '#A9A3AE', fill: 1.5, haze: '#CBDCF4', near: 110, far: 600 },
 };
 
 /** The place a page's view belongs to, and the view a place opens with until its page has said more. */
-const PLACE: Record<Shot, Place | null> = { deck: 'landing', stop: 'stop', home: 'home', gate: 'trek', mountain: 'trek', camp: 'trek', level: 'trek', centre: 'training', porch: 'training', room: 'training', board: 'board', tea: 'tea', medals: 'medals', office: 'office', rest: null };
+const PLACE: Record<Shot, Place | null> = { deck: 'landing', stop: 'stop', home: 'home', fork: 'home', gate: 'trek', mountain: 'trek', camp: 'trek', level: 'trek', centre: 'training', class: 'training', map: 'training', hall: 'training', videos: 'training', concepts: 'training', techniques: 'training', board: 'board', tea: 'tea', medals: 'medals', office: 'office', rest: null };
 const OPENS: Record<Place, Shot> = { landing: 'deck', stop: 'stop', home: 'home', trek: 'gate', training: 'centre', board: 'board', tea: 'tea', medals: 'medals', office: 'office' };
 
 type Cam = { eye: Vector3; at: Vector3; fov: number; shift: [number, number]; dim: number };
@@ -62,13 +65,13 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   const clear = (x: number, y: number, z: number, size: number) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const p of flown.get(cell(x + i * 6, z + j * 6)) ?? []) if (p.y < y + size * 4.6 && Math.hypot(p.x - x, p.z - z) < size * 1.5 + 1.2) return false; return true; };
   const { land, clouds } = buildLand(rich, clear); world.add(land); await wait();
   world.add(buildTown()); await wait();
-  world.add(buildHeritage()); await wait();
+  world.add(buildHeritage(clear)); await wait();
   world.add(buildPeaks());
-  const summit = buildSummit(); world.add(summit.group);
+  const summit = buildSummit(), school = buildSchool(); world.add(summit.group, school.group);
   const freeze = (o: Object3D) => o.traverse((c) => { c.updateMatrix(); c.matrixAutoUpdate = false; });
   world.updateMatrixWorld(true); world.children.forEach((c) => { if (c !== sun && c !== sun.target && c !== hemi && c !== sky) freeze(c); });
   clouds.children.forEach((c) => { c.matrixAutoUpdate = true; });
-  summit.thaw(); const birds = buildBirds(); world.add(birds.mesh);
+  summit.thaw(); school.thaw(); const birds = buildBirds(); world.add(birds.mesh);
 
   const bus = buildBus(), busShade = shade(1.75, 4.7); bus.root.add(busShade); world.add(bus.root);
   const doors = DOORS.map((x) => {
@@ -82,19 +85,24 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   /* ---------- the people ---------- */
   const folk = { driver: person('driver'), chiya: person('chiya'), uncle: person('uncle'), medal: person('medal'), didi: person('didi') };
   const spot = (p: Person, x: number, z: number, y = ground(x, z)) => { p.root.position.set(x, y, z); world.add(p.root); return p; };
-  spot(folk.driver, -5.3, 16.6); spot(folk.chiya, -9.4, 8.6); spot(folk.uncle, 1.5, 1.02, 0.05 + ground(0, 0)); spot(folk.medal, 8.6, 7.6); spot(folk.didi, -7.4, -7.4);
+  spot(folk.driver, -3.6, 17.5); spot(folk.chiya, AT.tea[0] + 3.1, AT.tea[1] + 5); spot(folk.uncle, 1.5, 1.02, 0.05 + ground(0, 0)); spot(folk.medal, AT.medals[0] - 4.2, AT.medals[1] + 4.1); spot(folk.didi, AT.office[0] + 2.4, AT.office[1] + 5.9);
   folk.uncle.pose = 'sit'; folk.uncle.root.position.set(1.4, ground(0.5, -2.5) + 0.2, 0.75); folk.uncle.root.rotation.y = 0.15;
   folk.driver.root.rotation.y = 0.35; folk.chiya.root.rotation.y = 0.35; folk.medal.root.rotation.y = -0.3; folk.didi.root.rotation.y = 0.3;
   let guide: Person | null = null, who = '';
+  /** Everything under the open sky: not drawn while the student is inside the school. */
+  const outdoors = world.children.filter((c) => c !== sun && c !== sun.target && c !== hemi && c !== sky && c !== school.group);
+  let within = false; school.group.visible = false;
+  function go(isIn: boolean) { within = isIn; school.group.visible = isIn; for (const c of outdoors) c.visible = !isIn; if (mountain) mountain.group.visible = !isIn; stale = true; }
 
   /* ---------- what the current page needs ---------- */
   let now: Scene = { shot: 'home' }, mountain: Mountain | null = null, mKey = '', marks = '', wins = '';
   function dress(s: Scene) {
+    if (inside(s.shot)) { school.set(s); stale = true; }
     if (s.peaks) summit.hold(s.peaks);
     const g = s.guide ?? 'gurung';
     if (g !== who) { if (guide) { guide.root.traverse(drop); guide.root.removeFromParent(); } guide = person(g); who = g; world.add(guide.root); }
     const subject = s.subject ?? (now.subject || 'maths'), n = s.camps?.length ?? (mountain && s.subject === undefined ? mountain.camps.length : 8), key = `${subject}|${n}`;
-    if (key !== mKey) { mountain?.dispose(); mountain = buildMountain(subject, n); world.add(mountain.group); mKey = key; marks = ''; stale = true; }
+    if (key !== mKey) { mountain?.dispose(); mountain = buildMountain(subject, n); world.add(mountain.group); mountain.group.visible = !within; mKey = key; marks = ''; stale = true; }
     const mk = s.camps?.join() ?? (marks || Array.from({ length: n }, (_, i) => (i < 3 ? 'done' : i === 3 ? 'current' : 'open')).join());
     if (mk !== marks) { mountain!.mark(mk.split(',') as NonNullable<Scene['camps']>); marks = mk; freeze(mountain!.group); mountain!.group.updateMatrixWorld(true); stale = true; }
     const w = (s.wins ?? Array<boolean>(6).fill(s.shot === 'deck')).join();
@@ -107,21 +115,24 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     if (!walk) {
       leaving = null; bus.doors(0);
       if (s.shot === 'stop') { const goal = SHELTER - HANG_BACK * (1 - clamp(s.at ?? 1)); if (creep && !reduced) creep.to = goal; else { creep = { at: goal, to: goal }; bus.at(ROADS.arrive, goal); } }
-      else { creep = null; if (s.shot === 'board') bus.at(ROADS.board, ROADS.board.len * 0.93); else bus.at(ROADS.ring, 0); }
+      else { creep = null; if (s.shot === 'board') bus.at(ROADS.board, ROADS.board.len * 0.93); else bus.at(ROADS.ring, s.shot === 'fork' ? FORK : 0); }
       // where the bus only stops, it has long gone on: it comes back when it is called
-      bus.root.visible = !['tea', 'medals', 'office', 'gate', 'centre', 'porch', 'room'].includes(s.shot);
+      bus.root.visible = !['tea', 'medals', 'office', 'gate', 'centre'].includes(s.shot) && !within;
     }
     const v = camGoal(s);
+    if (within) { const [x, z] = standing(s, tall()); g.root.position.set(x, DEEP, z); g.pose = s.shot === 'class' || s.rooms?.every((r) => r === 'done') ? 'wave' : 'idle'; g.root.scale.setScalar(1.12); faceTo(g, v.eye); return; }
+    g.root.scale.setScalar(1);
     if (s.shot === 'camp' || s.shot === 'level') {
       const i = s.camp ?? 0, c = mountain!.camps[Math.min(i, mountain!.camps.length - 1)]!, home = new Vector3(c.x + (s.shot === 'camp' ? 0.6 : 0.2), c.y + 0.12, c.z + 2.05);
       if (s.shot === 'level' && s.climbed !== undefined && s.climbed < 1) g.root.position.copy(mountain!.on(i, lerp(0.8, 1, s.climbed))).setY(mountain!.on(i, lerp(0.8, 1, s.climbed)).y + 0.18); else g.root.position.copy(home);
       g.pose = s.climbed === 1 ? 'cheer' : 'idle'; faceTo(g, v.eye);
     } else if (s.shot === 'stop') stand(37.2, 41.6, v.eye, s.at === 1 ? 'wave' : 'idle');
+    else if (s.shot === 'fork') { stand(AT.fork[0] + (tall() ? 0.3 : 0.2), AT.fork[1] + 3.6, s.pick === undefined ? v.eye : s.pick ? { x: 0, z: -60 } : { x: -40, z: -40 }, s.pick === undefined ? 'wave' : 'idle'); folk.driver.root.visible = false; }
     else if (s.shot === 'gate') stand(1.2, -58.6, v.eye, 'wave');
     else if (s.shot === 'mountain') { g.root.position.copy(mountain!.on(Math.max(0, marks.split(',').indexOf('current')), 1)); g.pose = 'idle'; faceTo(g, v.eye); }
-    else if (s.shot === 'centre' || s.shot === 'porch' || s.shot === 'room') { const d = DOORS[s.pick ?? 1]! + 1.7, c = Math.cos(0.32), n = Math.sin(0.32), [x, z] = AT.centre; g.root.position.set(x + d * c + 4.3 * n, ground(x, z) + 0.38, z - d * n + 4.3 * c); g.pose = s.shot === 'centre' ? 'wave' : 'idle'; faceTo(g, v.eye); }
+    else if (s.shot === 'centre') { const d = DOORS[s.pick ?? 1]! + 1.7, c = Math.cos(0.32), n = Math.sin(0.32), [x, z] = AT.centre; g.root.position.set(x + d * c + 4.3 * n, ground(x, z) + 0.38, z - d * n + 4.3 * c); g.pose = 'wave'; faceTo(g, v.eye); }
     else if (s.shot === 'board') { g.root.position.copy(summit.guide); g.pose = 'cheer'; faceTo(g, v.eye); }
-    else if (s.shot === 'tea') stand(-12.6, 7.6, v.eye); else if (s.shot === 'medals') stand(14.6, 6.6, v.eye); else if (s.shot === 'office') stand(-10.6, -8.2, v.eye); else if (s.shot === 'rest') stand(3.4, 1.8, v.eye, 'wave');
+    else if (s.shot === 'tea') stand(AT.tea[0] - 0.1, AT.tea[1] + 4.1, v.eye); else if (s.shot === 'medals') stand(AT.medals[0] + 1.6, AT.medals[1] + 3.1, v.eye); else if (s.shot === 'office') stand(AT.office[0] - 0.6, AT.office[1] + 5.3, v.eye); else if (s.shot === 'rest') stand(3.4, 1.8, v.eye, 'wave');
     else stand(2.6, 17.2, { x: 1, z: 40 }, s.shot === 'home' ? 'wave' : 'idle');
     if (walk) { const to = g.root.position.clone(), far = was.distanceTo(to); if (far > 0.4 && far < 20) { stroll = { to, pose: g.pose, turn: g.root.rotation.y }; g.root.position.copy(was); g.pose = 'idle'; } }
   }
@@ -137,9 +148,9 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     g.pose = 'walk'; faceTo(g, to); p.x += (dx / d) * go; p.z += (dz / d) * go; p.y = lerp(p.y, d < 3 ? to.y : ground(p.x, p.z) + 0.02, Math.min(1, dt * 9)); return false;
   }
   function tickLife(dt: number) {
-    if (creep && creep.at !== creep.to) { const d = creep.to - creep.at, v = Math.min(9, Math.abs(d) * 1.6 + 0.4); creep.at = Math.abs(d) < 0.02 ? creep.to : creep.at + Math.sign(d) * Math.min(Math.abs(d), v * dt); bus.at(ROADS.arrive, creep.at); bus.bob(clock, v); }
+    if (creep && creep.at !== creep.to) { const d = creep.to - creep.at, v = Math.min(9, Math.abs(d) * 1.6 + 0.4); creep.at = Math.abs(d) < 0.02 ? creep.to : creep.at + Math.sign(d) * Math.min(Math.abs(d), v * dt); bus.at(ROADS.arrive, creep.at); bus.sway(dt, v, 0); }
     if (leaving) {
-      leaving.v = Math.min(10, leaving.v + dt * 3.4); leaving.at += leaving.v * dt; bus.at(ROADS[leaving.road], leaving.at); bus.bob(clock, leaving.v, 0.7);
+      leaving.v = Math.min(10, leaving.v + dt * 3.4); leaving.at += leaving.v * dt; bus.at(ROADS[leaving.road], leaving.at); bus.sway(dt, leaving.v, leaving.v < 10 ? 3.4 : 0);
       const gone = leaving.at - leaving.from; bus.doors(1 - smooth(0, 0.8, gone)); if (gone > 46) { leaving = null; bus.root.visible = false; }
     }
     if (stroll && !(leaving && leaving.at - leaving.from < 7) && stride(guide!, stroll.to, 3.4, dt)) { guide!.pose = stroll.pose; guide!.root.rotation.y = stroll.turn; stroll = null; }
@@ -153,12 +164,14 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   function eyeOf(v: View): Cam {
     const need = v.wide / 2 / (Math.tan((v.fov * RAD) / 2) * (W / Hh)), d = Math.max(v.far, need), c = Math.cos(v.pitch * RAD);
     const eye = new Vector3(v.at.x + Math.sin(v.yaw * RAD) * c * d, v.at.y + Math.sin(v.pitch * RAD) * d, v.at.z + Math.cos(v.yaw * RAD) * c * d);
-    eye.y = Math.max(eye.y, ground(eye.x, eye.z) + 1.7);
+    if (v.at.y > DEEP / 2) eye.y = Math.max(eye.y, ground(eye.x, eye.z) + 1.7);
     return { eye, at: v.at, fov: v.fov, shift: v.shift, dim: 0 };
   }
   const camGoal = (s: Scene) => { const v = viewOf(s, tall(), mountain), c = eyeOf(v); c.dim = s.dim ? 1 : 0; return c; };
   const copy = (c: Cam): Cam => ({ eye: c.eye.clone(), at: c.at.clone(), fov: c.fov, shift: [...c.shift], dim: c.dim });
   let stale = true, first = true, placed = true;
+  /** How far the light of a doorway hides the picture, and what happens behind it: the way in and out of the school. */
+  let veil = 0, veilTo = 0, after: (() => void) | null = null, path: ReturnType<typeof walkway> = null;
   function light(k: number) { // from the old hour to the new one
     const a = moodFrom, b = LIGHT[mood], c = (o: Color, x: string, y: string) => { o.set(x).lerp(tint.set(y), k); };
     c(U.top.value, a.top, b.top); c(U.low.value, a.low, b.low); c(U.glow.value, a.glow, b.glow); c(sun.color, a.sun, b.sun); c(hemi.color, a.sky, b.sky); c(hemi.groundColor, a.land, b.land); c(fog.color, a.haze, b.haze);
@@ -180,10 +193,18 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
       if (!ride.plan || PLACE[s.shot] === ride.to || s.shot === was.shot) { if (guide && ride.hidden) guide.root.visible = false; return; } // the page ahead says what it looks like: the ride ends there
       ride = null;
     }
-    const v = viewOf(s, tall(), mountain), cut = first || reduced;
+    const v = viewOf(s, tall(), mountain), cut = first || reduced, crossing = within !== inside(s.shot); after = null; path = null;
+    if (crossing && !cut) { // up to the door, through its light, and on from the other side
+      const step = eyeOf(doorstep(s.pick ?? was.pick ?? 1)), near_ = !within && here.eye.distanceTo(step.eye) < 50; from = copy(here); to = near_ ? step : copy(here); if (within) to.eye.z += 1; dur = near_ ? 0.75 : 0.32; t0 = clock; veilTo = 0; placed = true;
+      after = () => { go(inside(now.shot)); const g = viewOf(now, tall(), mountain); to = camGoal(now); Object.assign(here, within ? { ...copy(to), eye: to.eye.clone().add(new Vector3(0, 0.1, 2.6)) } : copy(step)); from = copy(here); t0 = clock; dur = within ? 0.95 : 1.1; mood = g.mood; moodT = 1; light(1); lit = g.lit; place(now); veil = 1; veilTo = 0; };
+      wake(); return;
+    }
+    if (crossing) go(!within);
+    veilTo = 0;
     to = camGoal(s); from = copy(here);
     const far = from.eye.distanceTo(to.eye), same = was.shot === s.shot;
-    dur = cut ? 0 : s.shot === 'deck' && same ? 0 : same ? 0.7 : clamp(0.75 + far / 95, 0.8, 2.3);
+    if (within && !cut) path = walkway(was.shot, s.shot, from.eye, to.eye);
+    dur = cut ? 0 : s.shot === 'deck' && same ? 0 : same ? 0.7 : within ? clamp(0.75 + far / 24, 0.9, 1.6) : clamp(0.75 + far / 95, 0.8, 2.3);
     if (!dur) Object.assign(here, copy(to));
     t0 = clock; if (v.mood !== mood) { moodFrom = LIGHT[mood]; mood = v.mood; moodT = 0; }
     if (v.lit.join() !== lit.join() || moodT === 0) { lit = v.lit; stale = true; }
@@ -192,20 +213,21 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   }
 
   /* ---------- a journey: the bus, the student and the camera on one clock ---------- */
-  type Trip = { from: Place; to: Place; kind: Kind; quick: boolean; on: (e: RideEvent) => void; plan: Plan | null; t: number; blend: number; step: number; hidden: boolean; lit: boolean; goal: Cam; walk: Vector3; v: number };
+  type Trip = { from: Place; to: Place; kind: Kind; quick: boolean; on: (e: RideEvent) => void; plan: Plan | null; t: number; blend: number; step: number; hidden: boolean; lit: boolean; goal: Cam; walk: Vector3; v: number; fork: boolean };
   let ride: Trip | null = null;
   const eye = new Vector3(), aim = new Vector3(), fwd = new Vector3(), door = new Vector3();
   function startRide(a: Place, b: Place, kind: Kind, quick: boolean, on: (e: RideEvent) => void) {
     if (reduced || first) return false;
-    ride = { from: a, to: b, kind, quick, on, plan: null, t: 0, blend: 1, step: 0, hidden: false, lit: false, goal: copy(here), walk: new Vector3(), v: 0 };
+    after = null; path = null; if (within) { go(false); Object.assign(here, eyeOf(doorstep(now.pick ?? 1))); now = { ...now, shot: 'centre' }; mood = 'golden'; moodT = 1; light(1); place(now); veil = 1; veilTo = 0; } // out through the door it came in by
+    ride = { from: a, to: b, kind, quick, on, plan: null, t: 0, blend: 1, step: 0, hidden: false, lit: false, goal: copy(here), walk: new Vector3(), v: 0, fork: now.shot === 'fork' };
     from = copy(here); dur = 0; leaving = null; stroll = null; creep = null; wake(); return true;
   }
   /** Where the ride ends: the view of the page ahead, or of its front door while the page is still loading. */
-  const ahead = (to_: Place): Scene => (PLACE[now.shot] === to_ ? now : { shot: OPENS[to_], subject: now.subject, guide: now.guide });
+  const ahead = (to_: Place): Scene => (PLACE[now.shot] === to_ ? (inside(now.shot) ? { ...now, shot: 'centre' } : now) : { shot: OPENS[to_], subject: now.subject, guide: now.guide });
   /** Beside the open door, `off` metres out. */
   const byDoor = (off: number, o: Vector3) => { bus.root.updateMatrixWorld(); o.set(1.25 + off, 0, 2.95).applyMatrix4(bus.root.matrixWorld); if (off) o.y = ground(o.x, o.z) + 0.02; return o; };
   function begin(r: Trip) { // on the first frame, when the page ahead has said where it is
-    const f = (r.plan = plan(r.from, r.to, r.kind, r.quick, ahead(r.to).at ?? 1)), g = guide!;
+    const f = (r.plan = plan(r.from, r.to, r.kind, r.quick, ahead(r.to).at ?? 1, r.fork)), g = guide!;
     bus.root.visible = true; bus.at(ROADS[f.road], f.start); byDoor(2.4, r.walk);
     bus.at(ROADS[f.road], f.bus(0));
     shoot(f, 0, tall(), eye, aim); const far = here.eye.distanceTo(eye);
@@ -218,10 +240,9 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   function tickRide(dt: number) {
     const r = ride!; if (!r.plan) begin(r);
     const f = r.plan!, g = guide!, road = ROADS[f.road]; r.t += dt;
-    const t = r.t, s = f.bus(t), v = t < 0 ? 0 : f.speed(t), rolling = t >= f.aboard && t < f.there, boards = !r.hidden && r.from !== 'landing', turn = bus.root.rotation.y;
+    const t = r.t, s = f.bus(t), v = t < 0 ? 0 : f.speed(t), rolling = t >= f.aboard && t < f.there, boards = !r.hidden && r.from !== 'landing';
     bus.at(road, s);
-    const spin = Math.atan2(Math.sin(bus.root.rotation.y - turn), Math.cos(bus.root.rotation.y - turn)) / Math.max(dt, 0.004), push = clamp((v - r.v) / Math.max(dt, 0.004) / 9, -1, 1); r.v = v;
-    bus.bob(clock, v, push, clamp((spin * v) / 14, -1, 1));
+    bus.sway(dt, v, (v - r.v) / Math.max(dt, 0.004)); r.v = v;
 
     // the student: to the stop, in through the door; at the other end out of it
     const wide = f.aboard - f.called;
@@ -268,9 +289,10 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     if (v.mood !== mood) { moodFrom = LIGHT[mood]; mood = v.mood; moodT = 0; } lit = v.lit; stale = true;
     if (there) {
       if (r.to === 'stop') creep = { at: r.plan!.end, to: r.plan!.end };
-      else if (r.to !== 'home' && r.to !== 'board' && r.to !== 'landing') { const h = HOMEWARD[r.to]; leaving = { road: h.road, from: h.from, at: h.from, v: 0 }; }
+      else if (r.to !== 'home' && r.to !== 'board' && r.to !== 'landing') { const h = ONWARD(r.to); leaving = { road: h.road, from: h.from, at: h.from, v: 0 }; }
       place(s, true);
     } else { creep = null; place(s); }
+    const page = stage.get().scene; if (page && inside(page.shot)) show(page); // it goes straight on into the room that was asked for
     r.on('arrived');
   }
 
@@ -281,21 +303,36 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     const [k, i] = id.split(':'), n = Number(i);
     if (k === 'camp') { const c = mountain?.camps[n]; return c ? o.copy(c) : null; }
     if (k === 'peak') return summit.plaque(n, o);
+    if (k === 'room') return ROOMS[n] === undefined ? null : o.set(ROOMS[n]!, DEEP + 3.3, 0.5);
     if (k === 'door') { const x = DOORS[n], [cx, cz] = AT.centre; return x === undefined ? null : o.set(cx + x * Math.cos(0.32) + 5.2 * Math.sin(0.32), ground(cx, cz) + 0.35, cz - x * Math.sin(0.32) + 5.2 * Math.cos(0.32)); } // on the steps, in front of the classroom
     if (k === 'medal') { const c = glint.children[n]; return c ? c.getWorldPosition(o) : null; }
     if (k === 'guide') return guide ? o.copy(guide.root.position).setY(guide.root.position.y + 2) : null;
-    const at: Record<string, [number, number, number]> = { bus: [-3.4, 3.7, 14.4], tea: [-11.4, 4.3, 7], medals: [11.6, 5.6, 5], office: [-9.6, 4.9, -9.5], board: [1.5, 2.25, 1.6], exit: [13.5, 3.2, 14.5] };
+    if (k === 'way') { const [x, z] = AT.fork, narrow = tall(); return o.set(x + (n ? 1 : -1) * (narrow ? 2.3 : 3.6), ground(x, z) + (n ? 3.1 : 4) + (narrow ? (n ? -0.5 : 0.7) : 0), z + 0.2); }
+    const at: Record<string, [number, number, number]> = { bus: [-3.4, 3.7, 14.4], tea: [AT.tea[0] + 1, 2.72, AT.tea[1] + 3.5], medals: [AT.medals[0] - 1.05, 3.66, AT.medals[1] + 3.65], office: [AT.office[0] + 0.45, 2.98, AT.office[1] + 4], board: [1.5, 2.25, 1.6], exit: [17.4, tall() ? 1.1 : 2.9, tall() ? 9.6 : 7.6] };
     const a = at[k!]; return a ? o.set(a[0], a[1] + ground(a[0], a[2]) * 0.2, a[2]) : null;
   }
-  const halves = new WeakMap<HTMLElement, number>();
+  /** The signs of the page, with their sizes: measured once for each screen size, as reading a size on every frame would stall it. */
+  const sizes = new WeakMap<HTMLElement, { w: number; h: number; on: number }>(), placed_: { el: HTMLElement; x: number; y: number; w: number; h: number }[] = [];
   function pin() {
+    placed_.length = 0;
     for (const [id, set] of anchors) {
       if (!set.size) continue;
       const p = point(id, p3); if (!p) continue;
       p.project(cam); const off = p.z > 1 || p.z < -1, px = ((p.x + 1) / 2) * W, y = ((1 - p.y) / 2) * Hh;
-      // signposts near the edge of a narrow screen stay whole on it
-      for (const el of set) { let half = halves.get(el); if (half === undefined && el.dataset.keep !== undefined) { half = (el.firstElementChild as HTMLElement).offsetWidth / 2 + 8; halves.set(el, half); } const x = half && !off ? Math.max(half, Math.min(W - half, px)) : px; el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; if (off !== el.hasAttribute('data-off')) el.toggleAttribute('data-off', off); }
+      for (const el of set) {
+        if (off !== el.hasAttribute('data-off')) el.toggleAttribute('data-off', off);
+        if (off || el.dataset.keep === undefined) { el.style.transform = `translate3d(${px.toFixed(1)}px,${y.toFixed(1)}px,0)`; continue; }
+        let z = sizes.get(el); if (!z || z.on !== W) { const c = el.firstElementChild as HTMLElement; z = { w: c.offsetWidth, h: c.offsetHeight, on: W }; if (z.w) sizes.set(el, z); }
+        placed_.push({ el, x: Math.max(z.w / 2 + 8, Math.min(W - z.w / 2 - 8, px)), y, w: z.w, h: z.h }); // near the edge of a narrow screen a sign stays whole on it
+      }
     }
+    // two signs never cover each other, whatever the shape of the screen: they give way a little, up and down
+    for (let pass = 0; pass < 4; pass++) for (let i = 0; i < placed_.length; i++) for (let j = i + 1; j < placed_.length; j++) {
+      const a = placed_[i]!, b = placed_[j]!, ox = (a.w + b.w) / 2 + 6 - Math.abs(a.x - b.x), top = Math.max(a.y - a.h, b.y - b.h), oy = Math.min(a.y, b.y) - top + 4;
+      if (ox <= 0 || oy <= 0) continue;
+      const [up, down] = a.y - a.h / 2 < b.y - b.h / 2 ? [a, b] : [b, a]; up.y -= oy / 2; down.y += oy / 2;
+    }
+    for (const q of placed_) q.el.style.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`;
   }
   function draw() {
     const e = here.eye, sx = here.shift[0] * W, sy = here.shift[1] * Hh;
@@ -307,21 +344,23 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   }
   function frame(ms: number) {
     raf = 0; if (document.hidden || held) return;
-    const gap = ms - last, moving = dur > 0 || ride || leaving || stroll || (creep && creep.at !== creep.to) || moodT < 1 || restless > 0 || Math.abs(lean - leanTo) > 0.002;
+    const gap = ms - last, moving = dur > 0 || ride || leaving || stroll || (creep && creep.at !== creep.to) || moodT < 1 || restless > 0 || veil !== veilTo || Math.abs(lean - leanTo) > 0.002;
     // quiet moments run at half the rate: nobody sees it, and a phone stays cool
     if (!moving && gap < 30) { raf = requestAnimationFrame(frame); return; }
     const last0 = last, dt = Math.min(0.05, last ? gap / 1000 : 0.016); last = ms; clock += dt; restless = Math.max(0, restless - dt);
     if (moodT < 1) { moodT = Math.min(1, reduced ? 1 : moodT + dt / 0.9); light(easeOut(moodT)); }
     if (ride) tickRide(last0 ? Math.min(0.25, gap / 1000) : dt); // on a slow device the ride drops frames, it doesn't get longer
     else if (dur) {
-      const t = clamp((clock - t0) / dur), k = easeIO(t), rise = Math.min(16, from.eye.distanceTo(to.eye) * 0.1) * Math.sin(Math.PI * k);
-      here.eye.lerpVectors(from.eye, to.eye, k).y += rise; here.eye.y = Math.max(here.eye.y, Math.min(ground(here.eye.x, here.eye.z) + 2.2, 90)); here.at.lerpVectors(from.at, to.at, k);
+      const t = clamp((clock - t0) / dur), k = easeIO(t), rise = within ? 0 : Math.min(16, from.eye.distanceTo(to.eye) * 0.1) * Math.sin(Math.PI * k);
+      if (path) path.getPointAt(k, here.eye); else here.eye.lerpVectors(from.eye, to.eye, k).y += rise; if (!within) here.eye.y = Math.max(here.eye.y, Math.min(ground(here.eye.x, here.eye.z) + 2.2, 90)); here.at.lerpVectors(from.at, to.at, k);
       here.fov = lerp(from.fov, to.fov, k); here.shift = [lerp(from.shift[0], to.shift[0], k), lerp(from.shift[1], to.shift[1], k)]; here.dim = lerp(from.dim, to.dim, k);
       if (!placed && t > 0.45) { placed = true; place(now); }
-      if (t >= 1) { dur = 0; Object.assign(here, copy(to)); }
+      if (after && t > 0.5) veilTo = 1;
+      if (t >= 1) { dur = 0; path = null; Object.assign(here, copy(to)); const next = after; after = null; next?.(); }
     }
     if (!ride) tickLife(Math.min(0.1, dt));
-    doors.forEach((d, i) => { const goal = (now.shot === 'centre' || now.shot === 'porch' || now.shot === 'room') && now.pick === i ? 1 : 0; if (Math.abs(goal - d.open) > 0.004) { d.open = reduced ? goal : d.open + (goal - d.open) * (1 - Math.exp(-dt * 6)); restless = Math.max(restless, 0.1); } d.two[0]!.rotation.y = -d.open * 1.9; d.two[1]!.rotation.y = d.open * 1.9; });
+    doors.forEach((d, i) => { const goal = (now.shot === 'centre' || inside(now.shot)) && now.pick === i ? 1 : 0; if (Math.abs(goal - d.open) > 0.004) { d.open = reduced ? goal : d.open + (goal - d.open) * (1 - Math.exp(-dt * 6)); restless = Math.max(restless, 0.1); } d.two[0]!.rotation.y = -d.open * 1.9; d.two[1]!.rotation.y = d.open * 1.9; });
+    if (within && school.tick(dt, now, reduced)) { restless = Math.max(restless, 0.1); if (roomOf(now.shot) === null) stale = true; }
     if (now.shot === 'medals') glint.children.forEach((m, i) => { // the one looked at leans out of its niche and turns once
       const goal = now.pick === i ? 1 : 0, k = (m.userData.out as number | undefined) ?? 0;
       if (Math.abs(goal - k) > 0.004) { const o = reduced ? goal : k + (goal - k) * (1 - Math.exp(-dt * 5)); m.userData.out = o; m.position.z = -1.86 + o * 0.75; m.scale.setScalar(1 + o * 0.5); m.rotation.y = goal ? (1 - o) * Math.PI * 2 : 0; restless = Math.max(restless, 0.1); }
@@ -332,8 +371,10 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     if (!reduced) { clouds.position.x = Math.sin(clock * 0.012) * 26; clouds.children.forEach((c) => { c.updateMatrix(); }); clouds.updateMatrix(); }
     if (!reduced && (ride || ALIVE.has(now.shot))) birds.fly(clock);
     if (!reduced && now.shot === 'board') summit.cheer(clock);
-    if (!ride && !leaving && !creep) bus.bob(clock, 0);
-    canvas.style.opacity = here.dim ? String(1 - here.dim * 0.72) : '';
+    if (!ride && !leaving && !creep) bus.sway(dt, 0);
+    if (veil !== veilTo) { const d = dt / 0.26; veil = veilTo > veil ? Math.min(veilTo, veil + d) : Math.max(veilTo, veil - d); }
+    if (veil > 0 !== box.classList.contains('is-door')) box.classList.toggle('is-door', veil > 0);
+    canvas.style.opacity = veil || here.dim ? String((1 - here.dim * 0.72) * (1 - easeIO(veil))) : '';
     draw();
     // too slow on this device: draw fewer pixels, then stop the small movements, then hand over to the drawn pages
     if (gap < 400) { slow = lerp(slow, gap, 0.08); if (++count > 40 && slow > (moving ? 30 : 52)) { count = 0; if (dpr > 0.9) { dpr = Math.max(0.85, dpr * 0.78); size(); draw(); /* a new size empties the canvas: fill it in the same frame */ } else if (!calm) calm = true; else if (slow > 140 && !ride && worldPref() !== '3d') { markSlow(); giveUp(); return; } } }

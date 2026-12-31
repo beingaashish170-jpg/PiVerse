@@ -21,6 +21,24 @@ export const M = {
   lit: new MeshBasicMaterial({ vertexColors: true }),
 };
 
+/** The one clock of everything the wind and the water move. */
+export const wind = { value: 0 };
+/** Leaves: the higher up the tree, the further it bends. Each one sways in its own time. */
+export const leafy = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+leafy.onBeforeCompile = (s) => {
+  s.uniforms.wind = wind;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph = instanceMatrix[3].x * .21 + instanceMatrix[3].z * .17, up = max(position.y - .5, 0.); transformed.xz += up * up * .012 * vec2(sin(wind * 1.1 + ph) + .4 * sin(wind * 2.7 + ph * 3.), cos(wind * .9 + ph));\n#endif');
+};
+/** Water: bands of light that run down it. */
+export const stream = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+stream.onBeforeCompile = (s) => {
+  s.uniforms.wind = wind;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 at;').replace('#include <begin_vertex>', '#include <begin_vertex>\nat = position.xz;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 at; uniform float wind;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\nfloat rip = sin(at.x * 1.7 + wind * 1.6 + sin(at.y * 1.3)) * sin(at.y * 2.1 - wind * .9 + at.x * .4); diffuseColor.rgb += .16 * smoothstep(.55, .95, rip);');
+};
+
 // three keeps nothing of these between uses: each Mold copies the numbers it needs
 const box = new BoxGeometry(1, 1, 1), ball = new IcosahedronGeometry(1, 1), orb = new SphereGeometry(1, 18, 12);
 const tubes = new Map<string, BufferGeometry>();
@@ -163,4 +181,10 @@ export function noise(x: number, z: number, s = 0) {
   const h = (i: number, j: number) => { const k = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return (k - Math.floor(k)) * 2 - 1; };
   const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j, u = a * a * (3 - 2 * a), w = b * b * (3 - 2 * b);
   return lerp(lerp(h(i, j), h(i + 1, j), u), lerp(h(i, j + 1), h(i + 1, j + 1), u), w);
+}
+
+/** Frees what one object holds on the graphics chip. The shared materials in kit.ts stay. */
+export function drop(o: object) {
+  const x = o as { geometry?: { dispose(): void }; material?: { map?: { dispose(): void }; dispose(): void } };
+  x.geometry?.dispose(); if (x.material?.map) { x.material.map.dispose(); x.material.dispose(); }
 }

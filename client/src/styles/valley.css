@@ -2,6 +2,7 @@
 .world { position: fixed; inset: 0; z-index: 0; height: 100lvh; overflow: hidden; pointer-events: none; background: linear-gradient(#7FAAE6 0%, #C9DDF6 48%, #F6DCCB 76%, #B9CC9A 76.2%, #97B878 100%); }
 .world canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .5s var(--ease-out); }
 .world.is-on canvas { opacity: 1; }
+.world.is-door { background: #FFE2A3; } .world.is-door canvas { transition: none; } /* the light of a doorway, on the way in or out of the school */
 .world-wait { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; background: rgba(255, 255, 255, .9); font: 600 .95rem/1.3 var(--display); transition: opacity .3s; }
 .world-wait i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--night); animation: ww-turn .7s linear infinite; }
 .world.is-on .world-wait { opacity: 0; visibility: hidden; }
@@ -28,21 +29,40 @@ main:focus { outline: none; } /* focused by code after a ride, never by Tab */
 /* ---------- signposts pinned to the world ---------- */
 .pin { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; }
 .pin[data-off], .vl:not(.is-list) .pin:not([style]) { visibility: hidden; }
-.pin-a { position: absolute; left: 0; bottom: 0; translate: -50% 0; display: block; padding: 0 0 12px; border: 0; background: none; color: var(--night); text-decoration: none; cursor: pointer; transform-origin: 50% 100%; transition: transform .16s var(--ease-out); -webkit-tap-highlight-color: transparent; }
-.sign { position: relative; display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 6px 14px 6px 11px; border-radius: 14px; background: #fff; box-shadow: 0 10px 22px -12px rgba(13, 15, 26, .7), 0 0 0 1.5px rgba(23, 32, 90, .1); white-space: nowrap; transition: background-color .16s, color .16s; }
-.sign::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 13px; height: 13px; margin-left: -6.5px; rotate: 45deg; background: inherit; border-radius: 0 0 3px 0; }
-.sign .ico { flex: none; color: var(--dusk); }
-.sign-t { display: grid; text-align: left; }
-.sign b { font: 700 1rem/1.1 var(--display); letter-spacing: -.01em; }
-.sign [lang=ne] { font: 600 .84rem/1.25 var(--deva); color: #B3222A; }
-.is-exit .sign { min-height: 40px; }
+.pin-a { position: absolute; left: 0; bottom: 0; translate: -50% 0; display: block; padding: 0; border: 0; background: none; color: var(--night); text-decoration: none; cursor: pointer; transform-origin: 50% 100%; transition: transform .16s var(--ease-out); -webkit-tap-highlight-color: transparent; }
 .pin-a:active { transform: scale(.96); }
 .pin-a:focus-visible { outline: none; }
-.pin-a:focus-visible .sign { outline: 3px solid var(--glow); outline-offset: 3px; }
-.pin-a.is-told .sign { background: var(--night); color: #fff; }
-.pin-a.is-told .ico, .pin-a.is-told [lang=ne] { color: var(--glow); }
 .pin:has(.is-told, :focus-visible) { z-index: 3; }
-@media (hover: hover) and (pointer: fine) { .pin-a:hover .sign { background: var(--night); color: #fff; } .pin-a:hover .ico, .pin-a:hover [lang=ne] { color: var(--glow); } .pin:hover { z-index: 3; } }
+@media (hover: hover) and (pointer: fine) { .pin:hover { z-index: 3; } }
+
+/* what hangs at each place (components/town/PlaceSign.tsx) */
+.sg { position: relative; display: block; color: var(--night); text-align: left; white-space: nowrap; filter: drop-shadow(0 7px 8px rgba(20, 14, 10, .38)); transition: filter .18s var(--ease-out), transform .22s var(--ease-out); transform-origin: 50% 0; }
+.sg-face { position: relative; display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 7px 14px; }
+.sg .ico { flex: none; }
+.sg-t { display: grid; } .sg b { font: 700 1rem/1.12 var(--display); letter-spacing: -.01em; } .sg [lang=ne] { font: 600 .84rem/1.25 var(--deva); }
+/* tea: a wooden board on two ropes; the glass steams */
+.sg.is-tea .sg-face { border: 3px solid #4A2E1E; border-radius: 5px; background: repeating-linear-gradient(177deg, transparent 0 9px, rgba(0, 0, 0, .09) 9px 10px), #7B4E32; color: #FFF6E2; } .sg.is-tea [lang=ne] { color: #FFD48A; }
+.sg-ropes { position: absolute; left: 16%; right: 16%; bottom: calc(100% - 3px); height: 16px; border: solid #4A2E1E; border-width: 3px 3px 0; }
+.sg-steam { animation: steam 2.6s ease-in-out infinite; } @keyframes steam { 0%, 100% { opacity: .35; transform: translateY(1px); } 50% { opacity: 1; transform: translateY(-1px); } }
+/* medals: a red ribbon with cut ends, a gold medal over it */
+.sg.is-medals { padding-top: 15px; } .sg.is-medals .sg-face { justify-content: center; padding: 14px 26px 7px; background: linear-gradient(90deg, #8E1D25 14px, transparent 14px calc(100% - 14px), #8E1D25 calc(100% - 14px)), #B9262E; clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 50%, 100% 100%, 0 100%, 11px 50%); color: #fff; text-align: center; } .sg.is-medals [lang=ne] { color: #FFE0A6; }
+.sg-medal { position: absolute; z-index: 1; left: 50%; top: 0; display: grid; place-items: center; width: 28px; height: 28px; margin-left: -14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFE9A8, #EBB12F 62%, #C98A17); box-shadow: 0 0 0 2.500px #9C6A10; color: #7A4E08; transition: transform .5s var(--ease-out); }
+/* leaderboard: the morning paper */
+.sg.is-board { rotate: -1.500deg; } .sg.is-board .sg-face { display: block; min-width: 128px; padding: 7px 12px 8px; border: 1px solid #CFC6AE; border-bottom-width: 3px; background: linear-gradient(90deg, transparent 49.600%, rgba(70, 55, 30, .16) 50%, transparent 50.400%), #F8F3E4; } .sg.is-board .sg-t { justify-items: center; padding-bottom: 4px; border-bottom: 3px double #3B3527; } .sg.is-board b { font-size: 1.060rem; color: #211D14; } .sg.is-board [lang=ne] { color: #A61F28; }
+.sg-print { display: grid; grid-template-columns: 1.300fr 1fr 1fr; gap: 6px; height: 12px; margin-top: 5px; } .sg-print i { background: repeating-linear-gradient(#8E866F 0 1.500px, transparent 1.500px 4px); } .sg-print i:first-child { background: #B7AE96; }
+/* office: an enamel plate, four screws */
+.sg.is-office .sg-face { border-radius: 4px; background: radial-gradient(circle, #C9D2F4 1.800px, transparent 2.200px) 0 0 / calc(100% - 12px) calc(100% - 12px) no-repeat, #2D3C94; background: radial-gradient(circle at 7px 7px, #C9D2F4 2px, transparent 2.400px), radial-gradient(circle at calc(100% - 7px) 7px, #C9D2F4 2px, transparent 2.400px), radial-gradient(circle at 7px calc(100% - 7px), #C9D2F4 2px, transparent 2.400px), radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #C9D2F4 2px, transparent 2.400px), #2D3C94; box-shadow: inset 0 0 0 2px #2D3C94, inset 0 0 0 3.500px rgba(255, 255, 255, .8); padding-inline: 17px; color: #fff; } .sg.is-office [lang=ne] { color: #D9E0FF; }
+/* the driver: the route plate from behind his windscreen, its lamps on */
+.sg.is-tickets .sg-face { border: 3px solid var(--night); border-radius: 9px; background: var(--glow); } .sg.is-tickets [lang=ne] { color: #7E1219; }
+.sg.is-tickets .sg-face::before, .sg.is-tickets .sg-face::after { content: ""; position: absolute; top: -7px; width: 9px; height: 9px; border-radius: 50%; background: #FFF6D8; box-shadow: 0 0 0 2px var(--night); } .sg.is-tickets .sg-face::before { left: 12px; } .sg.is-tickets .sg-face::after { right: 12px; }
+/* the way out: an arrow, quieter than the rest */
+.sg.is-gate .sg-face { min-height: 44px; padding-right: 26px; background: #E9E6DC; clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 50%, calc(100% - 15px) 100%, 0 100%); color: #3A3A46; } .sg.is-gate [lang=ne] { color: #8C2229; }
+/* looked at: it comes forward and lights up; each has its own small gesture */
+.is-told .sg, .pin-a:focus-visible .sg { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 9px rgba(255, 214, 122, .95)) drop-shadow(0 9px 10px rgba(20, 14, 10, .4)); transform: scale(1.070); }
+.pin-a:focus-visible .sg-face { outline: 3px solid var(--glow); outline-offset: 2px; }
+.is-told .sg.is-tea { animation: swing 1.100s var(--ease-io); } @keyframes swing { 0%, 100% { rotate: 0deg; } 25% { rotate: 4deg; } 55% { rotate: -2.500deg; } 80% { rotate: 1deg; } }
+.is-told .sg-medal { transform: rotateY(360deg) scale(1.120); }
+.is-told .sg.is-board { rotate: 0deg; }
 
 /* ---------- the village ---------- */
 .vl { position: absolute; inset: 0; overflow: hidden; overflow: clip; }
@@ -52,25 +72,25 @@ main:focus { outline: none; } /* focused by code after a ride, never by Tab */
 .vl.is-list .vl-signs { position: absolute; left: 50%; top: 42%; translate: -50% -50%; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: min(640px, 100% - 32px); }
 .vl.is-list .pin { position: static; width: auto; height: auto; transform: none !important; visibility: visible; }
 .vl.is-list .pin-a { position: static; translate: none; padding: 0; }
-.vl.is-list .sign::after { display: none; }
 .vl-talk { position: absolute; z-index: 4; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 12px; width: min(430px, 100% - 32px); pointer-events: none; }
 .vl-talk > * { pointer-events: auto; }
 .vl-face { flex: none; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: transform .16s var(--ease-out); }
 .vl-face .gd-head { width: 62px; height: 62px; }
 .vl-face:active { transform: scale(.95); }
 .vl-face:focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; }
-.vl-talk .pv-say { flex: 1; font-size: 17px; }
+.vl-talk .pv-say { flex: 1; min-width: 0; font-size: 17px; }
 .vl-talk .pv-say:has(.mt-say-x) { padding-right: 40px; }
 .vl-talk .pv-say::after { left: -7px; bottom: 22px; border-radius: 0 0 0 4px; }
+@media (max-width: 340px) { .vl-talk .say-acts { gap: 6px; } .vl-talk .say-acts .btn.sm { padding: 0 12px; } }
 .vl-on { display: inline-flex; max-width: 100%; margin-top: 10px; min-height: 44px; }
 .vl-on span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rb-says { font-size: .9rem; line-height: 1.4; color: #D5D8EE; }
 @media (max-width: 700px) {
-  .vl .sign { padding: 4px 10px 4px 8px; gap: 6px; min-height: 44px; }
-  .vl .sign b { font-size: .88rem; } .vl .sign [lang=ne] { font-size: .78rem; } .vl .sign .ico { width: 18px; }
+  .vl .sg-face { gap: 6px; min-height: 44px; padding: 4px 9px; } .vl .sg.is-medals .sg-face { padding: 13px 18px 5px; } .vl .sg.is-gate .sg-face { padding-right: 20px; } .vl .sg.is-board .sg-face { min-width: 104px; padding: 5px 9px 6px; }
+  .vl .sg b { font-size: .88rem; } .vl .sg [lang=ne] { font-size: .78rem; }
 }
 @media (max-width: 700px) and (orientation: portrait) { .vl-talk { left: 16px; width: auto; } }
-@media (prefers-reduced-motion: reduce) { .pin-a, .vl-face, .world canvas, .vl-signs { transition: none; } .world-wait i { animation-duration: 2s; } }
+@media (prefers-reduced-motion: reduce) { .sg, .sg-steam, .is-told .sg.is-tea { animation: none; transition: none; } .pin-a, .vl-face, .world canvas, .vl-signs { transition: none; } .world-wait i { animation-duration: 2s; } }
 
 /* ---------- a page's paper, over the scene ---------- */
 .sheet-room { padding-top: var(--peek); }
@@ -126,17 +146,14 @@ main:focus { outline: none; } /* focused by code after a ride, never by Tab */
 /* ---------- the learning pages: their content on paper, the scene above it (or beside it) ---------- */
 .has-world .lp { box-sizing: border-box; width: min(1120px, 100%); min-height: calc(100svh - 64px - 42svh); margin-top: 42svh; padding: 22px clamp(16px, 4vw, 44px) 56px; border-radius: 28px 28px 0 0; background: var(--snow); box-shadow: 0 -18px 50px -26px rgba(13, 15, 26, .6); animation: sheet-up .5s var(--ease-out) both; }
 .has-world .lp.lv { width: min(920px, 100%); margin-top: 36svh; }
-.has-world .lp.is-centre { position: relative; z-index: 1; margin-top: 54svh; }
-.has-world .lp.is-centre .tr-head { margin-bottom: 18px; } .has-world .lp.is-centre .tr-shelf { margin-top: 0; }
 /* the grade signs stand on the school's steps, each in front of its classroom; the page slides up over them */
 .tr-signs { position: fixed; inset: 0; z-index: 0; margin: 0; padding: 0; border: 0; pointer-events: none; }
 .tr-signs .dr { display: block; pointer-events: auto; }
-.tr-signs .dr-sign { position: absolute; left: 0; top: 0; translate: -50% 0; box-sizing: border-box; width: clamp(104px, 11vw, 168px); margin: 0; padding: 7px 6px 8px; }
-@media (max-width: 700px) { .has-world .lp.is-centre { margin-top: 42svh; } .tr-signs .dr-sign { width: min(28vw, 112px); padding-inline: 3px; } }
+.tr-signs .dr-sign { position: absolute; left: 0; top: 0; translate: -50% 0; box-sizing: border-box; width: clamp(104px, 12vw, 180px); margin: 0; padding: 7px 6px 8px; }
 .has-world .notyet { width: min(620px, 100% - 32px); margin: 46svh auto 40px; padding: 28px 24px; border-radius: 28px; background: var(--snow); box-shadow: 0 18px 50px -26px rgba(13, 15, 26, .6); }
 @media (min-width: 960px) { .has-world .lp.cp { width: min(640px, 52vw); min-height: calc(100svh - 92px); margin: 28px 0 28px var(--side); border-radius: 28px; } }
 /* the guide stands in the valley: on the paper only their words stay */
-.has-world :is(.tr-guide, .ls-guide) .gd { display: none; }
+.has-world .ls-guide .gd { display: none; }
 .has-world .ls { background: none; min-height: 0; }
 .has-world .ls-me { position: static; min-height: 44px; padding: 0; width: auto; height: auto; }
 .has-world .ls-me.is-still { display: none; }
@@ -200,6 +217,6 @@ main:focus { outline: none; } /* focused by code after a ride, never by Tab */
 .in-valley .uni-left { margin-left: -14px; padding-inline: 14px; }
 .in-world .auth-top a { padding: 6px 14px 6px 8px; border-radius: 14px; background: var(--snow); }
 @media (max-width: 959px) { .in-valley .dk-pane.ex > :is(.ex-copy, .ex-sky) { background: none; box-shadow: none; padding: 0; } .in-valley .dk-pane.ex { box-sizing: border-box; height: max-content; margin-block: auto; padding: 16px; border-radius: 26px; background: rgba(23, 32, 90, .95); } }
-.has-world:has(.tr.is-dim) .world { background: var(--night); } /* what shows through when a video dims the valley */
+.has-world:has(.tr.in-videos) .world:not(.is-door) { background: #15112B; } /* what shows through when a video dims the cinema */
 .has-world .tr.is-dim .lp-back { color: inherit; }
-@media (max-width: 480px) { .vl:not(.is-list) .pin-a .ico { display: none; } } /* six signs fit side by side without their pictures */
+@media (max-width: 480px) { .vl:not(.is-list) .sg-face > .ico, .vl:not(.is-list) .sg-cup { display: none; } } /* six signs fit side by side without their pictures */

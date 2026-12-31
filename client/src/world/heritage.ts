@@ -155,6 +155,19 @@ function soul(m: Mold, x: number, z: number, ry: number, top: string, legs: stri
 /** A street lamp, lit. */
 const batti = (m: Mold, lit: Mold) => { m.post(0.09, 0.07, 3.4, C.night, 0, -0.2, 0, 6); m.box(0.42, 0.08, 0.42, C.night, 0, 3.7, 0); lit.box(0.26, 0.42, 0.26, C.lit, 0, 3.24, 0); };
 
+/** What stands beside a hill road. Each draws facing the road (+z). */
+const chorten = (m: Mold) => { m.box(1.5, 0.5, 1.5, C.stoneLt, 0, -0.15, 0); m.box(1.15, 0.5, 1.15, C.lime, 0, 0.35, 0); m.ball(0.52, C.white, 0, 1.15, 0, 0.9); m.box(0.4, 0.3, 0.4, C.gold, 0, 1.5, 0); m.cone(0.2, 0.75, C.gold, 0, 1.8, 0, 6); };
+const mani = (m: Mold) => { m.box(4.6, 1.05, 0.95, C.stoneDk, 0, -0.15, 0); m.box(4.8, 0.14, 1.15, C.stoneLt, 0, 0.9, 0); for (let i = 0; i < 6; i++) { m.box(0.56, 0.66, 0.08, i % 2 ? C.slate : C.stone, -1.9 + i * 0.76, 0.12, 0.49); for (const y of [0.32, 0.5]) m.box(0.36, 0.05, 0.03, C.cream, -1.9 + i * 0.76, y, 0.54); } };
+/** Prayer wheels in a row under a little roof. */
+const wheels = (m: Mold, _: Mold, soft: Mold) => { m.box(5, 0.5, 0.9, C.stone, 0, -0.15, 0); for (let i = 0; i < 6; i++) { const x = -2.05 + i * 0.82; soft.post(0.28, 0.28, 0.72, i % 2 ? C.gold : C.lali, x, 0.52, 0.05, 11); m.post(0.03, 0.03, 1.05, C.woodDk, x, 0.35, 0.05, 4); } for (const x of [-2.5, 2.5]) m.box(0.14, 1.7, 0.14, C.woodDk, x, 0.1, 0.05); m.gable(5.7, 1.5, 0.5, C.tile, 0, 1.75, 0.05); };
+/** A pati: the open resting house every old road has. */
+const pati = (m: Mold) => { m.box(5, 0.65, 3.2, C.stoneDk, 0, -0.2, 0); m.box(4.8, 0.1, 3, C.stoneLt, 0, 0.45, 0); m.box(4.4, 1.9, 0.22, C.brick, 0, 0.55, -1.3); for (const x of [-2, -0.67, 0.67, 2]) { m.post(0.12, 0.1, 1.95, C.woodDk, x, 0.5, 1.15, 6); m.bar([x, 2, 1.15], [x, 2.45, 1.6], 0.06, C.woodLt); } m.box(4.6, 0.18, 0.2, C.woodDk, 0, 2.42, 1.15); m.box(4, 0.08, 1.1, C.woodLt, 0, 0.62, -0.6); tiles(m, 6.4, 4.6, 1.25, 4, 0, 2.55, 0); };
+/** A yellow road sign: a bend, or children crossing to school. */
+const roadSign = (kids: boolean) => (m: Mold) => { m.post(0.05, 0.05, 2.1, C.stoneDk, 0, -0.2, 0, 5); m.box(0.86, 0.86, 0.05, C.night, 0, 1.75, 0, 0, 0, Math.PI / 4); m.box(0.76, 0.76, 0.06, C.glow, 0, 1.81, 0.01, 0, 0, Math.PI / 4); if (kids) for (const [x, h] of [[-0.13, 0.32], [0.13, 0.24]] as const) { m.box(0.09, h, 0.03, C.night, x, 2.0, 0.06); m.ball(0.065, C.night, x, 2.08 + h, 0.06); } else { m.box(0.08, 0.3, 0.03, C.night, -0.05, 1.98, 0.06); m.box(0.08, 0.32, 0.03, C.night, 0.05, 2.2, 0.06, 0, 0, -0.7); } };
+const milestone = (m: Mold) => { m.box(0.5, 0.62, 0.3, C.white, 0, -0.1, 0); m.post(0.25, 0.25, 0.3, C.glow, 0, 0.52, 0, 10, Math.PI / 2); m.box(0.3, 0.05, 0.02, C.night, 0, 0.3, 0.16); };
+const stack = (m: Mold) => { m.post(0.12, 0.1, 2.7, C.woodDk, 0, -0.2, 0, 5); m.cone(1.15, 2.1, '#D9B65B', 0, 0.35, 0, 9); m.cone(0.6, 0.8, '#C9A34B', 0, 2, 0, 8); }; // rice straw, drying round a pole
+const stall = (m: Mold) => { for (const x of [-1.1, 1.1]) for (const z of [-0.6, 0.6]) m.post(0.05, 0.05, 2.2, C.woodDk, x, -0.1, z, 5); m.box(2.5, 0.1, 1.3, C.woodLt, 0, 0.75, 0); m.at(0, 2.05, 0, 0, () => { for (let i = 0; i < 6; i++) m.box(0.5, 0.06, 1.9, i % 2 ? C.white : C.leafDk, -1.25 + i * 0.5, 0, 0); }, 1, 0.16); for (let i = 0; i < 3; i++) { const x = -0.8 + i * 0.8; m.box(0.68, 0.2, 0.95, C.wood, x, 0.85, 0.05); for (let k = 0; k < 7; k++) m.ball(0.14, [C.glow, C.lali, C.leaf][i]!, x - 0.2 + (k % 3) * 0.2, 1.1, -0.25 + Math.floor(k / 3) * 0.27); } };
+
 /** Birds that circle over the stupa: one draw for all of them. */
 const FLOCK = 15;
 export function buildBirds() {
@@ -181,7 +194,7 @@ function beside(road: RoadId, s: number, off: number) {
   return { x: p.x + t.z * off, z: p.z - t.x * off, ry: Math.atan2(-t.z * off, t.x * off), along: Math.atan2(t.x, t.z), y: p.y };
 }
 
-export function buildHeritage() {
+export function buildHeritage(clear: (x: number, y: number, z: number, s: number) => boolean) {
   reseed(777);
   const all = new Group();
   /** One part of the valley: its own few meshes, so what is behind the camera costs nothing. */
@@ -215,10 +228,54 @@ export function buildHeritage() {
   quarter((put, m) => { // the old town and its gate, in the west
     const s = reach(ROADS.ring, -22.2, 7), g = beside('ring', s, 0.001);
     put(g.x, g.y - 0.1, g.z, g.along, cityGate);
-    for (const [d, off, o] of [[-7.4, 13.5, { floors: 3, w: 5.4, d: 4.4, wall: C.brick }], [7.2, 10.4, { floors: 3, w: 5.2, d: 4.4, wall: C.brickLt, door: C.lali }]] as const) { const b = beside('training', s + d, off); put(b.x, ground(b.x, b.z), b.z, b.ry, (k, lit) => { house(k, lit, o); }); }
+    for (const [d, off, o] of [[7.2, 21, { floors: 3, w: 5.2, d: 4.4, wall: C.brickLt, door: C.lali }]] as const) { const b = beside('training', s + d, off); put(b.x, ground(b.x, b.z), b.z, b.ry, (k, lit) => { house(k, lit, o); }); }
     const k = beside('ring', reach(ROADS.ring, 33, 5.5), 9.5); put(k.x, ground(k.x, k.z), k.z, k.ry, kirana);
-    const t = beside('ring', s - 15, 9); put(t.x, ground(t.x, t.z), t.z, t.along + 0.15, tempo);
-    for (const [d, off, top, legs, load] of [[-17.6, 7.4, C.dusk, '#D9D5C9', 0], [-12.4, 8.6, C.lali, '#23202B', 1], [-3, 5.4, '#3E8E6A', C.cream, 0]] as const) { const b = beside('ring', s + d, off); soul(m, b.x, b.z, b.ry + (load ? 1.6 : 0.4), top, legs, { load: load === 1 }); }
+    const t = beside('ring', s - 9, 8.4); put(t.x, ground(t.x, t.z), t.z, t.along + 0.15, tempo);
+    for (const [d, off, top, legs, load] of [[-13.4, -5.2, C.dusk, '#D9D5C9', 0], [-7.6, -4.6, C.lali, '#23202B', 1], [-3, 5.4, '#3E8E6A', C.cream, 0]] as const) { const b = beside('ring', s + d, off); soul(m, b.x, b.z, b.ry + (load ? 1.6 : 0.4), top, legs, { load: load === 1 }); }
+  });
+
+  // Every road has its own character, so a student knows where they are going by what goes by. `off`: metres from the middle, + is left
+  type Thing = (m: Mold, lit: Mold, soft: Mold) => void;
+  const along_ = (road: RoadId, things: [at: number, off: number, what: Thing, turn?: number][]) => quarter((put) => {
+    for (const [at, off, what, turn = 0] of things) { const b = beside(road, ROADS[road].len * at, off), y = ground(b.x, b.z); if (clear(b.x, y, b.z, 0.7)) put(b.x, y, b.z, b.ry + turn, what); }
+  });
+  const person = (top: string, legs: string, load = false): Thing => (m) => { m.at(0, 0, 0, 0, () => { m.post(0.2, 0.17, 0.86, legs, 0, 0, 0, 6); m.post(0.24, 0.17, 0.62, top, 0, 0.82, 0, 7); m.ball(0.2, C.skin, 0, 1.62, 0.02, 1.12); m.ball(0.205, C.hair, 0, 1.7, -0.04, 0.95); if (load) { m.cone(0.36, 0.7, C.woodLt, 0, 0.95, -0.42, 7); m.ball(0.34, C.leaf, 0, 1.72, -0.42, 0.6); } }); };
+  const lamp: Thing = (m, lit) => batti(m, lit);
+  const pupils: Thing = (m) => { for (const [x, c] of [[-0.5, C.sky], [0.15, C.sky], [0.75, C.lali]] as const) m.at(x, 0, 0, 1.4, () => { m.post(0.16, 0.14, 0.62, C.night, 0, 0, 0, 6); m.post(0.2, 0.15, 0.5, c, 0, 0.6, 0, 7); m.ball(0.18, C.skin, 0, 1.24, 0, 1.1); m.ball(0.185, C.hair, 0, 1.31, -0.04); m.box(0.3, 0.36, 0.16, C.glow, 0, 0.66, -0.24); }, 0.92); };
+  // to school: children with their bags, a resting house, lamps, a milestone
+  along_('training', [[0.42, 5.4, roadSign(true)], [0.5, -5.6, milestone], [0.56, 6.8, pati], [0.62, -5.2, lamp], [0.68, 5.2, pupils], [0.74, -6.4, stack], [0.8, 5.2, lamp], [0.86, -5.6, milestone], [0.9, 5.6, person(C.dusk, '#D9D5C9')]]);
+  // to the mountain: carved stones, white chortens, porters with their loads
+  along_('trek', [[0.55, 5.8, mani], [0.62, -5.4, chorten], [0.66, 5.2, person('#8A5F22', '#3A3F55', true)], [0.72, 6, chorten], [0.78, -5.8, mani], [0.83, 5.2, person(C.lali, '#23202B', true)], [0.88, -5.4, chorten]]);
+  // to the Hall of Achievers: past the stupa's prayer wheels, fruit sellers and terraces of rice
+  along_('board', [[0.36, -6, stall], [0.41, -5.2, person('#3E8E6A', C.cream)], [0.47, -6, wheels], [0.53, -5.2, lamp], [0.59, 6, wheels], [0.66, -5.6, roadSign(false)], [0.72, 6.2, stack], [0.75, 8.4, stack], [0.8, -5.6, chorten], [0.87, 5.6, lamp]]);
+  along_('ring', [[0.33, 6.6, stall], [0.36, 5.4, person(C.glow, '#3A3F55')], [0.44, -5.4, lamp], [0.55, 5.6, milestone]]);
+  along_('arrive', [[0.12, 5.6, chorten], [0.2, -5.6, milestone], [0.5, -5.8, stack], [0.62, 5.4, roadSign(false)], [0.72, -6.4, stall]]);
+
+  quarter((put, m) => { // the garden inside the bus park: somewhere to wait
+    const [x, z] = [3.4, 22.4], y = ground(x, z);
+    m.post(2.7, 2.7, 0.3, C.stoneLt, x, y - 0.1, z, 14); m.post(2.4, 2.4, 0.2, C.grassDk, x, y + 0.12, z, 14); put(x, y + 0.15, z, 0, chorten);
+    for (let i = 0; i < 20; i++) m.ball(0.2, i % 3 ? C.glow : '#F07B2E', x + Math.cos(i * 0.314) * 2, y + 0.4, z + Math.sin(i * 0.314) * 2, 0.8);
+    for (const [dx, dz, ry] of [[-5.4, -0.4, 1.35], [5.6, 0.2, -1.35]] as const) put(x + dx, y, z + dz, ry, (k) => { k.box(2.2, 0.12, 0.55, C.woodLt, 0, 0.5, 0); k.box(2.2, 0.45, 0.1, C.woodLt, 0, 0.72, -0.26); for (const s of [-0.85, 0.85]) k.box(0.12, 0.5, 0.45, C.woodDk, s, 0, 0); });
+    for (let i = 0; i < 9; i++) m.box(1.1, 0.06, 0.8, i % 2 ? '#D9C6A8' : '#CDB795', x - 4 + i * 1, y - 0.01, z + 3.5 + Math.sin(i * 1.7) * 0.15, i * 0.2);
+    soul(m, x - 5.2, z - 0.4, 1.35, C.peach, '#4B5480', { sit: true, y: y + 0.42 }); soul(m, x + 5, z - 2, -2.2, C.leafDk, '#D9D5C9');
+  });
+  quarter((put) => { // where the two roads part: the signpost the driver stops at
+    const [x, z] = AT.fork, y = ground(x, z);
+    put(x, y, z, 0, (k) => {
+      k.post(1.5, 1.25, 0.45, C.stoneDk, 0, -0.15, 0, 9); k.post(1.1, 0.9, 0.35, C.stoneLt, 0, 0.28, 0, 9); k.post(0.2, 0.15, 5.2, C.woodDk, 0, 0.4, 0, 8); k.orb(0.24, C.gold, 0, 5.75, 0, 1.2);
+      k.at(-1.6, 4.15, 0.05, 0.12, () => { k.box(2.9, 0.62, 0.14, C.lali, 0, 0, 0); k.box(0.44, 0.44, 0.13, C.lali, -1.45, 0.09, 0, 0, 0, Math.PI / 4); }); k.at(1.6, 3.2, 0.05, -0.12, () => { k.box(2.9, 0.62, 0.14, C.dusk, 0, 0, 0); k.box(0.44, 0.44, 0.13, C.dusk, 1.45, 0.09, 0, 0, 0, Math.PI / 4); });
+      for (let i = 0; i < 9; i++) k.ball(0.13, i % 2 ? C.glow : '#F07B2E', Math.cos(i * 0.7) * 1.05, 0.7, Math.sin(i * 0.7) * 1.05);
+    });
+    // on the school's side a pile of books and a lantern, on the mountain's side a pack, a rope and a stick
+    put(x - 2.6, y, z + 0.9, 0.3, (k, lit) => { k.box(1.5, 0.4, 0.7, C.woodLt, 0, 0, 0); [[C.lali, 0.9], [C.dusk, 0.8], [C.glow, 0.72], [C.leafDk, 0.6]].forEach(([c, w], i) => k.box(w as number, 0.16, 0.5, c as string, -0.15, 0.4 + i * 0.16, 0, i * 0.15)); lit.box(0.2, 0.3, 0.2, C.lit, 0.52, 0.46, 0); k.box(0.28, 0.08, 0.28, C.night, 0.52, 0.78, 0); });
+    put(x + 2.6, y, z + 0.9, -0.3, (k, _, soft) => { k.ball(0.55, C.stone, 0.5, 0.1, -0.2, 0.7); soft.orb(0.42, '#E0703E', -0.1, 0.5, 0.1, 1.2); k.box(0.5, 0.2, 0.25, C.night, -0.1, 0.3, 0.42); soft.add(ring(0.3, 0.07, 12), C.cream, 0.75, 0.55, 0.15, 1, 1, 1, 0.4); k.bar([0.95, 0, 0.3], [0.6, 1.7, -0.1], 0.04, C.wood); });
+    put(x + 6.4, ground(x + 6.4, z - 5), z - 5, -0.4, chorten); put(x - 7, ground(x - 7, z + 1), z + 1, 0.6, (k, lit) => batti(k, lit)); put(x - 1.2, ground(x - 1.2, z - 6), z - 6, 0, mani);
+  });
+  quarter((put, m) => { // the hill temple in the west, after Swayambhu: the long stair, the white dome, a shrine each side
+    const [x, z] = AT.hill, y = ground(x, z), s = 0.95;
+    m.post(8.4, 7.8, 0.7, C.stoneLt, x, y - 0.35, z, 14); put(x, y + 0.3, z, s, (k, _, soft) => stupa(k, soft, 1.45));
+    for (const [a, r] of [[2.2, 6.4], [-0.2, 6.6]] as const) put(x + Math.sin(a) * r, y + 0.3, z + Math.cos(a) * r, a, (k) => { k.box(2, 2, 2, C.brick, 0, 0, 0); k.box(0.8, 1.3, 0.1, C.gold, 0, 0.1, 1.01); tiles(k, 3.6, 3.6, 1, 3, 0, 2, 0); k.box(1.1, 0.9, 1.1, C.brick, 0, 2.9, 0); tiles(k, 2.3, 2.3, 0.9, 3, 0, 3.8, 0); k.cone(0.16, 0.7, C.gold, 0, 4.7, 0, 6); });
+    for (let i = 0; i < 24; i++) { const d = 7.4 + i * 0.85, px = x + Math.sin(s) * d, pz = z + Math.cos(s) * d; m.box(2.6, 0.5, 0.95, i % 2 ? C.stoneLt : C.stone, px, ground(px, pz) - 0.2, pz, s); if (i % 5 === 2) for (const o of [-1.7, 1.7]) m.ball(0.42, C.stoneDk, px + Math.cos(s) * o, ground(px, pz) + 0.3, pz - Math.sin(s) * o, 1.2); }
   });
 
   quarter((put, m) => { // the way in: the bridge, and a wayside chaitya where the gate road turns round
@@ -232,6 +289,7 @@ export function buildHeritage() {
   const cords: Parameters<typeof flags>[0] = [];
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.39; cords.push([bx, by + TOP - 1.6, bz, bx + Math.cos(a) * 12.5, by + 2.2, bz + Math.sin(a) * 12.5, 1.5]); }
   cords.push([dx + 5, dy + 15, dz - 1.2, dx - 7.6, dy + 9.4, dz + 0.6, 1.4], [bx - 3, by + TOP - 3, bz, 28, ground(28, 11) + 6.5, 11.5, 3]);
+  { const [hx, hz] = AT.hill, hy = ground(hx, hz) + 10; for (const a of [0.4, 2, 3.5, 5]) { const px = hx + Math.cos(a) * 13, pz = hz + Math.sin(a) * 13; cords.push([hx, hy, hz, px, ground(px, pz) + 2.4, pz, 1.4]); } const [fx, fz] = AT.fork, fy = ground(fx, fz); cords.push([fx, fy + 5.6, fz, fx + 6.4, ground(fx + 6.4, fz - 5) + 2.5, fz - 5, 0.7]); }
   const w = beside('arrive', BRIDGE, 3.2), e = beside('arrive', BRIDGE, -3.2); for (const s of [w, e]) { const c = Math.cos(w.along), n = Math.sin(w.along); cords.push([s.x - n * 6.3, s.y + 2.6, s.z - c * 6.3, s.x + n * 6.3, s.y + 2.6, s.z + c * 6.3, 0.35]); }
   all.add(flags(cords));
   const sign = board([{ t: 'नमस्ते', size: 0.62, ne: true }], { w: 3.4, h: 0.95, bg: C.night, fg: C.glow, edge: C.gold }), [gx, , gz] = SIGHTS.gate, gd = beside('ring', reach(ROADS.ring, gx, gz), 0.001);

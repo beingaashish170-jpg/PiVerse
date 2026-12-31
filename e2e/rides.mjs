@@ -1,6 +1,6 @@
 /**
  * End-to-end check of the one-take bus rides, in a real browser against running apps, in the 3D valley.
- *   E2E_EMAIL=... E2E_PASSWORD=... node e2e/rides.mjs [auth] [near] [far] [history] [still]      (no name: all)
+ *   E2E_EMAIL=... E2E_PASSWORD=... node e2e/rides.mjs [auth] [near] [far] [history] [school] [still]      (no name: all)
  * The account must be confirmed and have a profile. Drawn by the processor when there is no graphics chip, so it is slow;
  * the parts don't depend on each other and can run side by side. E2E_SHOTS=dir keeps screenshots, E2E_PHONE=1 uses a phone.
  */
@@ -77,6 +77,15 @@ await Promise.all([
     await p.goBack(); await p.waitForTimeout(700); ok('Back during a ride ends it', at(p) === '/piverse/office' && await riding(p) === 0 && !(await p.evaluate(() => document.documentElement.classList.contains('is-travelling'))));
     await p.reload(); await world(p); await p.waitForTimeout(500); ok('a refresh stays on the page, without a ride', at(p) === '/piverse/office' && await riding(p) === 0 && await p.locator('main').first().isVisible());
     await p.goto(`${APP}/piverse/leaderboard`); await world(p); await p.waitForTimeout(500); ok('a typed address opens at once', at(p) === '/piverse/leaderboard' && await riding(p) === 0 && await p.locator('main').first().isVisible());
+    await p.context().close();
+  }),
+  step('school', async () => { // in through a classroom door, along to the shelf, and home from in there
+    const p = await open(); await p.goto(`${APP}/login`); await world(p); await signIn(p); await p.waitForURL('**/piverse'); await p.goto(`${APP}/piverse/training`); await world(p);
+    await p.locator('.dr-sign').first().click(); await p.locator('.sb-shelf').waitFor(); await p.waitForTimeout(6000); await shot(p, 'classroom');
+    const clear = () => p.evaluate(() => { const w = document.querySelector('.world'); return !w.classList.contains('is-door') && getComputedStyle(w.querySelector('canvas')).opacity === '1'; });
+    ok('a classroom opens without a ride, and its light clears', await riding(p) === 0 && await clear());
+    await ride(p, 'classroom to home', '/piverse', () => home(p));
+    await p.waitForTimeout(1500); ok('the village is in full view again', await clear());
     await p.context().close();
   }),
   step('still', async () => {

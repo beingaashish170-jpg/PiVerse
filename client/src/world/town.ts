@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshLambertMaterial, Shape, ShapeGeometry, Vector3 } from 'three';
-import { board, C, lerp, M, Mold, reseed, ring, rnd } from './kit';
-import { AT, ground, ROADS } from './land';
+import { board, C, lerp, M, Mold, reseed, ring, rnd, wind } from './kit';
+import { AT, ground, NEIGHBOURS, ROADS, type House } from './land';
 
 /** Everything people built in the valley. Each builder draws facing south (+z) round its own middle; `buildTown` puts it in its place. */
 
@@ -34,7 +34,6 @@ export function struts(m: Mold, w: number, d: number, y: number, out: number, up
     for (let i = 0, n = Math.max(2, Math.round(d / 1.7)); i < n; i++) { const z = lerp(-d / 2 + 0.3, d / 2 - 0.3, i / (n - 1)); m.bar([(s * w) / 2, y, z], [s * (w / 2 + out), y + up, z], 0.075, C.woodLt); }
   }
 }
-type House = { w?: number; d?: number; floors?: number; wall?: string; band?: string; roof?: string; dk?: string; door?: string };
 /** A house: plinth, floors with a timber band between them, carved windows on the sides you can see, struts and a deep roof. */
 export function house(m: Mold, lit: Mold, o: House = {}) {
   const { w = 5.4, d = 4.6, floors = 2, wall = C.brick, band = C.woodDk, roof = C.tile, dk = C.tileDk } = o, H = 2.7;
@@ -238,7 +237,7 @@ function square(m: Mold) {
   const slabs: [number, number, number, number][] = [];
   for (let x = -20; x <= 26; x += 2) for (let z = -20; z <= 9; z += 2) {
     const inside = Math.hypot((x - 1.5) / 20, (z + 4.5) / 13.6) < 1;
-    const lane = Math.abs(x + 12) < 2.6 && z > 3 && z < 11 || Math.abs(x - 13) < 2.6 && z > 3 && z < 11 || Math.abs(x) < 3.2 && z > 6 && z < 12;
+    const lane = Math.abs(x + 9.6) < 2.6 && z > 3 && z < 11 || Math.abs(x - 10) < 2.6 && z > 3 && z < 11 || Math.abs(x) < 3.2 && z > 6 && z < 12;
     if (inside || lane) slabs.push([x, z, inside ? 0 : 1, rnd()]);
   }
   for (const [x, z, , r] of slabs) m.box(1.94, 0.12, 1.94, r < 0.16 ? C.brickLt : r < 0.6 ? '#D9C6A8' : '#CDB795', x, -0.05 + r * 0.02, z);
@@ -264,7 +263,6 @@ export function flags(ropes: [number, number, number, number, number, number, nu
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); g.setAttribute('sway', new BufferAttribute(new Float32Array(sway), 1)); g.computeVertexNormals();
   return new Mesh(g, cloth);
 }
-export const wind = { value: 0 };
 /** Cloth: lit from both sides, and its lower edge moves in the wind. */
 export const cloth = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
 cloth.onBeforeCompile = (s) => {
@@ -292,20 +290,22 @@ export function buildTown() {
   put('medals', -0.28, () => medalShop(m, lit, soft));
   put('office', 0.12, () => office(m, lit));
   put('temple', -0.1, () => pagoda(m, lit));
+  // its court, after Taleju's: a brick wall with a stone cap, open toward the square, and an oil lamp on each side of the way in
+  put('temple', -0.1, () => {
+    for (const [w, x, z, ry] of [[10.4, 0, -5.3, 0], [10.4, -5.3, 0, Math.PI / 2], [10.4, 5.3, 0, Math.PI / 2], [3.1, -3.8, 5.3, 0], [3.1, 3.8, 5.3, 0]] as const) m.at(x, 0, z, ry, () => { m.box(w, 1, 0.42, C.brick, 0, -0.2, 0); m.box(w + 0.1, 0.16, 0.62, C.stoneLt, 0, 0.8, 0); });
+    for (const x of [-2.2, 2.2]) { m.post(0.3, 0.22, 1.5, C.stone, x, -0.1, 5.3, 8); m.post(0.36, 0.36, 0.12, C.stoneLt, x, 1.4, 5.3, 8); lit.cone(0.13, 0.36, C.lit, x, 1.5, 5.3, 6); }
+  });
   put('chautari', 0, () => chautari(m, soft));
   // the neighbours: brick houses inside the ring, farmhouses out on the terraces
-  for (const [x, z, ry, o] of [
-    [23, -9.5, -0.5, { floors: 3, w: 5 }], [22.5, -1, -0.62, { floors: 2, wall: C.lime, w: 5, door: C.leafDk }], [-19.2, -8, 0.7, { floors: 2, w: 4.6, wall: C.brickDk }],
-    [0.4, -19, 0.05, { floors: 3, w: 6, wall: C.brick, door: C.lali }], [17.4, -18.6, -0.3, { floors: 2, wall: C.ochre, w: 5 }],
-  ] as [number, number, number, House][]) within([m, lit], x, ground(x, z), z, ry, () => house(m, lit, o));
+  for (const [x, z, ry, o] of NEIGHBOURS) within([m, lit], x, ground(x, z), z, ry, () => house(m, lit, o));
   for (const [x, z, ry, t] of [[-43, 4, 0.7, 0], [-33, 27, 0.4, 0], [-52, -22, 0.5, 1], [57, 36, -0.6, 0], [78, 52, -0.4, 1], [-58, -2, 0.8, 1], [60, -30, -0.8, 1]] as const)
     within([m, lit], x, ground(x, z) + 0.1, z, ry, () => farm(m, lit, t === 1));
-  within([m], 6.5, 0, 5.6, -0.25, () => tap(m));
-  for (const [x, z] of [[-6, 8.8], [6.8, 9.4], [-18, 6.6], [19.2, 8]] as const) pot(m, x, z, ground(x, z), 1.1);
+  within([m], 17.6, ground(17.6, 7), 7, -0.3, () => tap(m));
+  for (const [x, z] of [[-4.6, 8.9], [4.7, 9.2], [-14.8, 7.6]] as const) pot(m, x, z, ground(x, z), 1.1);
   // stone walls along the ring road, and a wood stack
   const east = ROADS.ring.p.filter((p, i) => i % 2 === 0 && p.x > 30 && p.z > -17 && p.z < 8);
   for (let i = 0; i < east.length; i++) { const p = east[i]; if (p) m.box(1.5, 0.75, 0.6, i % 2 ? C.stone : C.stoneDk, p.x + 3.9, p.y - 0.15, p.z, 0.3 + i * 0.1); }
-  const poles: [number, number][] = [[-24, 8.6], [-5.2, 10], [5.6, 10], [24.5, 9.4]];
+  const poles: [number, number][] = [[-19.4, 6.4], [-18.2, -1.6], [-13.4, -15.8], [3.4, -22.6], [12.4, -22.8]]; // behind the shops, never across their signs
   for (const [x, z] of poles) m.at(x, ground(x, z), z, 0, () => pole(m));
   for (let i = 0; i < poles.length - 1; i++) for (const o of [-0.7, 0.7]) {
     const [a, b] = [poles[i]!, poles[i + 1]!];

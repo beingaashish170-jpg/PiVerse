@@ -1,6 +1,7 @@
-import { Group, Mesh, type Object3D, Vector3 } from 'three';
+import { Group, Mesh, type Object3D } from 'three';
+import { axles, pose, springs, WHEELBASE } from './drive';
 import { board, C, lerp, M, Mold, ring } from './kit';
-import { along, type Road } from './land';
+import type { Road } from './land';
 
 /**
  * The PiVerse bus: front toward +z, standing on y = 0, its door on the left (+x), as buses are in Nepal.
@@ -9,10 +10,10 @@ import { along, type Road } from './land';
 export type Bus = {
   root: Group; lamp: Object3D;
   doors: (open: number) => void;
-  /** Stands or drives `s` metres along a road: both axles on it, the wheels turned as far as it has rolled, the front ones steering. */
+  /** Stands or drives `s` metres along a road: the front axle on it, the rear one drawn after it, every wheel turned as far as it has rolled. */
   at: (r: Road, s: number) => void;
-  /** The body on its springs. speed in m/s, push: speeding up (+) or braking (-), lean: how hard it is cornering, both about -1 to 1. */
-  bob: (t: number, speed: number, push?: number, lean?: number) => void;
+  /** The body on its springs, `dt` seconds on. speed in m/s, push: speeding up (+) or braking (-) in m/s each second. The pull of a bend comes from how it is turning. */
+  sway: (dt: number, speed: number, push?: number) => void;
 };
 
 export function buildBus(): Bus {
@@ -72,22 +73,26 @@ export function buildBus(): Bus {
   root.add(hull);
   const lamp = new Group(); lamp.position.set(0, 1, L / 2 + 0.3); root.add(lamp);
   root.traverse((o) => { o.castShadow = false; }); // it moves, and the shadows are baked: it carries its own soft one
-  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+  const now = pose(), body = springs();
+  let on: Road | null = null, s0 = 0, yaw = 0, off = 0, offAt = 0, yawRate = 0;
   return {
     root, lamp,
     doors(open) { leaves[0]!.rotation.y = -open * 1.45; leaves[1]!.rotation.y = open * 1.45; },
     at(r, s) {
-      along(r, s + 2.3, a); along(r, s - 2.3, b); along(r, s + 6, c); // both axles sit on the road, so it turns and climbs like a bus, not like a bead on a string
-      root.position.set((a.x + b.x) / 2, lerp(a.y, b.y, 0.5) + 0.06, (a.z + b.z) / 2);
-      const turn = Math.atan2(a.x - b.x, a.z - b.z), next = Math.atan2(c.x - a.x, c.z - a.z) - turn;
-      root.rotation.set(-Math.atan2(a.y - b.y, Math.hypot(a.x - b.x, a.z - b.z)), turn, 0, 'YXZ');
-      for (const k of steer) k.rotation.y = Math.max(-0.5, Math.min(0.5, Math.atan2(Math.sin(next), Math.cos(next)) * 1.3));
+      axles(r, s, now);
+      const mid = 2 / WHEELBASE, x = lerp(now.front.x, now.rear.x, mid), z = lerp(now.front.z, now.rear.z, mid);
+      // the same spot on another road: whatever angle it stood at there is driven out over the first metres, never corrected on the spot
+      if (r !== on) { const d = yaw - now.yaw, near = on !== null && Math.hypot(x - root.position.x, z - root.position.z) < 1.5; off = near ? Math.atan2(Math.sin(d), Math.cos(d)) : 0; offAt = s; on = r; }
+      const left = off * Math.max(0, 1 - Math.abs(s - offAt) / 9), was = yaw; yaw = now.yaw + left;
+      const turned = Math.atan2(Math.sin(yaw - was), Math.cos(yaw - was)); yawRate = Math.abs(s - s0) > 1e-4 && Math.abs(s - s0) < 6 ? turned / (s - s0) : 0; s0 = s;
+      root.position.set(x, lerp(now.front.y, now.rear.y, mid) + 0.06, z);
+      root.rotation.set(-Math.atan2(now.front.y - now.rear.y, WHEELBASE), yaw, 0, 'YXZ');
+      for (const k of steer) k.rotation.y = Math.max(-0.75, Math.min(0.75, now.steer - left));
       for (const w of wheels) w.rotation.y = -w.userData.s * (s / 0.5);
     },
-    bob(t, speed, push = 0, tilt = 0) {
-      const v = Math.min(1, speed / 14);
-      hull.position.y = Math.sin(t * 19) * 0.012 * Math.min(1, v * 2 + 0.25) + Math.sin(t * 7) * 0.02 * v;
-      hull.rotation.x = -push * 0.028; hull.rotation.z = Math.sin(t * 5.1) * 0.006 * v + tilt * 0.045;
+    sway(dt, speed, push = 0) {
+      body.tick(dt, speed, push, yawRate * speed * speed, s0);
+      hull.position.y = body.now.heave; hull.rotation.x = body.now.pitch; hull.rotation.z = body.now.roll;
     },
   };
 }

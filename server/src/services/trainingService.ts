@@ -355,7 +355,7 @@ export function createTrainingService(deps: { pool: Pool }) {
       const [has, rows, settings, prepared] = await Promise.all([train.available(pool, ids), train.sessionsFor(pool, userId, ids), train.settings(pool, ids), train.preparedAt(pool, userId, ids)]);
       const seen = await train.watchFor(pool, userId, [...has.values()].flatMap((h) => h.videos));
       return {
-        subject: { id: subject.id, name: subject.name, nameNe: subject.name_ne }, grade: { level: grade.level, name: grade.name },
+        subject: { id: subject.id, name: subject.name, nameNe: subject.name_ne, appKey: subject.app_key }, grade: { level: grade.level, name: grade.name },
         units: units.filter((u) => u.chapters.length).map((u) => ({
           id: u.id, title: u.title, titleNe: u.titleNe,
           chapters: u.chapters.map((c) => {

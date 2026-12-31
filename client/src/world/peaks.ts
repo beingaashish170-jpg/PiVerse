@@ -1,6 +1,6 @@
 import { Color, Group, Vector3 } from 'three';
 import type { CampMark } from './stage';
-import { board, C, clamp, lerp, M, Mold, noise, reseed, rnd, smooth } from './kit';
+import { board, C, clamp, drop, lerp, M, Mold, noise, reseed, rnd, smooth } from './kit';
 import { AT, face, many, peak, pineShape } from './land';
 import { flags, stupa } from './town';
 
@@ -103,12 +103,6 @@ export function buildMountain(subject: string, n: number): Mountain {
   };
   return out;
 }
-/** Frees what one object holds on the graphics chip. The shared materials in kit.ts stay. */
-export function drop(o: object) {
-  const x = o as { geometry?: { dispose(): void }; material?: { map?: { dispose(): void }; dispose(): void } };
-  x.geometry?.dispose(); if (x.material?.map) { x.material.map.dispose(); x.material.dispose(); }
-}
-
 /** One camp on its ledge: a stone hut, a flag whose colour says how far the student is, and a fire at the one they are on. */
 function camp(b: Mold, lit: Mold, k: CampMark, i: number, last: boolean) {
   const open = k === 'done' || k === 'current' || k === 'open', wall = open ? C.lime : '#A9AFCB', roof = k === 'done' ? C.tile : k === 'current' ? C.lali : k === 'open' ? C.dusk : '#8089AC';

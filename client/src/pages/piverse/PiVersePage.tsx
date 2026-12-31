@@ -9,6 +9,7 @@ import { Student } from '../../components/illustrations/Students';
 import { useAuth } from '../../features/auth';
 import { boardExam, daysUntil } from '../../features/onboarding/flow';
 import RideToHome from '../home/RideToHome';
+import { GuideHead } from '../../components/learning/Trail';
 import { DESTINATIONS, GATE, PLACES, type Destination, type PlaceId, placeOf } from './placeList';
 import { stepOut, walkToDoor, walkToDriver } from '../../components/bus/dolly';
 import { UncleFace } from '../../components/bus/People';
@@ -88,6 +89,7 @@ export default function PiVersePage() {
   const tk = useSyncExternalStore(onResize, textScale, () => 1); // landscape only: on a phone held sideways the scene is small
   const leaving = useRef(false);
   // talking to the driver, and the journey it starts
+  const [look, setLook] = useState<Destination | null>(null);
   const [counter, setCounter] = useState<'walking' | 'open' | 'back' | null>(null);
   const [picked, setPicked] = useState<Destination | null>(null);
   const [news, setNews] = useState<'says' | 'here' | null>(null); // the uncle is talking: before the ride, or at the stop
@@ -317,11 +319,11 @@ export default function PiVersePage() {
         <BusScene cam={cam} textScale={portrait ? 1 : Math.min(tk, 1.3)} guide={user.profile.guide} guideTitle={g.title} shown={exit ? 'gate' : shown} touring={touring} doorOpen={exit === 'going'} bubble={bubble}
             onEnter={enter} onPoint={setPoint} onDoor={() => { if (!news && !trip) setExit('ask'); }} onGuide={() => { if (news || trip) return; setExit(null); setTour(touring ? null : 0); }} />
         {counter === 'open' && (
-          <div className="counter" role="dialog" aria-label="The driver: where would you like to go today?">
-            <p className="counter-say" role="status">{picked
+          <div className="counter is-fork" role="dialog" aria-label="The driver: where would you like to go today?">
+            <Destinations picked={picked} onPick={pick} onLook={setLook} />
+            <div className="fk-talk"><GuideHead id={user.profile.guide} /><p className="counter-say" role="status">{picked
               ? <><b>{DESTINATIONS[picked].en} it is!</b> {picked === 'trek' ? 'Back to your seat, the road gets steep.' : 'Good thinking. Back to your seat, we’ll be there soon.'}</>
-              : <><b><span lang="ne">नमस्ते</span>, {first}!</b> Where would you like to go today?</>}</p>
-            <Destinations picked={picked} onPick={pick} />
+              : look ? DESTINATIONS[look].ask : <><b>Where would you like to go today?</b> Left to learn first, right to start climbing.</>}</p></div>
             {!picked && <button type="button" className="counter-back" onClick={() => void fromDriver()}>Back to my seat</button>}
           </div>
         )}

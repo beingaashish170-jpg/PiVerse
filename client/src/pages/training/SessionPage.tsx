@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
-import Icon, { type IconName } from '../../components/app/Icon';
+import Icon from '../../components/app/Icon';
 import CentreWorld from '../../components/training/CentreWorld';
 import { Concepts, Techniques } from '../../components/training/Lessons';
 import VideoRoom from '../../components/training/VideoRoom';
@@ -9,9 +9,7 @@ import { useAuth } from '../../features/auth';
 import { mediaUrl } from '../../features/auth/client';
 import { SESSION, SESSIONS, training, type Chapter, type Lesson, type Session } from '../../features/learning/training';
 import { useLoad } from '../../features/learning/useLoad';
-import { TRAINING_PLACE } from './place';
-
-const ICON: Record<Session, IconName> = { videos: 'watch', concepts: 'read', techniques: 'learn' };
+import { markOf, SESSION_ICON as ICON, TRAINING_PLACE } from './place';
 
 /** A room of a chapter: /piverse/training/chapters/:id/(videos|concepts|techniques). */
 export default function SessionPage() {
@@ -26,8 +24,8 @@ export default function SessionPage() {
 
   return (
     <AppShell place={TRAINING_PLACE}>
-      <div className={`lp lv tr${dim ? ' is-dim' : ''}`}>
-        <CentreWorld shot="room" grade={c?.grade.level} dim={dim} />
+      <div className={`lp lv tr in-${here}${dim ? ' is-dim' : ''}`}>
+        <CentreWorld shot={here} grade={c?.grade.level} rooms={c?.sessions.map(markOf)} dim={dim} />
         <Link className="lp-back" to={`/piverse/training/chapters/${chapterId}`}><Icon name="chevron" size={18} className="flip" />{c ? `${c.code} ${c.title}` : 'Back to the chapter'}</Link>
         {chapter.status === 'loading' && !c && <p className="lp-wait" role="status">Opening the room…</p>}
         {chapter.status === 'error' && !c && <p className="lp-err" role="alert">{chapter.error} <button type="button" className="btn btn-line sm" onClick={chapter.reload}>Try again</button></p>}
@@ -39,8 +37,8 @@ export default function SessionPage() {
                 <span className="lx-mark" aria-hidden="true" />
                 {c.sessions.map((s) => {
                   const inside = <><span className="lx-tab-i"><Icon name={s.after ? 'lock' : ICON[s.session]} size={20} />{s.completedAt && <span className="lx-tick"><Icon name="check" size={11} /><span className="sr-only">Finished: </span></span>}</span><span className="lx-tab-t">{SESSION[s.session].name}<small>{!s.ready ? 'Not ready' : s.after ? 'Locked' : s.completedAt ? 'Finished' : 'Open'}</small></span></>;
-                  return s.ready && !s.after ? <Link key={s.session} className={`lx-tab${s.session === here ? ' is-on' : ''}`} aria-current={s.session === here ? 'page' : undefined} replace to={`/piverse/training/chapters/${chapterId}/${s.session}`}>{inside}</Link>
-                    : <span key={s.session} className={`lx-tab is-shut${s.session === here ? ' is-on' : ''}`}>{inside}</span>;
+                  return s.ready && !s.after ? <Link key={s.session} className={`lx-tab is-${s.session}${s.session === here ? ' is-on' : ''}`} aria-current={s.session === here ? 'page' : undefined} replace to={`/piverse/training/chapters/${chapterId}/${s.session}`}>{inside}</Link>
+                    : <span key={s.session} className={`lx-tab is-shut is-${s.session}${s.session === here ? ' is-on' : ''}`}>{inside}</span>;
                 })}
               </div>
             </nav>

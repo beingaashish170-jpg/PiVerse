@@ -235,7 +235,7 @@ await step('bus to the Training Centre', async () => {
   ok('Escape goes back to the seat', true);
   await page.waitForTimeout(1800); // the walk back down the aisle
   await callDriver(page);
-  await boards.locator('.is-training').press('Enter');
+  await boards.locator('.db.is-training').press('Enter');
   await page.waitForTimeout(450); await shot(page, '03-picked');
   await page.locator('.route-board').waitFor({ timeout: slow(6000) });
   await page.waitForTimeout(1800); await shot(page, '04-ride');
@@ -244,16 +244,22 @@ await step('bus to the Training Centre', async () => {
   ok('the bus stops at the Training Centre', true);
 });
 await step('Training Centre', async () => {
-  await page.getByRole('radio', { name: /Grade 10/ }).waitFor();
-  ok('own grade is open first', await page.getByRole('radio', { name: /Grade 10/ }).isChecked());
-  ok('three grades', await page.getByRole('radio').count() === 3);
+  const door = (n) => page.locator('a.dr', { hasText: `Grade ${n}` }), sign = (n) => page.locator('.dr-sign', { hasText: `Grade ${n}` }); // in 3D the link itself is only a point on the ground
+  await sign(10).waitFor({ timeout: slow(20000) });
+  ok('own grade is marked', /Your class/.test(await door(10).innerText()));
+  ok('three grades', await page.locator('a.dr').count() === 3);
   await page.waitForTimeout(1200); await shot(page, '06-centre', true);
-  ok('a grade with nothing ready says so', /Not ready yet/.test(await page.locator('.dr', { hasText: 'Grade 12' }).innerText()));
+  ok('a grade with nothing ready says so', /Not ready yet/.test(await door(12).innerText()));
+  await door(10).focus(); await page.keyboard.press('Enter');
+  await page.waitForURL('**/piverse/training?grade=10'); await page.locator('a.sb').waitFor(); await page.waitForTimeout(1500); await shot(page, '06b-classroom', true);
   ok('subjects with nothing ready aren’t links', await page.locator('.sb.is-blank').count() > 0 && await page.locator('a.sb').count() === 1);
-  await page.locator('.dr-sign', { hasText: 'Grade 11' }).click(); await page.waitForTimeout(600); await shot(page, '07-grade11');
-  ok('another door opens on that grade’s shelf', await page.getByRole('heading', { name: 'Grade 11 subjects' }).isVisible());
-  await page.locator('.dr-sign', { hasText: 'Grade 10' }).click();
-  await page.locator('a.sb').click();
+  await page.goBack(); await sign(11).waitFor();
+  ok('Back walks out of the classroom', !page.url().includes('grade='));
+  await page.waitForTimeout(900); await sign(11).click(); await page.getByRole('heading', { name: 'Grade 11 library' }).waitFor(); await page.waitForTimeout(1500); await shot(page, '07-grade11');
+  ok('another door opens on that grade’s shelf', page.url().endsWith('grade=11'));
+  await page.getByRole('link', { name: 'Other classrooms' }).click(); await sign(10).waitFor(); await page.waitForTimeout(900);
+  await sign(10).click(); await page.locator('a.sb').waitFor(); await page.waitForTimeout(1300);
+  await page.locator('a.sb').click(); await page.waitForTimeout(250); await shot(page, '07b-book');
   await page.locator('a.ch-row').first().waitFor();
   await shot(page, '08-chapters', true);
   ok('only published chapters open', await page.locator('a.ch-row').count() === 2);
@@ -295,9 +301,12 @@ await step('concepts and techniques', async () => {
   await page.waitForURL('**/techniques');
   await page.locator('.tq-one').first().waitFor();
   ok('starts the next room at the top', await page.evaluate(() => scrollY) < 5);
+  ok('one method on the bench at a time', await page.locator('.tq-one').count() === 1 && await page.locator('.tq-tool').count() === 2);
   await page.waitForTimeout(500); await shot(page, '14-techniques', true);
+  await page.getByRole('button', { name: /^Got it. Next/ }).click(); await page.locator('.tq-tool.is-tried').waitFor(); await page.waitForTimeout(500); await shot(page, '14b-techniques');
   await page.getByRole('button', { name: /I’ve finished Techniques/ }).click();
   await page.getByText('You’re prepared, Pema!').waitFor();
+  await page.waitForTimeout(slow(1000)); await page.locator('.rm').nth(1).hover({ force: true }); await page.waitForTimeout(300); ok('pointing at a door leaves the congratulation up', await page.getByText('You’re prepared, Pema!').isVisible());
   await page.waitForTimeout(1200); await shot(page, '15-prepared', true);
   ok('the chapter is prepared', psql(`select count(*) from chapter_preparation p join users u on u.id = p.user_id where u.email like 'pema-${run}%' and p.prepared_at is not null`) === '1');
   await page.locator('a.rm', { hasText: 'Concepts' }).click();
@@ -320,7 +329,7 @@ await Promise.all([step('small screens', () => Promise.all([['phone', { ...devic
     await m.locator('.db').first().waitFor(); await m.waitForTimeout(400); await shot(m, `m-${name}-01-boards`);
     const clipped = await m.evaluate(() => { const boxes = [...document.querySelectorAll('.db-plate, .counter-say, .counter-back')].map((e) => e.getBoundingClientRect()); return boxes.some((b) => b.top < 0 || b.bottom > innerHeight + 1 || b.left < 0 || b.right > innerWidth + 1) || boxes.some((a, i) => boxes.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)); });
     if (clipped) over.push('boards clipped or overlapping');
-    for (const [k, url] of [['02-gateway', '/piverse/trek'], ['03-centre', '/piverse/training'], ['04-chapters', null], ['05-chapter', `/piverse/training/chapters/${sets}`], ['06-videos', `/piverse/training/chapters/${sets}/videos`], ['07-concepts', `/piverse/training/chapters/${sets}/concepts`], ['08-techniques', `/piverse/training/chapters/${sets}/techniques`], ['09-camp', `/piverse/climb/maths/camp/${sets}`], ['10-level', `/piverse/climb/maths/level/${topics[0]}`]]) {
+    for (const [k, url] of [['02-gateway', '/piverse/trek'], ['03-centre', '/piverse/training'], ['03b-classroom', '/piverse/training?grade=10'], ['04-chapters', null], ['05-chapter', `/piverse/training/chapters/${sets}`], ['06-videos', `/piverse/training/chapters/${sets}/videos`], ['07-concepts', `/piverse/training/chapters/${sets}/concepts`], ['08-techniques', `/piverse/training/chapters/${sets}/techniques`], ['09-camp', `/piverse/climb/maths/camp/${sets}`], ['10-level', `/piverse/climb/maths/level/${topics[0]}`]]) {
       if (url) await m.goto(APP + url); else await m.locator('a.sb').first().click();
       await m.waitForTimeout(900); await shot(m, `m-${name}-${k}`, !url?.endsWith('trek'));
       const w = await wide(m); if (w > 0) over.push(`${k} is ${w}px too wide`);
@@ -340,7 +349,7 @@ step('slow and failing networks', async () => {
   await s.getByRole('alert').waitFor(); await shot(s, '30-error');
   await s.unroute(`${API}/learn/training`);
   await s.getByRole('button', { name: 'Try again' }).click();
-  ok('an error can be tried again', await s.getByRole('radio').first().waitFor({ state: 'attached', timeout: slow(5000) }).then(() => true, () => false));
+  ok('an error can be tried again', await s.locator('a.dr').first().waitFor({ state: 'attached', timeout: slow(5000) }).then(() => true, () => false));
   await s.context().close();
 }),
 

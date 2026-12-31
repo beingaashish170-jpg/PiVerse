@@ -20,11 +20,11 @@ export const DESTINATIONS: Record<Destination, { en: string; ne: string; ask: st
   trek: {
     en: 'Direct Trek', ne: 'सिधै पदयात्रा',
     ask: 'Feeling confident? Want to head straight to the mountain and test your knowledge?',
-    does: 'Skip the preparation and challenge yourself through questions, quizzes and progressively difficult mountain levels.',
+    does: 'Skip the lessons and answer your way up the mountain, camp by camp.',
   },
   training: {
     en: 'Training Centre', ne: 'तालिम केन्द्र',
     ask: 'Want to prepare before the trek? Let’s visit the training centre first.',
-    does: 'Watch lessons, understand concepts and master techniques before taking on the mountain.',
+    does: 'Watch, read and practise first. The mountain waits for you.',
   },
 };

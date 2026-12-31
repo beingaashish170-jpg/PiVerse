@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
-import Icon, { type IconName } from '../../components/app/Icon';
+import Icon from '../../components/app/Icon';
 import Destinations from '../../components/bus/Destinations';
 import { guideOf } from '../../components/illustrations/studentIds';
 import { prefersReduced } from '../../components/landingpage/motion';
 import { GuideHead } from '../../components/learning/Trail';
+import PlaceSign from '../../components/town/PlaceSign';
 import { useAuth } from '../../features/auth';
 import { lastPlace, useProgress } from '../../features/learning/progress';
 import { boardExam, daysUntil } from '../../features/onboarding/flow';
@@ -13,10 +14,8 @@ import { anchor, useScene, useTravelling, useWorldStatus } from '../../world/sta
 import { DESTINATIONS, GATE, PLACES, placeOf, type Destination, type PlaceId } from './placeList';
 
 const ROADS_TO: Record<Destination | 'board', string> = { trek: '/piverse/trek', training: '/piverse/training', board: '/piverse/leaderboard' };
-/** The world's name for each place's signpost, and its picture. */
-const SIGN: Record<PlaceId | 'gate', { pin: string; icon: IconName }> = {
-  tickets: { pin: 'bus', icon: 'bus' }, board: { pin: 'board', icon: 'trophy' }, tea: { pin: 'tea', icon: 'tea' }, medals: { pin: 'medals', icon: 'medal' }, office: { pin: 'office', icon: 'settings' }, gate: { pin: 'exit', icon: 'logout' },
-};
+/** The world's name for the spot each place's sign hangs at. */
+const PIN: Record<PlaceId, string> = { tickets: 'bus', board: 'board', tea: 'tea', medals: 'medals', office: 'office' };
 const NEWS_MS = 2100; // long enough to read what the uncle says
 const tourKey = (id: string) => `piverse:tour-done:${id}`;
 const has = (k: string) => { try { return Boolean(localStorage.getItem(k)); } catch { return false; } };
@@ -24,7 +23,7 @@ const keep = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* p
 
 /**
  * The village: PiVerse's home in the 3D valley. Every place carries a signpost, an ordinary link pinned to its building.
- * The driver asks where to go, a mountain or the Training Centre, and the uncle with the newspaper sends you up to the
+ * The driver takes the student to the fork in the road, where one way goes to the Training Centre and the other to the mountain, and the uncle with the newspaper sends you up to the
  * viewpoint. The page only opens the next address: the bus ride there is components/app/Journey.tsx.
  */
 export default function VillagePage() {
@@ -36,6 +35,7 @@ export default function VillagePage() {
   const [point, setPoint] = useState<PlaceId | 'gate' | null>(null);
   const [counter, setCounter] = useState(false);
   const [picked, setPicked] = useState<Destination | null>(null);
+  const [look, setLook] = useState<Destination | null>(null);
   const [news, setNews] = useState(false);
   const [exit, setExit] = useState<'ask' | 'going' | null>(null);
   const [loud, setLoud] = useState(true); // the guide's bubble, until it is closed
@@ -44,7 +44,8 @@ export default function VillagePage() {
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const guide = user?.profile.guide;
-  useScene(guide ? { shot: 'home', guide, subject: user.profile.subjects[0] } : null);
+  const way = picked ?? look;
+  useScene(guide ? { shot: counter ? 'fork' : 'home', pick: counter && way ? (way === 'trek' ? 1 : 0) : undefined, guide, subject: user.profile.subjects[0] } : null);
   useEffect(() => { if (loc.state) nav(loc.pathname, { replace: true, state: null }); }, [loc, nav]); // a reload doesn't arrive again
 
   const endTour = useCallback(() => { setTour(null); if (user) keep(tourKey(user.id)); }, [user]);
@@ -67,10 +68,10 @@ export default function VillagePage() {
     }
   };
   const pick = (d: Destination) => {
-    setPicked(d); // the driver turns that board to the road (CSS), then the bus sets off
-    timer.current = window.setTimeout(() => { setCounter(false); setPicked(null); ride(d); }, prefersReduced() ? 0 : 950);
+    setPicked(d); // the camera leans down that road, then the bus sets off along it
+    timer.current = window.setTimeout(() => { ride(d); }, prefersReduced() ? 0 : 900);
   };
-  const backToSeat = () => { setCounter(false); document.querySelector<HTMLElement>('[data-place=tickets]')?.focus({ preventScroll: true }); };
+  const backToSeat = () => { setCounter(false); setLook(null); document.querySelector<HTMLElement>('[data-place=tickets]')?.focus({ preventScroll: true }); };
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
@@ -124,7 +125,6 @@ export default function VillagePage() {
     );
   }
   const heads = (id: PlaceId | 'gate') => ({ onPointerEnter: () => setPoint(id), onPointerLeave: () => setPoint(null), onFocus: () => setPoint(id), onBlur: () => setPoint(null) });
-  const sign = (id: PlaceId | 'gate', en: string, ne: string) => <span className="sign"><Icon name={SIGN[id].icon} size={20} /><span className="sign-t"><b>{en}</b><span lang="ne">{ne}</span></span></span>;
 
   return (
     <AppShell fill bar={!counter}>
@@ -132,11 +132,11 @@ export default function VillagePage() {
         <h1 className="sr-only">PiVerse village</h1>
         <nav className="vl-signs" aria-label="Places in the village" inert={busy}>
           {PLACES.map((p) => (
-            <span key={p.id} className="pin" data-keep="" ref={anchor(SIGN[p.id].pin)}>
-              <Link className={`pin-a${shown === p.id ? ' is-told' : ''}`} data-place={p.id} to={p.to} onClick={(e) => enter(e, p.id)} {...heads(p.id)}>{sign(p.id, p.en, p.ne)}</Link>
+            <span key={p.id} className="pin" data-keep="" ref={anchor(PIN[p.id])}>
+              <Link className={`pin-a${shown === p.id ? ' is-told' : ''}`} data-place={p.id} to={p.to} onClick={(e) => enter(e, p.id)} {...heads(p.id)}><PlaceSign id={p.id} en={p.en} ne={p.ne} /></Link>
             </span>
           ))}
-          <span className="pin" data-keep="" ref={anchor('exit')}><button type="button" className="pin-a is-exit" data-place="gate" onClick={() => { setTour(null); setExit('ask'); setLoud(true); }} {...heads('gate')}>{sign('gate', 'Log out', GATE.ne)}</button></span>
+          <span className="pin" data-keep="" ref={anchor('exit')}><button type="button" className="pin-a is-exit" data-place="gate" onClick={() => { setTour(null); setExit('ask'); setLoud(true); }} {...heads('gate')}><PlaceSign id="gate" en="Log out" ne={GATE.ne} /></button></span>
         </nav>
 
         {!counter && (
@@ -149,9 +149,12 @@ export default function VillagePage() {
           </div>
         )}
         {counter && (
-          <div className="counter" role="dialog" aria-label="The driver: where would you like to go today?">
-            <p className="counter-say" role="status">{picked ? <><b>{DESTINATIONS[picked].en} it is!</b> {picked === 'trek' ? 'Hop on, the road gets steep.' : 'Good thinking. Hop on, we’ll be there soon.'}</> : <><b><span lang="ne">नमस्ते</span>, {name}!</b> Where would you like to go today?</>}</p>
-            <Destinations picked={picked} onPick={pick} />
+          <div className="counter is-fork" role="dialog" aria-label="The driver: where would you like to go today?">
+            <Destinations live={live} picked={picked} onPick={pick} onLook={setLook} />
+            <div className="fk-talk">
+              <GuideHead id={user.profile.guide} />
+              <p className="counter-say" role="status">{picked ? <><b>{DESTINATIONS[picked].en} it is!</b> {picked === 'trek' ? 'Hop on, the road gets steep.' : 'Good thinking. Hop on, we’ll be there soon.'}</> : look ? DESTINATIONS[look].ask : <><b>Where would you like to go today?</b> Left to learn first, right to start climbing.</>}</p>
+            </div>
             {!picked && <button type="button" className="counter-back" onClick={backToSeat}>Back to the village</button>}
           </div>
         )}

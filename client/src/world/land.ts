@@ -1,7 +1,8 @@
 import {
   BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3,
+  type Material,
 } from 'three';
-import { C, clamp, coneShape, lerp, M, Mold, noise, reseed, rnd, smooth } from './kit.ts';
+import { C, clamp, coneShape, leafy, lerp, M, Mold, noise, reseed, rnd, smooth, stream } from './kit.ts';
 
 /**
  * The lie of the land. South is toward the camera (+z), north is the Himalaya (-z). The village stands on a flat in the
@@ -9,10 +10,17 @@ import { C, clamp, coneShape, lerp, M, Mold, noise, reseed, rnd, smooth } from '
  * east, and the stone gate at the foot of the mountain, straight ahead.
  */
 export const AT = {
-  bus: [0, 14], tea: [-12.5, 3.5], medals: [13, 3.5], office: [-10, -13.5], temple: [9.5, -14], chautari: [0.5, -2.5],
+  bus: [0, 14], tea: [-9.8, 3.4], medals: [10, 3.4], office: [-7.4, -11.4], temple: [7.8, -12.6], chautari: [0.4, -2.4],
   centre: [-38, -46], view: [41, -47], gate: [3, -64], stop: [35, 42.4], mountain: [3, -152],
-  boudha: [57, 3], summit: [45, -76], durbar: [17, -37],
+  boudha: [57, 3], summit: [45, -76], durbar: [17, -37], hill: [-68, -26], fork: [-25.6, -15],
 } as const;
+
+/** The brick houses round the bazaar: where, which way they face (turn), and how they are built (town.ts). */
+export type House = { floors?: number; w?: number; d?: number; wall?: string; band?: string; roof?: string; dk?: string; door?: string };
+export const NEIGHBOURS: [x: number, z: number, turn: number, o: House][] = [
+  [19.2, -8.8, -0.5, { floors: 3, w: 5 }], [18.4, 0.4, -0.62, { floors: 2, wall: C.lime, w: 5, door: C.leafDk }], [-15, -4.6, 0.7, { floors: 2, w: 4.6, wall: C.brickDk }],
+  [-0.2, -18.4, 0.05, { floors: 3, w: 6, wall: C.brick, door: C.lali }], [15.8, -18, -0.3, { floors: 2, wall: C.ochre, w: 5 }], [-17.8, 1.6, 0.55, { floors: 3, w: 4.4, d: 4, wall: C.brickLt, door: C.dusk }],
+];
 
 type Pad = { x: number; z: number; r: number; fall: number; y: number };
 const PADS: Pad[] = [
@@ -22,6 +30,7 @@ const PADS: Pad[] = [
   { x: AT.stop[0], z: AT.stop[1], r: 9, fall: 16, y: -1.5 },
   { x: AT.boudha[0], z: AT.boudha[1], r: 15, fall: 14, y: 1.4 },
   { x: AT.durbar[0], z: AT.durbar[1], r: 11, fall: 8, y: 0.9 },
+  { x: AT.hill[0], z: AT.hill[1], r: 8, fall: 26, y: 15 },
   { x: 3, z: -108, r: 20, fall: 24, y: 7 }, // the meadow below the mountain, so nothing hides its lower camps
 ];
 
@@ -43,18 +52,26 @@ function hills(x: number, z: number) {
 const line = (...p: [number, number][]) => new CatmullRomCurve3(p.map(([x, z]) => new Vector3(x, 0, z)), false, 'centripetal');
 type Way = [number, number][];
 const WEST: Way = [[0, 14], [-9, 14], [-19, 11.5], [-24.5, 2], [-23, -13]], EAST: Way = [[6, -26.5], [23, -26], [32.5, -25.5], [38, -19], [37, -4], [31, 9], [21, 14.5], [10, 14.2], [0, 14]];
+/** The bus park south of the stop: a long loop round a garden. A bus that has to go back the way it came turns here, instead of driving round the valley. */
+const PARK_OUT: Way = [[9, 14.1], [0, 14], [-5, 14.2], [-11, 16.7], [-13.5, 22.7], [-11, 28.7], [-5, 31.2], [3, 31], [11.5, 28.4], [18.4, 22.6], [24.6, 15.8], [31, 8.4]];
+const PARK_IN: Way = [[-24.5, 2], [-20.8, 10], [-15.8, 16.6], [-11, 23.6], [-5, 29], [2, 31.1], [9, 31.2], [15, 28.7], [17.5, 22.7], [15, 16.7], [9, 14.2], [0, 14], [-9, 14]];
+/** The way back from the north: round behind the office and down the west side. */
+const WEST_IN: Way = [[-17.4, -40.2], [-12, -40.2], [-5.8, -37.6], [-3.2, -31.4], [-5.7, -25.2], [-11.8, -22.4], [-18.6, -18.6], [-22.8, -11.6], [-24.6, -5], ...PARK_IN];
 /**
- * The bus's roads. It goes round the ring one way only, clockwise: out through the city gate in the west, past the durbar
- * square in the north, home by the great stupa in the east. Side roads leave the ring and come back to it in a loop, so
- * the bus never has to turn on the spot. `arrive` is the road down from the pass, where every student first comes in.
+ * The bus's roads: a ring round the village, roads to the school, the mountain and the viewpoint, and the bus park where
+ * a bus can turn. Every trip is the shortest one a bus can really drive (drive.check.ts): west through the city gate to the school
+ * and the mountain, east past the great stupa to the viewpoint, and back the same side. A road that ends somewhere comes
+ * back to the network in a loop, so the bus never turns on the spot. `arrive` is the road down from the pass, where every
+ * student first comes in.
  */
 const PATHS = {
   ring: line(...WEST, [-12, -24.5], ...EAST),
-  training: line([0, 14], [-9, 14], [-19, 11.5], [-25, 3], [-28, -9], [-31, -21], [-29, -29], [-23, -36]),
-  trek: line([0, 14], [-9, 14], [-19, 11.5], [-24.5, 2], [-23, -13], [-14, -24], [-5, -32], [-4, -41], [-9, -50], [-14.5, -56]),
-  board: line([0, 14], [-9, 14], [-19, 11.5], [-24.5, 2], [-23, -13], [-12, -24.5], [6, -26.5], [23, -26], [34, -27], [45, -28], [53, -33.5], [54.5, -41.5], [49, -48], [44.5, -51.5]),
-  trainingBack: line([-19, 11.5], [-25, 3], [-28, -9], [-31, -21], [-29, -29], [-23, -36], [-15, -38.5], [-8, -35], [-1, -29], ...EAST),
-  trekBack: line([-14, -24], [-5, -32], [-4, -41], [-9, -50], [-14.5, -56], [-21.5, -57.5], [-25, -51], [-21.5, -43], [-15, -38.5], [-8, -35], [-1, -29], ...EAST),
+  training: line([9, 14.1], [0, 14], [-9, 14], [-19, 11.5], [-25, 3], [-28, -9], [-31, -21], [-29, -29], [-23, -36]),
+  trek: line([9, 14.1], [0, 14], [-9, 14], [-19, 11.5], [-24.5, 2], [-23, -13], [-14, -24], [-5, -32], [-4, -41], [-9, -50], [-14.5, -56]),
+  board: line(...PARK_OUT, [37, -4], [38, -19], [43.5, -27.5], [51.5, -32.5], [55, -39.5], [51.5, -46.6], [44.5, -51.5]),
+  trainingBack: line([-25, 3], [-28, -9], [-31, -21], [-29, -29], [-23.6, -36.4], ...WEST_IN),
+  trekBack: line([-14, -24], [-5, -32], [-4, -41], [-9, -50], [-14.5, -56], [-19.4, -59.6], [-25, -57.6], [-27.4, -52], [-25.6, -46.2], [-21.8, -41.8], ...WEST_IN),
+  boardBack: line([38, -19], [43.5, -27.5], [51.5, -32.5], [55, -39.5], [51.5, -46.6], [44.5, -51.8], [38, -53.2], [32.4, -50.4], [30.4, -44.4], [32, -37], [36, -28.5], [38, -19], [37, -4], [31, 9], [21, 14.5], [10, 14.2], [0, 14], [-9, 14]),
   arrive: line([94, 75], [84, 71], [73, 65], [62, 58], [50, 48], [40, 38], [31, 27], [22, 17.5], [10, 14.2], [0, 14]),
 };
 /** The river that comes down from the eastern hills, under the bridge the bus crosses, and away along the south. */
@@ -64,7 +81,7 @@ const WALKS = [line([-7, -49], [0, -54], [3, -60], [3, -70], [-3, -84], [-14, -9
 export type RoadId = keyof typeof PATHS;
 
 /** A road as points a third of a metre or so apart, each at its own smoothed height, with how far along it is. */
-export type Road = { p: Vector3[]; len: number };
+export type Road = { p: Vector3[]; len: number; /** the points where it is a road of its own, not one already laid */ own: boolean[] };
 function survey(c: CatmullRomCurve3, laid: Road[] = []): Road {
   const len = c.getLength(), n = Math.round(len / 0.7), p = c.getSpacedPoints(n);
   const y = p.map((q) => hills(q.x, q.z));
@@ -72,7 +89,7 @@ function survey(c: CatmullRomCurve3, laid: Road[] = []): Road {
   const held = p.map((q, i) => { let d = 1.4, on = i === 0 && laid.length > 0; for (const o of laid) for (const r of o.p) { const e = Math.hypot(r.x - q.x, r.z - q.z); if (e < d) { d = e; y[i] = r.y; on = true; } } return on; });
   for (let k = 0; k < 420; k++) for (let i = 1; i < n; i++) if (!held[i]) y[i] = (y[i - 1]! + y[i]! * 2 + y[i + 1]!) / 4;
   p.forEach((q, i) => { q.y = y[i]!; });
-  return { p, len };
+  return { p, len, own: p.map((q) => !laid.some((o) => o.p.some((r) => Math.hypot(r.x - q.x, r.z - q.z) < 0.55))) };
 }
 /** The spot `s` metres along a road. The ring has no ends; the others go on straight past theirs. */
 export function along(r: Road, s: number, o: Vector3) {
@@ -150,14 +167,14 @@ function terrain(n: number) {
 }
 
 /** A strip laid along a road, following it over the hills. */
-function strip(r: Road, half: number, lift: number, color: string, dash = 0) {
+function strip(r: Road, half: number, lift: number, color: string, dash = 0) { // where two roads run as one, only the first is painted
   const pos: number[] = [], col: number[] = [], c = new Color(color), t = new Vector3();
   const edge = (i: number, s: number) => {
     t.subVectors(r.p[Math.min(r.p.length - 1, i + 1)]!, r.p[Math.max(0, i - 1)]!).setY(0).normalize();
     const p = r.p[i]!; return [p.x - t.z * half * s, p.y + lift, p.z + t.x * half * s];
   };
   for (let i = 0; i < r.p.length - 1; i++) {
-    if (dash && i % (dash * 2) >= dash) continue;
+    if ((dash && i % (dash * 2) >= dash) || !(dash ? r.own[i] && r.own[Math.max(0, i - 4)] && r.own[Math.min(r.p.length - 1, i + 4)] : [-3, 0, 3].some((k) => r.own[Math.min(r.p.length - 1, Math.max(0, i + k))]))) continue;
     const a = edge(i, -1), b = edge(i, 1), d = edge(i + 1, -1), e = edge(i + 1, 1);
     pos.push(...a, ...b, ...e, ...a, ...e, ...d);
     const k = 1 + noise(i * 0.4, half) * 0.05; for (let j = 0; j < 6; j++) col.push(c.r * k, c.g * k, c.b * k);
@@ -173,11 +190,13 @@ function roads() {
     }
   });
   for (const r of LANES) { const s = strip(r, 0.95, 0.03, C.path); pos.push(...s.pos); col.push(...s.col); }
-  for (const [w, l, c] of [[3.4, -1.2, '#6FA9DE'], [1.5, -1.16, '#8CC0EC'], [0.4, -1.13, '#C3E0F7']] as const) { const s = strip(WATER, w, l, c); pos.push(...s.pos); col.push(...s.col); }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); g.computeVertexNormals();
-  const m = new Mesh(g, M.thin); m.receiveShadow = true;
-  return m;
+  const wet: { pos: number[]; col: number[] } = { pos: [], col: [] };
+  for (const [w, l, c] of [[3.4, -1.2, '#6FA9DE'], [1.5, -1.16, '#8CC0EC'], [0.4, -1.13, '#C3E0F7']] as const) { const s = strip(WATER, w, l, c); wet.pos.push(...s.pos); wet.col.push(...s.col); }
+  return [[pos, col, M.thin], [wet.pos, wet.col, stream]].map(([p, c, mat]) => {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(p as number[]), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(c as number[]), 3)); g.computeVertexNormals();
+    const m = new Mesh(g, mat as Material); m.receiveShadow = true; return m;
+  });
 }
 
 /** One low-poly peak, lit side and shaded side made by the sun, snow by height and slope. Used for the far range and the leaderboard's three. */
@@ -217,8 +236,8 @@ function range() {
 }
 
 /** Many of one thing (pines, trees, rocks, tufts), in one draw. */
-export function many(shape: BufferGeometry, spots: { x: number; y: number; z: number; s: number; r: number; c?: string }[], shadow = true) {
-  const mesh = new InstancedMesh(shape, M.flat, spots.length), m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), c = new Color();
+export function many(shape: BufferGeometry, spots: { x: number; y: number; z: number; s: number; r: number; c?: string }[], shadow = true, look: Material = M.flat) {
+  const mesh = new InstancedMesh(shape, look, spots.length), m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), c = new Color();
   spots.forEach((p, i) => {
     mesh.setMatrixAt(i, m.compose(new Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.r), new Vector3(p.s, p.s, p.s)));
     mesh.setColorAt(i, c.set(p.c ?? '#ffffff'));
@@ -240,7 +259,7 @@ export const treeShape = () => {
 };
 
 /** Is this spot free: off the roads and clear of everything built? */
-const BUILT: [number, number, number][] = [[0, -2, 31], [-38, -46, 21], [41, -47, 14], [3, -64, 14], [39, 49, 20], [3, -52, 9], [-28, -28, 11], [57, 3, 20], [17, -38, 16], [-18, -47, 10], [-30, 9, 9]];
+const BUILT: [number, number, number][] = [[0, -2, 31], [-38, -46, 21], [41, -47, 14], [3, -64, 14], [39, 49, 20], [3, -52, 9], [-28, -28, 11], [57, 3, 20], [17, -38, 16], [-18, -47, 10], [-30, 9, 9], [-68, -26, 14], [-26, -12, 9]];
 const free = (x: number, z: number, room = 0) => nearRoad(x, z).d > 4 + room && toWater(x, z) > 4.5 && BUILT.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + room);
 
 function woods(many_: number, clear: (x: number, y: number, z: number, s: number) => boolean) {
@@ -266,7 +285,7 @@ function woods(many_: number, clear: (x: number, y: number, z: number, s: number
     if (free(x, z, -1)) rocks.push({ x, y: ground(x, z) - 0.1, z, s: 0.35 + rnd() * 0.9, r: rnd() * 6 });
   }
   const rock = new Mold(0.05).ball(1, C.stone, 0, 0.25, 0, 0.6, 0.8).geometry();
-  return [many(pineShape(), pines), many(treeShape(), trees), many(rock, rocks)];
+  return [many(pineShape(), pines, true, leafy), many(treeShape(), trees, true, leafy), many(rock, rocks)];
 }
 
 /** A few slow clouds, below the peaks. */
@@ -285,6 +304,6 @@ function clouds() {
 /** `clear` says whether a tree may stand somewhere: none grow where the camera flies. */
 export function buildLand(rich: boolean, clear: (x: number, y: number, z: number, s: number) => boolean) {
   const land = new Group(), sky = clouds();
-  land.add(terrain(rich ? 124 : 92), roads(), range(), ...woods(rich ? 420 : 240, clear), sky);
+  land.add(terrain(rich ? 124 : 92), ...roads(), range(), ...woods(rich ? 420 : 240, clear), sky);
   return { land, clouds: sky };
 }

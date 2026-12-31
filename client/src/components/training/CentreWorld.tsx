@@ -2,18 +2,19 @@ import { Flags } from '../illustrations/Landmarks';
 import { WOOD, WOOD_DK, WOOD_LT, ROOF, ROOF_DK, ROOF_LT, PLASTER, PLASTER_DK, STONE_DK } from '../town/palette';
 import { Bush, Crown } from '../town/Trees';
 import { useAuth } from '../../features/auth';
-import { useScene, useWorld } from '../../world/stage';
+import { useScene, useWorld, type Scene } from '../../world/stage';
 import { doorOf } from '../../pages/training/place';
 
 /**
  * The Training Centre's courtyard, behind every one of its pages: a stone yard below terraced fields, a timber school
  * on each side, a pipal tree to sit under. Low, sheltered and still, where the mountain is high, cold and open.
+ * In the 3D valley it is the camera that moves instead: up to the school, in through a classroom door, along the hall.
  * `dim` turns the lights down while a video plays.
  */
-export default function CentreWorld({ shot, grade, dim = false }: { shot: 'centre' | 'porch' | 'room'; /** the grade whose classroom door stands open */ grade?: number; dim?: boolean }) {
+export default function CentreWorld({ shot, grade, rooms, room, dim = false }: Pick<Scene, 'rooms' | 'room' | 'dim'> & { shot: Scene['shot']; /** the grade whose classroom door stands open */ grade?: number }) {
   const { user } = useAuth();
   const valley = useWorld();
-  useScene(user ? { shot, guide: user.profile.guide, pick: grade === undefined ? undefined : doorOf(grade), dim } : null);
+  useScene(user ? { shot, guide: user.profile.guide, pick: grade === undefined ? undefined : doorOf(grade), level: grade, rooms, room, dim } : null);
   if (valley) return null;
   return (
     <div className="lw tw" data-dim={dim || undefined} aria-hidden="true">

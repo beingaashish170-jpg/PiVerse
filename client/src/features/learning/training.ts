@@ -23,7 +23,7 @@ export type Chapter = ChapterSummary & {
   mountain: string | null;
 };
 export type Centre = { grade: number | null; grades: { id: string; level: number; name: string; note: string; subjects: { id: string; name: string; nameNe: string; appKey: string | null; chapters: number; mine: boolean }[] }[] };
-export type SubjectOutline = { subject: { id: string; name: string; nameNe: string }; grade: { level: number; name: string }; units: { id: string; title: string; titleNe: string; chapters: ChapterSummary[] }[] };
+export type SubjectOutline = { subject: { id: string; name: string; nameNe: string; appKey: string | null }; grade: { level: number; name: string }; units: { id: string; title: string; titleNe: string; chapters: ChapterSummary[] }[] };
 export type Video = { id: string; title: string; description: string; mediaId: string | null; url: string | null; duration: number | null; position: number; watched: number; completedAt: string | null };
 export type Technique = { id: string; title: string; when: string; blocks: Block[] };
 export type Lesson = { concepts: { completedAt: string | null; doc: { blocks: Block[] } }; techniques: { completedAt: string | null; doc: { techniques: Technique[] } } };

@@ -212,53 +212,49 @@ span.pv-face { cursor: default; } .pv-face svg { display: block; width: 100%; he
 /* narrow screens: the tickets overlap more so the whole fan stays on screen (spread set in TicketFan) */
 @media (max-aspect-ratio: 1/1) { .tk-fan { --w: clamp(104px, 30vw, 150px); --spread: var(--spread-tall); --tilt: .25; bottom: max(9%, 84px); left: 50%; } .counter-say { top: 3%; } }
 
-/* the driver's two route boards, hung side by side: they swing in on their ropes once and settle */
+/* ---------- the fork in the road: a signpost with two arms ---------- */
 .counter-say { z-index: 1; }
-.dbs { position: absolute; left: 50%; bottom: 76px; translate: -50% 0; display: flex; justify-content: center; align-items: flex-end; gap: clamp(16px, 3vw, 44px); width: min(940px, 100% - 32px); }
-.db { position: relative; flex: 1 1 0; min-width: 0; max-width: 430px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transform-origin: 50% -90px; animation: db-swing .9s var(--ease-out) both; -webkit-tap-highlight-color: transparent; }
-.db.is-training { animation-delay: .07s; }
-@keyframes db-swing { 0% { opacity: 0; transform: translateY(-46px) rotate(-5deg); } 45% { opacity: 1; transform: rotate(2.2deg); } 72% { transform: rotate(-.9deg); } 100% { transform: none; } }
-.db-ropes { position: absolute; left: 13%; right: 13%; bottom: calc(100% - 14px); height: 60vh; border: solid #5A4632; border-width: 0 4px; z-index: -1; }
-.db-plate { position: relative; display: grid; overflow: hidden; transition: transform .22s var(--ease-out), filter .22s; }
-.db-art { display: block; width: 100%; height: clamp(96px, 19vh, 168px); }
-.db-text { display: grid; gap: 6px; padding: 14px 18px 18px; }
-.db-name { font: 700 clamp(1.25rem, 2.2vw, 1.6rem)/1.1 var(--display); letter-spacing: -.02em; }
-.db-name span { font: 700 .72em/1.2 var(--deva); letter-spacing: 0; margin-left: .25em; white-space: nowrap; }
-.db-ask { font: 600 1rem/1.35 var(--display); }
-.db-does { font-size: .93rem; line-height: 1.45; }
-/* the mountain's: a stamped enamel plate, white rule and rivets on cold blue */
-.db.is-trek .db-plate { border-radius: 10px; background: var(--night); color: #fff; box-shadow: inset 0 0 0 5px var(--night), inset 0 0 0 7px #fff, 0 24px 34px -20px rgba(13, 15, 26, .8); padding: 13px; }
-.db.is-trek .db-name span { color: var(--glow); } .db.is-trek .db-does { color: #D5D8EE; }
-.db.is-trek .db-text { padding: 12px 8px 8px; }
-/* the centre's: a thick carved plank with a tiled ridge */
-.db.is-training .db-plate { border-radius: 6px 6px 16px 16px; color: #3B2412; border: 9px solid #7A5238; border-top: 16px solid #7A4A36; box-shadow: 0 6px 0 #4A3228, 0 26px 34px -20px rgba(40, 20, 8, .85);
-  background: repeating-linear-gradient(177deg, transparent 0 13px, rgba(120, 72, 30, .09) 13px 14px), #E7C98F; }
-.db.is-training .db-does { color: #55371D; }
-.db:focus-visible { outline: none; }
-.db:focus-visible .db-plate { outline: 4px solid var(--glow); outline-offset: 4px; }
-.db:active .db-plate { transform: scale(.98); }
-@media (hover: hover) and (pointer: fine) {
-  .db:not(:disabled):hover .db-plate { transform: translateY(-6px) rotate(-.6deg); }
-  .db.is-training:not(:disabled):hover .db-plate { transform: translateY(-6px) rotate(.6deg); }
-}
-/* chosen: the board turns to face the road; the other is lifted away */
-.dbs.has-pick .db { cursor: default; animation: none; }
-.dbs.has-pick .db:not(.is-picked) { opacity: 0; transform: translateY(-40px); transition: opacity .22s var(--ease-out), transform .3s var(--ease-out); }
-.dbs.has-pick .is-picked { animation: db-turn .9s cubic-bezier(.45, 0, .2, 1) both; }
-@keyframes db-turn { 0% { transform: perspective(900px) rotateY(0); } 45% { transform: perspective(900px) translateY(-14px) scale(1.04) rotateY(0); } 100% { transform: perspective(900px) translateY(-14px) scale(.96) rotateY(88deg); opacity: 0; } }
+.fk { position: absolute; inset: 0; pointer-events: none; }
+.fk-map { position: absolute; left: 50%; top: 50%; width: min(1000px, 100% - 32px); height: min(620px, 100% - 190px); translate: -50% -50%; border: 10px solid #F7EBD3; border-radius: 6px; box-shadow: 0 0 0 1px #CDB083, 0 30px 60px -30px rgba(30, 16, 6, .8); background: #A9CBF2; animation: map-open .5s var(--ease-out) both; }
+@keyframes map-open { from { opacity: 0; clip-path: inset(0 50%); } }
+.fk-line { opacity: .55; } .to-trek .fk-line.is-trek, .to-training .fk-line.is-training { opacity: 1; animation: road-on .5s linear infinite; }
+@keyframes road-on { to { stroke-dashoffset: -26; } }
+.db { --tip: 26px; pointer-events: auto; position: relative; display: block; width: clamp(250px, 27vw, 360px); padding: 0; border: 0; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; filter: drop-shadow(0 12px 14px rgba(20, 12, 6, .45)); transition: transform .26s var(--ease-out), opacity .25s, filter .2s; }
+.db.is-training { transform-origin: 100% 50%; } .db.is-trek { transform-origin: 0 50%; }
+.fk-pin.is-training .db { animation: arm-l .55s var(--ease-out) .12s backwards; } .fk-pin.is-trek .db { animation: arm-r .55s var(--ease-out) .2s backwards; }
+@keyframes arm-l { from { opacity: 0; transform: rotate(9deg) translateX(18%); } } @keyframes arm-r { from { opacity: 0; transform: rotate(-9deg) translateX(-18%); } }
+/* a painted board, cut to a point at the end it shows the way to, with the grain of the wood in it */
+.db-plate { position: relative; display: flex; align-items: center; gap: 14px; min-height: 92px; padding: 14px 22px; background-image: repeating-linear-gradient(178deg, transparent 0 11px, rgba(255, 255, 255, .055) 11px 12px, transparent 12px 23px, rgba(0, 0, 0, .06) 23px 24px); }
+.db-plate::before { content: ""; position: absolute; inset: 6px; border: solid rgba(255, 246, 226, .5); border-width: 1.500px 0; pointer-events: none; }
+.db.is-training .db-plate { padding-left: calc(var(--tip) + 14px); background-color: #A92730; clip-path: polygon(var(--tip) 0, 100% 0, 100% 100%, var(--tip) 100%, 0 50%); }
+.db.is-trek .db-plate { padding-right: calc(var(--tip) + 14px); background-color: var(--dusk); clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%); }
+.db .ico { flex: none; color: var(--glow); }
+.db-text { display: grid; gap: 4px; }
+.db-name { font: 700 clamp(1.15rem, 1.7vw, 1.4rem)/1.12 var(--display); letter-spacing: -.02em; }
+.db-name span { display: block; margin-top: 2px; font: 700 .74em/1.25 var(--deva); letter-spacing: 0; color: #FFE3B0; }
+.db-does { font-size: .92rem; line-height: 1.38; color: #FFF1EA; } .db.is-trek .db-does { color: #E6E9FB; }
+.db:focus-visible { outline: none; filter: drop-shadow(0 0 0 var(--glow)) drop-shadow(0 0 5px var(--glow)) drop-shadow(0 0 5px var(--glow)); }
+.db:active { transform: scale(.98); }
+@media (hover: hover) and (pointer: fine) { .db.is-training:not(:disabled):hover { transform: rotate(1.4deg) translateX(-10px); } .db.is-trek:not(:disabled):hover { transform: rotate(-1.4deg) translateX(10px); } }
+/* chosen: that arm swings out along its road, the other one drops out of the way */
+.fk.has-pick .db { cursor: default; animation: none; }
+.fk.has-pick .db:not(.is-picked) { opacity: 0; transform: rotate(0) translateY(26px); }
+.fk.has-pick .is-training.is-picked { transform: rotate(2deg) translateX(-26px) scale(1.04); } .fk.has-pick .is-trek.is-picked { transform: rotate(-2deg) translateX(26px) scale(1.04); }
+/* on the real post: the arm's inner end is nailed to it */
+.fk.is-live .db { position: absolute; bottom: 0; left: 0; translate: -50% 0; }
+/* on the map */
+.fk:not(.is-live) .fk-pin { position: absolute; z-index: 1; top: 46%; } .fk:not(.is-live) .is-training.fk-pin { right: calc(50% + 6px); } .fk:not(.is-live) .is-trek.fk-pin { left: calc(50% + 6px); top: 56%; }
+/* the guide, where the story is told */
+.fk-talk { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 12px; width: min(560px, 100% - 32px); }
+.fk-talk > :first-child { flex: none; width: 64px; height: 64px; }
+.fk-talk .counter-say { position: relative; left: auto; top: auto; translate: none; flex: 1; max-width: none; min-height: 48px; display: block; }
+.is-fork .counter-back { left: max(16px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); bottom: auto; }
 @media (max-aspect-ratio: 1/1) {
-  .dbs { flex-direction: column; align-items: center; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); gap: 20px; width: min(520px, 100% - 28px); }
-  .db { flex: none; width: 100%; max-width: none; }
-  .db-ropes { height: 34px; bottom: calc(100% - 8px); }
-  .db-art { height: clamp(64px, 11vh, 130px); }
-  .db-text { gap: 4px; padding: 10px 14px 12px; }
-  .db-ask { font-size: .95rem; } .db-does { font-size: .86rem; line-height: 1.38; }
+  .db { --tip: 22px; width: min(300px, 78vw); } .db-plate { min-height: 84px; padding: 12px 16px; gap: 11px; } .db-does { font-size: .88rem; }
+  .fk:not(.is-live) .fk-pin { top: 40%; } .fk:not(.is-live) .is-training.fk-pin { right: auto; left: 16px; } .fk:not(.is-live) .is-trek.fk-pin { left: auto; right: 16px; top: calc(40% + 132px); }
 }
-@media (max-aspect-ratio: 1/1) and (max-height: 760px) { .db-art { display: none; } .db.is-trek .db-plate { padding: 10px; } }
-/* a phone held sideways: the words need the height */
-@media (min-aspect-ratio: 1/1) and (max-height: 560px) {
-  .dbs { bottom: 66px; } .db-art { display: none; } .db-does { font-size: .86rem; line-height: 1.35; } .db-ask { font-size: .92rem; }
-}
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) { .fk:not(.is-live) .fk-pin { top: 24%; } .fk:not(.is-live) .is-trek.fk-pin { top: calc(24% + 140px); } }
+@media (min-aspect-ratio: 1/1) and (max-height: 560px) { .db-does { display: none; } .db { width: 250px; } .db-plate { min-height: 64px; } .fk-map { height: calc(100% - 24px); } .fk-talk { width: min(460px, 100% - 32px); } .fk:not(.is-live) .fk-pin { top: 26%; } .fk:not(.is-live) .is-trek.fk-pin { top: 44%; } }
 
 /* ---------- the mountain gateway: where the Direct Trek bus stops ---------- */
 .gt { position: absolute; inset: 0; z-index: 0; pointer-events: auto; background: linear-gradient(#6E9FE0, #BCD5F1 55%, #E8F0FA); }
@@ -461,9 +457,9 @@ span.pv-face { cursor: default; } .pv-face svg { display: block; width: 100%; he
 @media (prefers-reduced-motion: reduce) {
   .pv-say, .place-page, .sc-steam path, .bus-guide .arm, .bus-rock, .bus-sway, .bus-eyes, .sc-road i, .my-leg.jiggle { animation: none !important; }
   .sc-strip i { animation-duration: 600s !important; } /* the world still passes, barely */
-  .db, .dbs.has-pick .is-picked { animation: fade-in .2s linear both; }
+  .db { animation: fade-in .2s linear both; }
   .db-plate { transition: none; }
-  .tk, .tk.is-picked, .tk.is-picked .tk-stamp, .rb-line i, .counter-say { animation-duration: .01s !important; animation-delay: 0s !important; }
+  .tk, .tk.is-picked, .tk.is-picked .tk-stamp, .rb-line i, .counter-say, .fk-map, .fk-pin .db, .fk-line { animation-duration: .01s !important; animation-delay: 0s !important; }
   .mt-clouds, .mt-fire, .mt-guide-fig, .camp-glow, .mt-guide .arm, .mt-flag, .mt-guide-ask { animation: none !important; }
   .sc-set, .bus-light, .bus-day, .nu-paper { transition: none; } .is-news .nu-head { animation: none; }
   .bus-pax .pl-art, .bus-door-leaves { transition: none; }

@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
+import { drive } from './drive.ts';
 import type { Kind, Place } from './journey';
 import { clamp, lerp, smooth } from './kit.ts';
-import { along, AT, ground, reach, ROADS, SIGHTS, type RoadId } from './land.ts';
+import { along, AT, ground, NEIGHBOURS, reach, ROADS, SIGHTS, type RoadId } from './land.ts';
 
 /**
  * The film of every journey: one take, made of shots that flow into each other.
@@ -55,8 +56,8 @@ const PICKED_UP: Key[] = [[-2, 'wait'], [-1.25, 'wait', { a: 9, b: 6, fwd: 2.4 }
 /** The last stretch into the village: past the stupa, down to the square, and up into the view of the whole village. */
 const COMING_HOME: Key[] = [[0.91, 'crane', { az: 316, d: 18, up: 8, see: 'village', pull: 0.12 }], [1.1, 'crane', { az: 8, d: 24, up: 11, see: 'village', pull: 0.35 }]];
 
-/** Up over the roofs of the village as the bus goes by in front of the temples on the square. */
-const PAST_SQUARE = (at: number): Key => [at, 'crane', { az: 8, d: 15.5, up: 13, see: 'square', pull: 0.32 }];
+/** Down the west side from outside the bend, through the city gate, round the bus park, and up into the view of the whole village. */
+const DOWN_WEST = (at: number): Key[] => [[at, 'crane', { az: 300, d: 15, up: 7, see: 'village', pull: 0.1 }], [at + (1 - at) * 0.4, 'crane', { az: 318, d: 15, up: 6.5, see: 'gateway', pull: 0.12 }], [0.86, 'crane', { az: 352, d: 17, up: 7, see: 'village', pull: 0.16 }], [1.1, 'crane', { az: 8, d: 24, up: 11, see: 'village', pull: 0.35 }]];
 /** From the inside of the bend: the great stupa turns slowly behind the bus. */
 const PAST_STUPA = (at: number, to: number): Key[] => [[at, 'crane', { az: 300, d: 16, up: 5.6, see: 'boudha', pull: 0.36 }], [to, 'crane', { az: 276, d: 16, up: 5.4, see: 'boudha', pull: 0.42 }]];
 
@@ -69,41 +70,45 @@ const FILMS: Partial<Record<`${Place}>${Place}`, Key[]>> = {
   'home>training': [[-1, 'door'], [0, 'side', { b: 7.5 }], [0.16, 'low', { a: -9, b: 2, h: 1.6 }], [0.3, 'lane', { h: 3.2 }], [0.5, 'roof'], [0.68, 'roof', { h: 5.6, see: 'centre', pull: 0.12 }], [0.86, 'crane', { az: 60, d: 17, up: 10, see: 'centre', pull: 0.4 }], [1, 'crane', { az: 35, d: 20, up: 9, see: 'centre', pull: 0.7 }]],
   // to the mountain: low and strong, then higher and higher behind the bus until the summit stands over the road
   'home>trek': [[-1, 'door'], [0, 'low'], [0.18, 'lane', { h: 1.9 }], [0.3, 'lane'], [0.48, 'follow', { b: 4.6, h: 3.4 }], [0.66, 'low', { a: -9, b: -3.2, h: 1.8, rise: 3.4, see: 'mountain', pull: 0.12 }], [0.86, 'follow', { a: -13, b: -3, h: 6.5, see: 'mountain', pull: 0.4 }], [1, 'crane', { az: 25, d: 17, up: 8, see: 'gate', pull: 0.6 }]],
-  // to the Hall of Achievers: the bus drives toward the camera through the old gate, passes the square, and climbs into the dawn
-  'home>board': [[-1, 'door'], [0.02, 'front', { a: 11, b: 2.4 }], [0.13, 'front', { a: 10, b: 0, h: 1.9 }], [0.22, 'front', { a: 10, b: 1.5, h: 2 }], [0.36, 'side', { a: 2, b: 7.5, h: 2.4 }], [0.52, 'follow', { a: -12, b: 3, h: 4.6 }], PAST_SQUARE(0.665), [0.8, 'crane', { az: 325, d: 17, up: 9, see: 'peaks', pull: 0.1 }], [0.95, 'crane', { az: 340, d: 17, up: 7, see: 'peaks', pull: 0.2 }], [1.4, 'crane', { az: 345, d: 19, up: 9, see: 'peaks', pull: 0.5 }]],
+  // to the Hall of Achievers: round the bus park, east under the eyes of the great stupa, and up the ridge into the dawn
+  'home>board': [[-1, 'door'], [0.03, 'side', { a: 3, b: 8.5, h: 2.2 }], [0.2, 'crane', { az: 8, d: 17, up: 6 }], ...PAST_STUPA(0.42, 0.55), [0.74, 'crane', { az: 318, d: 17, up: 8, see: 'peaks', pull: 0.12 }], [0.95, 'crane', { az: 338, d: 17, up: 7, see: 'peaks', pull: 0.22 }], [1.4, 'crane', { az: 345, d: 19, up: 9, see: 'peaks', pull: 0.5 }]],
   // round the corner for tea: hardly a drive, so it stays close and warm
   'home>tea': [[-1, 'door'], [0, 'low', { b: 4.2, h: 0.9 }], [0.55, 'side', { a: 3, b: 7, h: 1.6 }], [1, 'crane', { az: 20, d: 13, up: 3.6, see: 'tea', pull: 0.5 }]],
   // the office: through the gate, round behind the lane, and in over the roofs
-  'home>office': [[-1, 'door'], [0, 'side', { b: 7 }], [0.33, 'lane', { h: 2.4 }], [0.52, 'lane', { h: 3 }], [0.82, 'crane', { az: 305, d: 16, up: 8 }], [1, 'crane', { az: 315, d: 19, up: 14, see: 'office', pull: 0.3 }], [1.7, 'crane', { az: 335, d: 23, up: 17, see: 'office', pull: 0.8 }]],
-  // the medals: the lap of honour, all the way round the valley
-  'home>medals': [[-1, 'door'], [0, 'low'], [0.11, 'lane', { h: 2.2 }], [0.2, 'lane', { h: 3.4 }], [0.42, 'follow', { a: -12, b: 3, h: 4.6 }], PAST_SQUARE(0.58), ...PAST_STUPA(0.76, 0.87), [0.97, 'crane', { az: 310, d: 14, up: 4.6, see: 'medals', pull: 0.15 }], [1.3, 'crane', { az: 350, d: 13, up: 4, see: 'medals', pull: 0.6 }]],
+  'home>office': [[-1, 'door'], [0, 'side', { b: 7 }], [0.33, 'lane', { h: 2.4 }], [0.52, 'lane', { h: 3 }], [0.82, 'crane', { az: 285, d: 16, up: 9 }], [1, 'crane', { az: 300, d: 16, up: 13, see: 'office', pull: 0.3 }], [1.7, 'crane', { az: 335, d: 23, up: 20, see: 'office', pull: 0.8 }]],
+  // the medals are next door: one turn of the bus park, the whole bazaar behind it
+  'home>medals': [[-1, 'door'], [0.02, 'side', { a: 3, b: 8.5, h: 2.2 }], [0.4, 'crane', { az: 5, d: 16, up: 5, see: 'village', pull: 0.12 }], [0.95, 'crane', { az: 352, d: 15, up: 4.6, see: 'medals', pull: 0.25 }], [1.4, 'crane', { az: 350, d: 13, up: 4, see: 'medals', pull: 0.6 }]],
 
-  'training>home': [[-2, 'wait', { a: 12, b: 2.6 }], [-1.25, 'wait', { a: 10, b: 3, fwd: 2.4 }], [-0.6, 'door', { a: 9, b: 4 }], [0.12, 'crane', { az: 70, d: 16, up: 6 }], PAST_SQUARE(0.42), ...PAST_STUPA(0.66, 0.775), ...COMING_HOME],
-  'trek>home': [...PICKED_UP, [0.09, 'crane', { az: 345, d: 15, up: 6 }], [0.24, 'crane', { az: 380, d: 16, up: 10, see: 'square', pull: 0.16 }], PAST_SQUARE(0.47), ...PAST_STUPA(0.68, 0.8), ...COMING_HOME],
+  'training>home': [[-2, 'wait', { a: 12, b: 2.6 }], [-1.25, 'wait', { a: 10, b: 3, fwd: 2.4 }], [-0.6, 'door', { a: 9, b: 4 }], [0.1, 'front', { a: 12, b: -5, h: 2.6 }], [0.26, 'follow', { b: -5, h: 4 }], ...DOWN_WEST(0.42)],
+  'trek>home': [...PICKED_UP, [0.12, 'follow'], [0.36, 'follow', { b: -5, h: 4 }], ...DOWN_WEST(0.5)],
   // down from the viewpoint: the stupa is the whole journey
-  'board>home': [...PICKED_UP, [0.12, 'side', { a: 0, b: 8, h: 3 }], [0.42, 'crane', { az: 60, d: 16, up: 6 }], [0.74, 'crane', { az: 20, d: 17, up: 7 }], ...COMING_HOME],
-  'tea>home': [[-2, 'crane', { az: 345, d: 13, up: 2.8 }], [-0.6, 'crane', { az: 350, d: 10.5, up: 2.3, rise: 1.7 }], [0.17, 'lane', { h: 3.2 }], [0.36, 'follow', { a: -12, b: 3, h: 4.6 }], PAST_SQUARE(0.5), ...PAST_STUPA(0.71, 0.815), ...COMING_HOME],
-  'office>home': [...PICKED_UP, [0.13, 'follow', { a: -10, b: 4, h: 3.4 }], PAST_SQUARE(0.34), ...PAST_STUPA(0.61, 0.75), ...COMING_HOME],
+  'board>home': [...PICKED_UP, [0.12, 'crane', { az: 30, d: 16, up: 7 }], [0.46, 'crane', { az: 300, d: 15, up: 6, see: 'boudha', pull: 0.1 }], [0.64, 'crane', { az: 286, d: 15, up: 4.4, see: 'boudha', pull: 0.24 }], ...COMING_HOME],
+  'tea>home': [[-2, 'crane', { az: 5, d: 13, up: 4 }], [-0.6, 'crane', { az: 350, d: 10.5, up: 2.3, rise: 1.7 }], [0.3, 'crane', { az: 358, d: 15, up: 4.6, see: 'village', pull: 0.1 }], [1.1, 'crane', { az: 8, d: 22, up: 9, see: 'village', pull: 0.35 }]],
+  'office>home': [...PICKED_UP, ...DOWN_WEST(0.2)],
   'medals>home': [...PICKED_UP, [0.4, 'side', { a: 3, b: 8, h: 2.4 }], [1.1, 'crane', { az: 6, d: 22, up: 9, see: 'village', pull: 0.3 }]],
 };
 /** The same trip again: no detours. A longer one is seen from the air, always from the south, where a fast bus makes nobody dizzy. */
 const QUICK = (far: boolean): Key[] => (far ? [[-2, 'crane', { az: 22, d: 19, up: 8 }], [-0.3, 'crane', { az: 20, d: 20, up: 10 }], [0.35, 'above', { az: 16, d: 22, up: 28 }], [0.7, 'above', { az: 12, d: 24, up: 24 }], [1.1, 'crane', { az: 10, d: 24, up: 12 }]] : [[-2, 'crane', { az: 24, d: 15, up: 5 }], [1.1, 'crane', { az: 10, d: 17, up: 6 }]]);
-const MEET: Key[] = [[-1, 'crane', { az: 44, d: 24, up: 14 }], [1.1, 'crane', { az: 18, d: 18, up: 8 }]];
+const MEET = (to: Place): Key[] => (to === 'office' ? [[-1, 'crane', { az: 80, d: 22, up: 18 }], [1.1, 'crane', { az: 60, d: 20, up: 14 }]] : [[-1, 'crane', { az: 44, d: 24, up: 20 }], [1.1, 'crane', { az: 18, d: 18, up: 8 }]]);
 
 /* ---------- where the bus stops ---------- */
 const R = ROADS, ring = R.ring;
 /** How far along `arrive` the shelter is, and how far back the bus waits when a sign-up begins. */
 export const SHELTER = reach(R.arrive, 43.5, 41.6), HANG_BACK = 23;
 const OUT: Record<Exclude<Place, 'landing' | 'stop' | 'home'>, [RoadId, number]> = {
-  tea: ['ring', reach(ring, -17.6, 11.8)], office: ['ring', reach(ring, -16.5, -20.8)], medals: ['ring', reach(ring, 21, 14.5)],
+  tea: ['ring', reach(ring, -15, 12.8)], office: ['ring', reach(ring, -14.5, -22.4)], medals: ['board', reach(R.board, 20, 19.8)],
   training: ['training', R.training.len * 0.93], trek: ['trek', R.trek.len * 0.955], board: ['board', R.board.len * 0.93],
 };
 const spot = ([r, s]: [RoadId, number]) => { const p = along(R[r], s, new Vector3()); return [p.x, p.z] as const; };
 /** The road home from each place, where the student gets on, and how far off the bus comes from. */
 export const HOMEWARD: Record<keyof typeof OUT, { road: RoadId; from: number; call: number }> = {
-  tea: { road: 'ring', from: OUT.tea[1], call: 24 }, office: { road: 'ring', from: OUT.office[1], call: 24 }, medals: { road: 'ring', from: OUT.medals[1], call: 24 }, board: { road: 'ring', from: reach(ring, 29.5, -26), call: 26 },
-  training: { road: 'trainingBack', from: reach(R.trainingBack, ...spot(OUT.training)), call: 30 }, trek: { road: 'trekBack', from: reach(R.trekBack, ...spot(OUT.trek)), call: 26 },
+  tea: { road: 'trainingBack', from: reach(R.trainingBack, -17.6, 14.4), call: 24 }, office: { road: 'trainingBack', from: reach(R.trainingBack, -14.4, -22), call: 14 }, medals: { road: 'ring', from: reach(ring, 15, 14.3), call: 24 },
+  board: { road: 'boardBack', from: reach(R.boardBack, ...spot(OUT.board)), call: 22 }, training: { road: 'trainingBack', from: reach(R.trainingBack, ...spot(OUT.training)), call: 30 }, trek: { road: 'trekBack', from: reach(R.trekBack, ...spot(OUT.trek)), call: 26 },
 };
+/** Where the bus drives on to after letting a student out. The other three stops are on a road that simply goes on. */
+export const ONWARD = (p: keyof typeof OUT) => (p === 'tea' || p === 'office' || p === 'medals' ? { road: OUT[p][0], from: OUT[p][1] } : HOMEWARD[p]);
+/** Where the bus stands in the village, along each road that goes through it. */
+const HOME_AT = (r: RoadId, coming: boolean) => (r === 'ring' ? (coming ? ring.len : 0) : reach(R[r], 0, 14));
 
 /* ---------- the plan of one trip ---------- */
 export type Plan = {
@@ -124,13 +129,6 @@ const RAD = Math.PI / 180, SWING = 85;
 /** Which way a road runs here, in degrees: 0 south, 90 east. */
 const heading = (r: RoadId, s: number) => { along(R[r], s + 2.3, q); along(R[r], s - 2.3, p); return Math.atan2(q.x - p.x, q.z - p.z) / RAD; };
 
-/** Speed over a drive: it pulls away, runs, and brakes for longer than it took to get going. */
-const pace = (() => {
-  const N = 240, v = (k: number) => smooth(0, 0.22, k) * (1 - smooth(0.72, 1, k)), sum = [0];
-  for (let i = 0; i < N; i++) sum.push(sum[i]! + v((i + 0.5) / N));
-  const all = sum[N]!;
-  return { at: (k: number) => { const x = clamp(k) * N, i = Math.min(N - 1, Math.floor(x)); return lerp(sum[i]!, sum[i + 1]!, x - i) / all; }, v: (k: number) => (k <= 0 || k >= 1 ? 0 : (v(k) * N) / all), when: (u: number) => { let i = 0; while (i < N && sum[i + 1]! / all < u) i++; return Math.min(1, (i + clamp((u * all - sum[i]!) / Math.max(1e-6, (sum[i + 1] ?? all) - sum[i]!))) / N); } };
-})();
 /** Braking to a stop from speed: how the bus comes in when it was already on its way. */
 const roll = (k: number) => 1 - (1 - clamp(k)) ** 2.2;
 
@@ -146,18 +144,25 @@ export function curve(t: number[], v: number[]) {
   };
 }
 
-export function plan(from: Place, to: Place, kind: Kind, quick: boolean, at = 1): Plan {
+/** Where the bus waits when a student chooses between the school and the mountain: just through the city gate, where the roads part. */
+export const FORK = reach(ring, -23.6, 5);
+const FROM_FORK: Partial<Record<Place, Key[]>> = {
+  training: [[-1, 'follow', { a: -10, b: 3, h: 3.6 }], [0.05, 'lane', { h: 3 }], [0.4, 'roof', { see: 'centre', pull: 0.05 }], [0.72, 'crane', { az: 60, d: 17, up: 10, see: 'centre', pull: 0.35 }], [1, 'crane', { az: 35, d: 20, up: 9, see: 'centre', pull: 0.7 }]],
+  trek: [[-1, 'follow', { a: -10, b: 3, h: 3.6 }], [0.05, 'lane', { h: 2.6 }], [0.34, 'follow', { b: 4.6, h: 3.4 }], [0.6, 'low', { a: -9, b: -3.2, h: 1.8, rise: 3.4, see: 'mountain', pull: 0.12 }], [0.84, 'follow', { a: -13, b: -3, h: 6.5, see: 'mountain', pull: 0.4 }], [1, 'crane', { az: 25, d: 17, up: 8, see: 'gate', pull: 0.6 }]],
+};
+
+export function plan(from: Place, to: Place, kind: Kind, quick: boolean, at = 1, fork = false): Plan {
   let road: RoadId, start: number, end: number, call = 0;
   if (to === 'stop') { road = 'arrive'; start = 5; end = SHELTER - HANG_BACK * (1 - at); }
   else if (from === 'stop' && to === 'home') { road = 'arrive'; start = SHELTER; end = R.arrive.len; }
-  else if (to === 'home') { const h = HOMEWARD[from as keyof typeof OUT]; road = h.road; start = h.from; end = R[road].len; call = h.call; }
-  else { [road, end] = OUT[to as keyof typeof OUT]; start = kind === 'meet' ? Math.max(0, end - 46) : 0; }
+  else if (to === 'home') { const h = HOMEWARD[from as keyof typeof OUT]; road = h.road; start = h.from; end = HOME_AT(road, true); call = h.call; }
+  else { [road, end] = OUT[to as keyof typeof OUT]; start = kind === 'meet' ? Math.max(HOME_AT(road, false), end - 46) : fork ? reach(R[road], -23.6, 5) : HOME_AT(road, false); }
   const len = end - start, boards = from !== 'landing' && kind !== 'meet';
-  const called = call ? (quick ? 1.3 : 2.3) : 0, aboard = called + (boards ? (quick ? 0.7 : 1.5) : 0.15), drive = quick ? clamp(len / 33, 2, 6.4) : clamp(len / 18.5, 3.4, 8.8);
-  const there = aboard + drive, over = there + (quick ? 0.7 : to === 'board' || to === 'office' ? 2 : 1.5); // to these two the camera has further to go
-  const s = (t: number) => (t < called ? start - call * (1 - roll(t / called)) : t < aboard ? start : start + len * pace.at((t - aboard) / drive));
-  const film = kind === 'meet' ? MEET : (!quick && FILMS[`${from}>${to}`]) || QUICK(len > 60);
-  const when = (w: number) => (w < -1 ? called * (w + 2) : w < 0 ? lerp(called, aboard, w + 1) : w <= 1 ? aboard + drive * pace.when(w) : lerp(there, over, w - 1));
+  const called = call ? (quick ? 1.3 : 2.3) : 0, aboard = called + (boards ? (quick ? 0.7 : 1.5) : 0.15), way = drive(R[road], start, end, quick), time = way.time;
+  const there = aboard + time, over = there + (quick ? 0.7 : to === 'board' || to === 'office' ? 2 : 1.5); // to these two the camera has further to go
+  const s = (t: number) => (t < called ? start - call * (1 - roll(t / called)) : t < aboard ? start : start + way.done(t - aboard));
+  const film = kind === 'meet' ? MEET(to) : (!quick && ((fork && FROM_FORK[to]) || FILMS[`${from}>${to}`])) || QUICK(len > 60);
+  const when = (w: number) => (w < -1 ? called * (w + 2) : w < 0 ? lerp(called, aboard, w + 1) : w <= 1 ? aboard + way.when(w) : lerp(there, over, w - 1));
   // when the look isn't drawn anywhere, the point it would go to is the next or the last one, so it never swings past
   const seen = film.map(([, , p]) => (p?.see ? SEE[p.see]() : null)), near = (i: number) => seen[i] ?? seen.slice(i).find(Boolean) ?? seen.slice(0, i).reverse().find(Boolean) ?? [0, 0, 0];
   const rigs = film.map(([, k, p], i): Rig => { const [x, y, z] = near(i) as [number, number, number]; return { ...BASE, ...SHOT[k], ...p, x, y, z }; });
@@ -174,8 +179,8 @@ export function plan(from: Place, to: Place, kind: Kind, quick: boolean, at = 1)
   film.forEach(([w], i) => { const t = when(w), before = times.at(-1); const at_ = before === undefined ? t : Math.max(t, before + Math.max(0.45, Math.abs(near180(side_(i, t) - side_(i - 1, before), 0)) / SWING)); late = Math.max(late, at_ - t); times.push(at_); });
   const names = Object.keys(BASE) as (keyof Rig)[], tracks = names.map((n) => curve(times, rigs.map((r) => r[n])));
   return {
-    road, start, end, called, aboard, there, over, late, land: aboard + drive * pace.when(quick ? 0.55 : len < 30 ? 0.6 : to === 'board' || to === 'office' ? 0.98 : 0.86),
-    bus: s, speed: (t) => (t < called ? (call * 2.2 * (1 - clamp(t / called)) ** 1.2) / called : t < aboard ? 0 : (len / drive) * pace.v((t - aboard) / drive)),
+    road, start, end, called, aboard, there, over, late, land: aboard + way.when(quick ? 0.55 : len < 30 ? 0.6 : to === 'board' || to === 'office' ? 0.98 : 0.86),
+    bus: s, speed: (t) => (t < called ? (call * 2.2 * (1 - clamp(t / called)) ** 1.2) / called : t < aboard ? 0 : way.speed(t - aboard)),
     rig: (t) => Object.fromEntries(names.map((n, i) => [n, tracks[i]!(t)])) as Rig,
   };
 }
@@ -183,9 +188,9 @@ export function plan(from: Place, to: Place, kind: Kind, quick: boolean, at = 1)
 /* ---------- where the camera is ---------- */
 /** What stands close to the roads: middle, reach, top above its ground. The camera rises over these if a shot ever comes too near. */
 export const SOLID: [number, number, number, number][] = [
-  [-12.5, 3.5, 4.6, 5], [13, 3.5, 5, 7.6], [-10, -13.5, 5.4, 8.4], [9.5, -14, 4.8, 13], [0.5, -2.5, 3.4, 8.4], [0.4, -19, 4.2, 11], [-19.2, -8, 3.6, 8.4], [23, -9.5, 3.8, 11], [22.5, -1, 3.8, 8.4], [17.4, -18.6, 3.8, 8.4],
-  [AT.durbar[0] + 5, AT.durbar[1] - 1.2, 5.6, 15], [AT.durbar[0] - 7.6, AT.durbar[1] + 0.6, 3.5, 10], [AT.durbar[0] - 6, AT.durbar[1] - 9.6, 4.2, 11], [AT.durbar[0] + 3, AT.durbar[1] - 9.6, 4.2, 11], [AT.boudha[0], AT.boudha[1], 9.4, 13],
-  [-45.5, -48.5, 5.5, 9], [-38, -46, 5.5, 9], [-31, -43.7, 4.8, 9], [35, 42.4, 3, 4], [-23.2, 24.6, 3.6, 9], [-35.8, 3.7, 3.6, 9], [-1, -64, 2.4, 8], [7, -64, 2.4, 8], [AT.summit[0], AT.summit[1], 13, 32],
+  [...AT.tea, 4.6, 5], [...AT.medals, 5, 7.6], [...AT.office, 5.4, 8.4], [...AT.temple, 4.8, 13], [...AT.chautari, 3.4, 8.4], ...NEIGHBOURS.map(([x, z, , o]): [number, number, number, number] => [x, z, (o.w ?? 5) / 2 + 1.3, o.floors === 3 ? 11 : 8.4]),
+  [AT.durbar[0] + 5, AT.durbar[1] - 1.2, 5.6, 15], [AT.durbar[0] - 7.6, AT.durbar[1] + 0.6, 3.5, 10], [AT.durbar[0] - 6, AT.durbar[1] - 9.6, 4.2, 11], [AT.durbar[0] + 3, AT.durbar[1] - 9.6, 4.2, 11], [AT.boudha[0], AT.boudha[1], 9.4, 13], [...AT.fork, 1.4, 6.2], [...AT.hill, 7.5, 12],
+  [-45.5, -48.5, 5.5, 9], [-38, -46, 5.5, 9], [-31, -43.7, 4.8, 9], [35, 42.4, 3, 4], [-39.5, 19.9, 3.8, 11], [-1, -64, 2.4, 8], [7, -64, 2.4, 8], [AT.summit[0], AT.summit[1], 13, 32],
 ];
 const p = new Vector3(), q = new Vector3(), side = new Vector3(), at0 = new Vector3();
 /** Which way is left of a road here, level. */
@@ -240,8 +245,9 @@ export function clearOf(eye: Vector3) { eye.y = Math.max(eye.y, floorAt(eye.x, e
 /** Everywhere the camera goes on any journey, so that no tree is planted there. */
 export function flightPaths(): Vector3[] {
   const out: Vector3[] = [], eye = new Vector3(), look = new Vector3(), away = Object.keys(OUT) as (keyof typeof OUT)[];
-  const film = (from: Place, to: Place, kind: Kind, quick: boolean) => { const f = plan(from, to, kind, quick); for (const tall of [false, true]) for (let t = 0.6; t < f.over; t += 0.11) { shoot(f, t, tall, eye, look); out.push(eye.clone()); out.push(look.clone().lerp(eye, 0.6)); } };
+  const film = (from: Place, to: Place, kind: Kind, quick: boolean, fork = false) => { const f = plan(from, to, kind, quick, 1, fork); for (const tall of [false, true]) for (let t = 0.6; t < f.over; t += 0.11) { shoot(f, t, tall, eye, look); out.push(eye.clone()); out.push(look.clone().lerp(eye, 0.6)); } };
   for (const quick of [false, true]) { film('landing', 'stop', 'ride', quick); film('stop', 'home', 'ride', quick); for (const p of away) { film('home', p, 'ride', quick); film(p, 'home', 'ride', quick); } }
+  for (const quick of [false, true]) for (const p of ['training', 'trek'] as const) film('home', p, 'ride', quick, true);
   for (const p of away) film(p === 'tea' ? 'office' : 'tea', p, 'meet', true);
   return out;
 }

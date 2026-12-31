@@ -1,74 +1,50 @@
 import { Link, useParams } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
-import Icon, { type IconName } from '../../components/app/Icon';
+import Icon from '../../components/app/Icon';
+import { Cover } from '../../components/training/Book';
 import CentreWorld from '../../components/training/CentreWorld';
-import { SESSION, training, type ChapterSummary, type Session } from '../../features/learning/training';
+import { coverOf } from '../../components/training/covers';
+import Guide from '../../components/training/Guide';
+import TrailMap from '../../components/training/TrailMap';
+import { useAuth } from '../../features/auth';
+import { training } from '../../features/learning/training';
 import { useLoad } from '../../features/learning/useLoad';
 import { TRAINING_PLACE } from './place';
 
-const ICON: Record<Session, IconName> = { videos: 'watch', concepts: 'read', techniques: 'learn' };
-const STATUS = { soon: 'Coming soon', new: 'Not started', started: 'In progress', prepared: 'Prepared' } as const;
-
-/** A subject's chapters in the Training Centre: what each holds, and how far the student has prepared. */
+/** A subject's chapters, as the trail map pinned up in its classroom: what each holds, and how far the student has prepared. */
 export default function SubjectPage() {
   const { subjectId = '' } = useParams();
+  const { user } = useAuth();
   const { status, data, error, reload } = useLoad(subjectId, training.subject, 'The chapters didn’t load. Please try again.');
   const chapters = data?.units.flatMap((u) => u.chapters) ?? [];
-  const ready = chapters.filter((c) => c.status !== 'soon');
+  const ready = chapters.filter((c) => c.status !== 'soon'), done = ready.filter((c) => c.status === 'prepared').length;
+  const next = ready.find((c) => c.status === 'started') ?? ready.find((c) => c.status === 'new');
   return (
     <AppShell place={TRAINING_PLACE}>
-      <div className="lp tr">
-        <CentreWorld shot="porch" grade={data?.grade.level} />
-        <Link className="lp-back" to={`/piverse/training${data ? `?grade=${data.grade.level}` : ''}`}><Icon name="chevron" size={18} className="flip" />All subjects</Link>
+      <div className="sc is-map">
+        <CentreWorld shot="map" grade={data?.grade.level} />
+        <Link className="sc-back" to={`/piverse/training${data ? `?grade=${data.grade.level}` : ''}`}><Icon name="chevron" size={18} className="flip" />{data ? `${data.grade.name} bookshelf` : 'Bookshelf'}</Link>
         {status === 'loading' && !data && <p className="lp-wait" role="status">Opening the book…</p>}
         {status === 'error' && <p className="lp-err" role="alert">{error} <button type="button" className="btn btn-line sm" onClick={reload}>Try again</button></p>}
-        {data && (
+        {data && user && (
           <>
-            <header className="tr-head is-page">
-              <div>
-                <h1 className="tr-h1">{data.subject.name}{data.subject.nameNe && <> <span lang="ne">{data.subject.nameNe}</span></>}</h1>
-                <p className="tr-sub">{data.grade.name}{ready.length > 0 && ` · ${ready.filter((c) => c.status === 'prepared').length} of ${ready.length} ${ready.length === 1 ? 'chapter' : 'chapters'} prepared`}</p>
-              </div>
-            </header>
-            {chapters.length === 0 && <p className="lp-wait">This subject has no chapters yet. Check back soon.</p>}
-            {data.units.map((u) => (
-              <section key={u.id} className="tr-unit" aria-labelledby={`u-${u.id}`}>
-                <h2 id={`u-${u.id}`} className="tr-h2">{u.title}{u.titleNe && <> <span lang="ne">{u.titleNe}</span></>}</h2>
-                <ol className="ch-list">{u.chapters.map((c) => <li key={c.id}><Row c={c} /></li>)}</ol>
-              </section>
-            ))}
+            <Guide id={user.profile.guide} mood={ready.length > 0 && !next ? 'cheer' : 'wave'} say={!chapters.length ? 'This map is still empty. Come back soon.'
+              : !next ? (ready.length ? <><b>You walked the whole trail!</b> Every open chapter is prepared.</> : 'We are still marking this trail. The first stop opens soon.')
+              : next.status === 'started' ? <><b>We’re at {next.title}.</b> {next.percent ? `You’re ${next.percent}% through it.` : 'You’ve looked inside already.'} Shall we carry on?</>
+              : done ? <><b>{done} of {ready.length} prepared.</b> {next.title} is our next stop.</> : <><b>This is our trail.</b> We start at {next.title} and follow the path.</>} />
+            <div className="map">
+              <header className="map-head">
+                <span className="map-book" style={{ background: coverOf(data.subject).cloth }}><Cover s={data.subject} /></span>
+                <div>
+                  <h1 className="tr-h1">{data.subject.name}{data.subject.nameNe && <> <span lang="ne">{data.subject.nameNe}</span></>}</h1>
+                  <p className="tr-sub">{data.grade.name}{ready.length > 0 && ` · ${done} of ${ready.length} ${ready.length === 1 ? 'chapter' : 'chapters'} prepared`}</p>
+                </div>
+              </header>
+              {chapters.length === 0 ? <p className="lp-wait">This subject has no chapters yet. Check back soon.</p> : <TrailMap units={data.units} guide={user.profile.guide} next={next?.id} />}
+            </div>
           </>
         )}
       </div>
     </AppShell>
   );
-}
-
-function Row({ c }: { c: ChapterSummary }) {
-  const inside = (
-    <>
-      <span className="ch-n">{c.code}</span>
-      <span className="ch-main">
-        <b>{c.title}</b>
-        {c.titleNe && <span className="ch-ne" lang="ne">{c.titleNe}</span>}
-        {c.description && <span className="ch-about">{c.description}</span>}
-        {c.status !== 'soon' && (
-          <span className="ch-has">
-            {c.sessions.map((s) => (
-              <span key={s.session} className={s.completedAt ? 'is-done' : s.ready ? undefined : 'is-none'}>
-                <Icon name={s.completedAt ? 'check' : ICON[s.session]} size={16} />
-                {!s.ready ? `No ${SESSION[s.session].name.toLowerCase()} yet` : s.session === 'videos' ? `${s.count} ${s.count === 1 ? 'video' : 'videos'}` : SESSION[s.session].name}
-                {s.completedAt && <span className="sr-only">, finished</span>}
-              </span>
-            ))}
-          </span>
-        )}
-      </span>
-      <span className="ch-side">
-        <span className={`ch-state is-${c.status}`}>{c.status === 'started' ? `${c.percent}% prepared` : STATUS[c.status]}</span>
-        {c.status !== 'soon' && <span className="ch-bar" aria-hidden="true"><i style={{ transform: `scaleX(${c.percent / 100})` }} /></span>}
-      </span>
-    </>
-  );
-  return c.status === 'soon' ? <div className="ch-row is-soon">{inside}</div> : <Link className="ch-row" to={`/piverse/training/chapters/${c.id}`}>{inside}</Link>;
 }
