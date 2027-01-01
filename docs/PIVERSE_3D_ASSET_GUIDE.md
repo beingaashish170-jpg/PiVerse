@@ -1,6 +1,6 @@
 # PiVerse 3D assets
 
-**There are no model files.** Every model is code in `client/src/world/`, so nothing has to be downloaded, licensed or credited, and one change to a colour or a roof reaches every building. The only picture is `admin/public/valley.webp` (141 kB), a still taken from this same valley.
+**There is one model file, the mountain.** Every other model is code in `client/src/world/`, so nothing else has to be downloaded, licensed or credited, and one change to a colour or a roof reaches every building. The only picture is `admin/public/valley.webp` (141 kB), a still taken from this same valley.
 
 ## Making a model
 
@@ -17,6 +17,16 @@ scene.add(m.mesh(M.flat));        // one mesh, one draw call
 - Signs are drawn to a small canvas by `board()`, in the app's own fonts, English and Nepali.
 - Random placement uses the seeded `rnd()`: the valley is the same on every device.
 
+## The mountain
+
+`client/public/models/mountain.glb` (1.3 MB, about 117,000 triangles) is cut from the Blender scene `PiVerse_Mountain_Test.blend`. Every subject climbs the same one; `peaks.ts` loads it once per visit and puts the camps on it.
+
+- It is in the valley's metres, y up, with its middle at `AT.mountain`. Its edge is fitted to `ground()`: if the land near it changes, it has to be exported again.
+- The ground mesh carries two lists: `trail` (x, y, z every 1.5 m) and `spots` (the points where a camp may stand). `mountain.check.ts` tests them.
+- A phone draws about 87,000 of its triangles: no grass or flowers, and every second tree and rock.
+- Materials are found by name: `MAT_Props` is tucked under the camps, `MAT_Water` takes the valley's moving water.
+- If the file does not load, the pages draw their own scenery, as they do without 3D.
+
 ## Budgets
 
 | | Draw calls | Triangles |
@@ -28,7 +38,7 @@ Check with `renderer.info` after adding a place. See the testing report for meas
 
 ## Cleaning up
 
-A mountain is rebuilt per subject; the old one goes through `drop()`, which frees its geometry and its own materials. Closing the valley frees the renderer. Anything you create that is replaced while the app runs must go through `drop()` too.
+The camps are rebuilt when their number changes; the old ones go through `drop()`, which frees their geometry and their own materials. The mountain model stays until the valley closes. Closing the valley frees the renderer. Anything you create that is replaced while the app runs must go through `drop()` too.
 
 ## Taking the admin still again
 

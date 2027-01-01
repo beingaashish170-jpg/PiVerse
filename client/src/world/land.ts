@@ -11,7 +11,7 @@ import { C, clamp, coneShape, leafy, lerp, M, Mold, noise, reseed, rnd, smooth, 
  */
 export const AT = {
   bus: [0, 14], tea: [-9.8, 3.4], medals: [10, 3.4], office: [-7.4, -11.4], temple: [7.8, -12.6], chautari: [0.4, -2.4],
-  centre: [-38, -46], view: [41, -47], gate: [3, -64], stop: [35, 42.4], mountain: [3, -152],
+  centre: [-38, -46], view: [41, -47], gate: [3, -64], stop: [35, 42.4], mountain: [3, -158],
   boudha: [57, 3], summit: [45, -76], durbar: [17, -37], hill: [-68, -26], fork: [-25.6, -15],
 } as const;
 
@@ -31,7 +31,7 @@ const PADS: Pad[] = [
   { x: AT.boudha[0], z: AT.boudha[1], r: 15, fall: 14, y: 1.4 },
   { x: AT.durbar[0], z: AT.durbar[1], r: 11, fall: 8, y: 0.9 },
   { x: AT.hill[0], z: AT.hill[1], r: 8, fall: 26, y: 15 },
-  { x: 3, z: -108, r: 20, fall: 24, y: 7 }, // the meadow below the mountain, so nothing hides its lower camps
+  { x: 3, z: -150, r: 62, fall: 16, y: 5 }, // level land under the mountain and its base camp: the model's edge runs into it (peaks.ts)
 ];
 
 /** The hills before any road is cut into them. */
@@ -77,7 +77,7 @@ const PATHS = {
 /** The river that comes down from the eastern hills, under the bridge the bus crosses, and away along the south. */
 const RIVER = line([98, 2], [84, 15], [66, 22], [50, 24.5], [36, 32.5], [24, 42], [4, 47], [-24, 45], [-52, 52], [-90, 50]);
 /** Footpaths: from the bus to the gate and over the meadow to the first step of the trail, and up to the school. */
-const WALKS = [line([-7, -49], [0, -54], [3, -60], [3, -70], [-3, -84], [-14, -96], [-21, -103]), line([-27, -33], [-31, -36], [-36, -37])];
+const WALKS = [line([-7, -49], [0, -54], [3, -60], [3, -70], [-4, -79], [-13, -88], [-18.5, -95.5]), line([-27, -33], [-31, -36], [-36, -37])];
 export type RoadId = keyof typeof PATHS;
 
 /** A road as points a third of a metre or so apart, each at its own smoothed height, with how far along it is. */
@@ -259,7 +259,7 @@ export const treeShape = () => {
 };
 
 /** Is this spot free: off the roads and clear of everything built? */
-const BUILT: [number, number, number][] = [[0, -2, 31], [-38, -46, 21], [41, -47, 14], [3, -64, 14], [39, 49, 20], [3, -52, 9], [-28, -28, 11], [57, 3, 20], [17, -38, 16], [-18, -47, 10], [-30, 9, 9], [-68, -26, 14], [-26, -12, 9]];
+const BUILT: [number, number, number][] = [[0, -2, 31], [-38, -46, 21], [41, -47, 14], [3, -64, 14], [39, 49, 20], [3, -52, 9], [-28, -28, 11], [57, 3, 20], [17, -38, 16], [-18, -47, 10], [-30, 9, 9], [-68, -26, 14], [-26, -12, 9], [3, -150, 64]];
 const free = (x: number, z: number, room = 0) => nearRoad(x, z).d > 4 + room && toWater(x, z) > 4.5 && BUILT.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + room);
 
 function woods(many_: number, clear: (x: number, y: number, z: number, s: number) => boolean) {

@@ -1,8 +1,9 @@
-import { Color, Group, Vector3 } from 'three';
+import { Color, Group, InstancedMesh, Mesh, MeshLambertMaterial, Vector3, type BufferAttribute, type Material, type MeshStandardMaterial, type Object3D } from 'three';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CampMark } from './stage';
-import { board, C, clamp, drop, lerp, M, Mold, noise, reseed, rnd, smooth } from './kit';
-import { AT, face, many, peak, pineShape } from './land';
-import { flags, stupa } from './town';
+import { board, C, clamp, drop, lerp, M, Mold, smooth, stream } from './kit';
+import { AT, peak } from './land';
 
 /** The three peaks across the valley from the viewpoint, first place first. They stand behind the leaders' podium (summit.ts). */
 const PEAKS = [{ x: 88, z: -176, r: 50, h: 92, s: 3 }, { x: 47, z: -190, r: 42, h: 73, s: 12 }, { x: 124, z: -150, r: 40, h: 62, s: 27 }];
@@ -13,100 +14,91 @@ export function buildPeaks() {
   return g;
 }
 
-const seedOf = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
-/** What each subject's mountain is made of, so no two climbs look alike. */
-const ROCK: [string, string, string][] = [['#8088B2', '#A3ABD0', '#8DB777'], ['#AC8590', '#CBA6A8', '#A5B774'], ['#728FA6', '#97B2C4', '#80B27A'], ['#8F80B0', '#B1A2CD', '#90B580'], ['#B08E80', '#D0AE9C', '#A8B874']];
-const [MX, MZ] = AT.mountain, H = 74, FOOT = 52;
+const [MX, MZ] = AT.mountain;
 
 export type Mountain = {
-  group: Group; camps: Vector3[]; summit: Vector3;
+  group: Group; camps: Vector3[];
   /** a place on the trail between the camp below and camp i, 0 to 1 */
   on: (i: number, t: number) => Vector3;
   mark: (marks: CampMark[]) => void; dispose: () => void;
 };
+/** The mountain made in Blender, its trail (a point every 1.5 m, base camp first) and the points of it where a camp may stand: in view, off the bridges. */
+export type Model = { root: Object3D; land: Shaped; props: Shaped; trail: Vector3[]; spots: number[]; plants: { mesh: InstancedMesh; rest: Float32Array }[] };
+/** A mesh the camps reshape, with its points as they came. */
+type Shaped = { mesh: Mesh; rest: Float32Array };
+const shaped = (mesh: Mesh): Shaped => ({ mesh, rest: Float32Array.from(mesh.geometry.getAttribute('position').array) });
 
-/**
- * The mountain of one subject, with one camp for each of its chapters and a trail that switches back and forth across
- * the south face, so every camp is in view. Shape, rock and ridges come from the subject's name: the same every visit.
- */
-export function buildMountain(subject: string, n: number): Mountain {
-  const s = seedOf(subject), [rock, light, moss] = ROCK[s % ROCK.length]!;
-  const base = (x: number, z: number) => {
-    const a = Math.atan2(z, x), r = Math.hypot(x * 0.94, z * 1.04) / FOOT, rib = 0.16 * noise(Math.cos(a) * 2.4 + s, Math.sin(a) * 2.4) * smooth(0, 0.5, r);
-    const k = clamp(1 - r * (1 + rib)), second = 0.5 * Math.max(0, 1 - Math.hypot(x - (s % 2 ? 27 : -27), z + 12) / 30);
-    return H * Math.max(k ** 1.22 + (0.035 * noise(x * 0.13, z * 0.13, s) + 0.022 * noise(x * 0.42, z * 0.42, s)) * smooth(0, 0.3, 1 - r), second ** 1.1);
-  };
-  /** The spot on the south face at this height and side. */
-  const onFace = (x: number, h: number) => { let lo = 0, hi = FOOT; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (base(x, m) > h) lo = m; else hi = m; } return new Vector3(x, h, lo); };
-  const count = Math.max(1, n), camps: Vector3[] = [];
-  const hAt = (k: number) => lerp(6, H * 0.8, k), wAt = (k: number) => lerp(23, 5.5, k ** 0.8);
-  // The trail climbs in long traverses, three or so camps to each, turning at the ridge: that spaces the camps evenly.
-  const legs = Math.max(2, Math.ceil(count / 2.6)), trail: Vector3[] = [], steps = 26 * legs;
-  const spot = (k: number) => { const l = k * legs, i = Math.min(legs - 1, Math.floor(l)), f = l - i, side = i % 2 ? -1 : 1; return onFace(side * lerp(-1, 1, f) * wAt(k), hAt(k)); };
-  for (let i = 0; i <= steps; i++) trail.push(spot(i / steps));
-  for (let k = 0; k < 6; k++) for (let i = 1; i < steps; i++) { const [a, b, c] = [trail[i - 1]!, trail[i]!, trail[i + 1]!]; b.set((a.x + b.x * 2 + c.x) / 4, (a.y + b.y * 2 + c.y) / 4, (a.z + b.z * 2 + c.z) / 4); }
-  const stepOf = (i: number) => Math.round(steps * (count === 1 ? 0.5 : lerp(0.05, 0.965, i / (count - 1))));
-  for (let i = 0; i < count; i++) camps.push(trail[stepOf(i)]!);
-  const height = (x: number, z: number) => {
-    let y = base(x, z);
-    if (z < -6) return y;
-    let d = 99, ty = 0; for (const p of trail) { const e = Math.hypot(p.x - x, (p.z - z) * 1.15); if (e < d) { d = e; ty = p.y; } }
-    y = lerp(ty, y, smooth(1.5, 4.2, d));
-    for (const p of camps) y = lerp(p.y, y, smooth(3.3, 6, Math.hypot(p.x - x, p.z - z)));
-    return y;
-  };
-  const y0 = 5.5, group = new Group(), m = new Mold(0.03), g1 = 96, g2 = 86;
-  const gx = (i: number) => lerp(-FOOT * 1.12, FOOT * 1.12, i / g1), gz = (j: number) => lerp(-FOOT * 0.72, FOOT * 1.02, j / g2);
-  const hs = Array.from({ length: g1 + 1 }, (_, i) => Array.from({ length: g2 + 1 }, (_, j) => height(gx(i), gz(j)) - 1.5));
-  const snowLine = H * (0.66 + 0.05 * noise(s, 3));
-  const tri = (a: number[], b: number[], c: number[]) => {
-    const h = (a[1]! + b[1]! + c[1]!) / 3; if (h < -1.2) return;
-    const u = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!], w = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!], ny = u[2]! * w[0]! - u[0]! * w[2]!, len = Math.hypot(u[1]! * w[2]! - u[2]! * w[1]!, ny, u[0]! * w[1]! - u[1]! * w[0]!), flat = Math.abs(ny) / len;
-    const wob = 5 * noise(a[0]! * 0.2, a[2]! * 0.2, s);
-    face(m, a, b, c, h + wob > snowLine && flat > 0.3 ? C.snow : h + wob < 19 && flat > 0.55 ? moss : flat > 0.62 ? light : rock);
-  };
-  for (let i = 0; i < g1; i++) for (let j = 0; j < g2; j++) {
-    const a = [gx(i), hs[i]![j]!, gz(j)], b = [gx(i), hs[i]![j + 1]!, gz(j + 1)], c = [gx(i + 1), hs[i + 1]![j + 1]!, gz(j + 1)], d = [gx(i + 1), hs[i + 1]![j]!, gz(j)];
-    if ((i + j) % 2) { tri(a, b, d); tri(b, c, d); } else { tri(a, b, c); tri(a, c, d); }
-  }
-  // the trail itself: flat stones, close together, from the gate's meadow to the top
-  const st = new Mold(0.06);
-  for (let i = 0; i < steps; i++) for (let k = 0; k < 4; k++) { const p = new Vector3().lerpVectors(trail[i]!, trail[i + 1]!, k / 4); if (camps.some((c) => c.distanceTo(p) < 2.7)) continue; st.box(1.15, 0.28, 0.95, (i + k) % 3 ? '#E8D9BC' : '#D6C29C', p.x, p.y - 1.62, p.z, Math.atan2(trail[i + 1]!.x - p.x, trail[i + 1]!.z - p.z) + 0.1 * noise(i, k)); }
-  const top = new Vector3(0, base(0, 0), 0);
-  const last = trail[steps]!; for (let k = 1; k < 22; k++) { const t = k / 22, x = lerp(last.x, 0, t) + Math.sin(t * 9) * 1.3 * (1 - t), h = lerp(last.y, top.y - 1, t), p = onFace(x, h); st.box(0.8, 0.26, 0.7, '#CFC9DA', p.x, p.y - 1.45, p.z, t); }
-  const sm = new Mold(0.02), ss = new Mold(0.01); sm.at(0, top.y - 3.6, 0, 0, () => ss.at(0, top.y - 3.6, 0, 0, () => stupa(sm, ss, 0.62)));
-  // pines, boulders and snow drifts between the turns of the trail
-  reseed(s + 3); const pines = [], rocks = [];
-  for (let i = 0; i < 900 && pines.length < 70; i++) {
-    const x = (rnd() - 0.5) * FOOT * 1.7, z = 4 + rnd() * FOOT * 0.8, h = height(x, z);
-    if (h < 2 || h > 34 || trail.some((p) => Math.hypot(p.x - x, p.z - z) < 3.2) || camps.some((c) => Math.abs(c.x - x) < 3.5 && z - c.z > -4 && z - c.z < 9)) continue;
-    pines.push({ x, y: h - 1.9, z, s: 0.7 + rnd() * 0.6, r: rnd() * 6 });
-  }
-  for (const c of camps) for (let k = 0; k < 4; k++) { const x = c.x + (k % 2 ? 1 : -1) * (3.5 + rnd() * 1.8), z = c.z - rnd() * 3.4; rocks.push({ x, y: height(x, z) - 1.6, z, s: 0.35 + rnd() * 0.5, r: rnd() * 6, c: c.y > snowLine ? '#ffffff' : light }); }
-  const wrap = [many(pineShape(), pines), many(new Mold(0.05).ball(1, '#E6E4F0', 0, 0.25, 0, 0.7, 0.85).geometry(), rocks), m.mesh(), st.mesh(), sm.mesh(), ss.mesh(M.soft)];
-  group.position.set(MX, y0, MZ); group.add(...wrap);
-  const T = top.y + 0.4; group.add(flags([[0, T, 0, -9, top.y - 13, 5, 1.2], [0, T, 0, 9, top.y - 13, 5, 1.2]], 0.7));
+/** Fetches the model once for the whole visit. Its materials become the valley's own kind, so it takes the same light. A phone (not `rich`) gets half the trees and rocks, and no grass. */
+export async function loadModel(rich: boolean): Promise<Model> {
+  const unpack = new DRACOLoader();
+  try {
+    const { scene: root } = await new GLTFLoader().setDRACOLoader(unpack).loadAsync('/models/mountain.glb');
+    const plants: Model['plants'] = [], looks = new Map<Material, Material>();
+    let land: Mesh | undefined, props: Mesh | undefined;
+    root.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const was = o.material as MeshStandardMaterial, ground = Array.isArray(o.userData.trail);
+      if (!looks.has(was)) looks.set(was, was.name === 'MAT_Water' && o.geometry.hasAttribute('color') ? stream : new MeshLambertMaterial({ map: was.map, color: was.color, vertexColors: was.vertexColors, flatShading: !ground, side: was.side }));
+      o.material = looks.get(was)!; o.castShadow = o.receiveShadow = was.name !== 'MAT_Water';
+      if (o.material === stream) o.geometry.computeVertexNormals(); // the file carries none: everything else is flat-shaded or levelled first
+      if (ground) land = o; else if (was.name === 'MAT_Props') props = o;
+      if (!(o instanceof InstancedMesh)) return;
+      if (!rich) { const a = o.instanceMatrix.array; o.visible = !/Grass|Flowers|Pebbles/.test(o.name); o.count = Math.ceil(o.count / 2); for (let i = 1; i < o.count; i++) a.copyWithin(i * 16, i * 32, i * 32 + 16); }
+      plants.push({ mesh: o, rest: Float32Array.from(o.instanceMatrix.array) });
+    });
+    if (!land || !props) throw new Error('mountain.glb has no trail or no props');
+    const t = land.userData.trail as number[], trail = Array.from({ length: t.length / 3 }, (_, i) => new Vector3(t[i * 3], t[i * 3 + 1], t[i * 3 + 2]));
+    return { root, land: shaped(land), props: shaped(props), trail, spots: land.userData.spots as number[], plants };
+  } finally { unpack.dispose(); }
+}
 
-  const world = (p: Vector3) => new Vector3(p.x + MX, p.y + y0 - 1.5, p.z + MZ);
-  const out: Mountain = {
-    group, camps: camps.map(world), summit: world(top),
-    on(i, t) { const b = stepOf(i), a = i ? stepOf(i - 1) : 0, x = lerp(a, b, clamp(t)), k = Math.min(steps - 1, Math.floor(x)); return world(new Vector3().lerpVectors(trail[k]!, trail[k + 1]!, x - k)); },
+/** Levels the ground under each camp, tucks the trail's stones there under its floor, and clears the plants there and in front of it, where the camera stands. */
+function settle(m: Model, camps: Vector3[]) {
+  const shape = ({ mesh, rest }: Shaped, reach: number, to: (y: number, camp: number, d: number) => number) => {
+    const at = mesh.geometry.getAttribute('position') as BufferAttribute;
+    for (let i = 0; i < at.count; i++) {
+      let y = rest[i * 3 + 1]!;
+      for (const c of camps) { const d = Math.hypot(c.x - rest[i * 3]!, c.z - rest[i * 3 + 2]!); if (d < reach) y = to(y, c.y, d); }
+      at.setY(i, y);
+    }
+    at.needsUpdate = true;
+  };
+  shape(m.land, 6.5, (y, c, d) => lerp(c - 0.3, y, smooth(3.6, 6.5, d))); m.land.mesh.geometry.computeVertexNormals();
+  shape(m.props, 3.4, (y, c) => Math.min(y, c - 0.4));
+  for (const { mesh, rest } of m.plants) {
+    const a = mesh.instanceMatrix.array as Float32Array; a.set(rest);
+    for (let i = 0; i < a.length; i += 16) { const x = rest[i + 12]!, z = rest[i + 14]!; if (camps.some((c) => Math.abs(c.x - x) < 4.5 && z - c.z > -4.5 && z - c.z < 15)) a.fill(0, i, i + 12); }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** The mountain with one camp for each of a subject's chapters, spread evenly along its trail where the whole climb is in view. */
+export function buildMountain(model: Model, n: number): Mountain {
+  const count = Math.max(1, n), { trail, spots } = model, group = new Group();
+  const stepOf = (i: number) => spots[Math.round((spots.length - 1) * (count === 1 ? 0.5 : i / (count - 1)))]!;
+  const camps = Array.from({ length: count }, (_, i) => trail[stepOf(i)]!);
+  settle(model, camps);
+  group.position.set(MX, 0, MZ); group.add(model.root);
+
+  const world = (p: Vector3) => new Vector3(p.x + MX, p.y, p.z + MZ);
+  return {
+    group, camps: camps.map(world),
+    on(i, t) { const b = stepOf(i), a = Math.max(i ? stepOf(i - 1) : 0, b - 12), x = lerp(a, b, clamp(t)), k = Math.min(trail.length - 2, Math.floor(x)); return world(new Vector3().lerpVectors(trail[k]!, trail[k + 1]!, x - k)); }, // at most 18 m back: part of the trail is behind the mountain
     mark(marks) {
       const old = group.getObjectByName('camps'); if (old) { group.remove(old); old.traverse(drop); }
       const g = new Group(), b = new Mold(0.04), lit = new Mold(0.01); g.name = 'camps';
-      camps.forEach((p, i) => b.at(p.x, p.y - 1.5, p.z, 0, () => lit.at(p.x, p.y - 1.5, p.z, 0, () => camp(b, lit, marks[i] ?? 'locked', i, i === camps.length - 1 && camps.length > 1))));
+      camps.forEach((p, i) => b.at(p.x, p.y, p.z, 0, () => lit.at(p.x, p.y, p.z, 0, () => camp(b, lit, marks[i] ?? 'locked', i, i === camps.length - 1 && camps.length > 1))));
       g.add(b.mesh(M.thin, undefined)); if (!lit.empty) g.add(lit.mesh(M.lit));
-      camps.forEach((p, i) => { const t = board([{ t: String(i + 1), size: 0.62, ne: false }], { w: 0.95, h: 0.8, bg: marks[i] === 'locked' || marks[i] === 'soon' ? '#7C86AE' : C.night, fg: marks[i] === 'locked' || marks[i] === 'soon' ? C.snow : C.glow, px: 48 }); t.position.set(p.x + 2.15, p.y - 0.32, p.z + 1.26); g.add(t); });
+      camps.forEach((p, i) => { const t = board([{ t: String(i + 1), size: 0.62, ne: false }], { w: 0.95, h: 0.8, bg: marks[i] === 'locked' || marks[i] === 'soon' ? '#7C86AE' : C.night, fg: marks[i] === 'locked' || marks[i] === 'soon' ? C.snow : C.glow, px: 48 }); t.position.set(p.x + 2.15, p.y + 1.18, p.z + 1.26); g.add(t); });
       group.add(g);
     },
-    dispose() { group.traverse(drop); group.removeFromParent(); },
+    dispose() { model.root.removeFromParent(); group.traverse(drop); group.removeFromParent(); }, // the model itself stays for the next subject
   };
-  return out;
 }
 /** One camp on its ledge: a stone hut, a flag whose colour says how far the student is, and a fire at the one they are on. */
 function camp(b: Mold, lit: Mold, k: CampMark, i: number, last: boolean) {
   const open = k === 'done' || k === 'current' || k === 'open', wall = open ? C.lime : '#A9AFCB', roof = k === 'done' ? C.tile : k === 'current' ? C.lali : k === 'open' ? C.dusk : '#8089AC';
-  b.post(3.25, 2.9, 0.4, open ? C.stoneLt : '#98A0BF', 0, -0.3, 0, 11);
+  b.post(3.25, 3.25, 0.4, open ? C.stoneLt : '#98A0BF', 0, -0.3, 0, 11); b.post(3.1, 3.5, 2.6, C.stoneDk, 0, -2.9, 0, 11); // on a stone terrace, where the slope falls away
   b.at(0.15, 0, -1.05, 0, () => lit.at(0.15, 0, -1.05, 0, () => {
   if (k === 'soon') { // still being built: posts and beams, no walls yet
     for (const x of [-0.8, 0.8]) for (const z of [-1.1, 0.1]) b.post(0.07, 0.07, 1.6, C.woodLt, x, 0.1, z, 5);
