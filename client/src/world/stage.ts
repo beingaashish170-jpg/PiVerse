@@ -7,7 +7,7 @@ import { journey, type Kind, type Place, type RideEvent } from './journey';
  * the whole app (WorldStage.tsx), takes the camera there. This file has no three.js in it, so pages can import it freely.
  */
 export type Shot =
-  | 'deck' | 'stop' | 'home' | 'fork' | 'gate' | 'mountain' | 'camp' | 'level'
+  | 'deck' | 'stop' | 'home' | 'walk' | 'fork' | 'gate' | 'mountain' | 'camp' | 'level'
   | 'centre' | 'class' | 'map' | 'hall' | 'videos' | 'concepts' | 'techniques' | 'board' | 'tea' | 'medals' | 'office' | 'rest';
 export type CampMark = 'done' | 'current' | 'open' | 'locked' | 'soon';
 export type Scene = {

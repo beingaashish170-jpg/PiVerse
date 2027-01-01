@@ -106,7 +106,7 @@ export function useSignupFlow() {
 
 /** What a step needs before Continue is allowed. Returns a message for the first missing thing, or null. */
 export function blocker(id: StepId, d: Draft): string | null {
-  if (id === 'rider') return !d.guide ? 'Pick your guide.' : null;
+  if (id === 'rider') return !d.guide ? 'Choose your character.' : null;
   if (id === 'grade') return !d.grade ? 'Pick your grade.' : null;
   if (id === 'subjects') {
     if (d.grade && levelFor(d.grade).id === 'plus2' && !d.stream) return 'Pick your stream.';

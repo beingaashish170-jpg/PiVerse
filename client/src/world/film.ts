@@ -242,6 +242,13 @@ function floorAt(x: number, z: number) {
 }
 export function clearOf(eye: Vector3) { eye.y = Math.max(eye.y, floorAt(eye.x, eye.z)); }
 
+/** Is there room for a tree of this size here? None grows where the camera flies: near means within its crown. */
+export function airspace() {
+  const flown = new Map<string, Vector3[]>(), cell = (x: number, z: number) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`;
+  for (const p of flightPaths()) { const k = cell(p.x, p.z), l = flown.get(k); if (l) { if (l.at(-1)!.distanceToSquared(p) > 0.8) l.push(p); } else flown.set(k, [p]); }
+  return (x: number, y: number, z: number, size: number) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const p of flown.get(cell(x + i * 6, z + j * 6)) ?? []) if (p.y < y + size * 4.6 && Math.hypot(p.x - x, p.z - z) < size * 1.5 + 1.2) return false; return true; };
+}
+
 /** Everywhere the camera goes on any journey, so that no tree is planted there. */
 export function flightPaths(): Vector3[] {
   const out: Vector3[] = [], eye = new Vector3(), look = new Vector3(), away = Object.keys(OUT) as (keyof typeof OUT)[];

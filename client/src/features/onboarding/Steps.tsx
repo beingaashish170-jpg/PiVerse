@@ -23,12 +23,12 @@ export function Field({ label, hint, error, children, id }: { label: string; hin
   );
 }
 
-/* ---------- 1 You and your guide ---------- */
+/* ---------- 1 You, and how you look ---------- */
 export function StepRider({ d, act, error }: { d: Draft; act: Act; error?: string | null }) {
   const nameId = useId();
   return (
     <>
-      <div className="riders" role="radiogroup" aria-label="Pick your guide">
+      <div className="riders" role="radiogroup" aria-label="Choose your character">
         {GUIDES.map((g) => (
           <button key={g.id} type="button" role="radio" aria-checked={d.guide === g.id} className="rider-card" onClick={() => act({ type: 'set', patch: { guide: g.id } })}>
             <Student id={g.id} />

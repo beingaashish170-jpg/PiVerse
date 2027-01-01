@@ -219,4 +219,21 @@ main:focus { outline: none; } /* focused by code after a ride, never by Tab */
 @media (max-width: 959px) { .in-valley .dk-pane.ex > :is(.ex-copy, .ex-sky) { background: none; box-shadow: none; padding: 0; } .in-valley .dk-pane.ex { box-sizing: border-box; height: max-content; margin-block: auto; padding: 16px; border-radius: 26px; background: rgba(23, 32, 90, .95); } }
 .has-world:has(.tr.in-videos) .world:not(.is-door) { background: #15112B; } /* what shows through when a video dims the cinema */
 .has-world .tr.is-dim .lp-back { color: inherit; }
+/* on foot: the whole screen looks round, the left thumb walks */
+.vl-walk { position: absolute; z-index: 4; left: max(16px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; }
+.vl.is-walk .vl-signs { opacity: 0; visibility: hidden; } .vl.is-walk .pin { visibility: hidden; }
+.wk, .wk-view { position: absolute; inset: 0; }
+.wk { z-index: 3; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.wk-view { touch-action: none; cursor: grab; } .wk-view:active { cursor: grabbing; }
+.wk-stick { position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); display: none; place-items: center; width: 124px; height: 124px; border-radius: 50%; background: rgba(23, 32, 90, .34); border: 2px solid rgba(255, 255, 255, .5); touch-action: none; }
+.wk-stick span { width: 54px; height: 54px; border-radius: 50%; background: rgba(255, 255, 255, .92); pointer-events: none; }
+.wk-tip { position: absolute; left: 50%; top: 84px; translate: -50% 0; margin: 0; width: max-content; max-width: calc(100% - 32px); padding: 9px 16px; border-radius: 18px; background: rgba(255, 255, 255, .94); font: 600 .95rem/1.35 var(--display); text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; } .wk-tip[data-on] { opacity: 1; }
+.wk-thumb { display: none; }
+.wk-acts { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.wk-do { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; } .wk-do kbd { padding: 1px 8px; border-radius: 7px; background: rgba(255, 255, 255, .18); font: 700 .85rem/1.5 var(--display); }
+.wk-leave { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .94); color: inherit; font: 600 .95rem/1 var(--display); cursor: pointer; }
+.wk-leave:focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; }
+@media (pointer: coarse) { .wk-stick { display: grid; } .wk-keys, .wk-do kbd { display: none; } .wk-thumb { display: inline; } .wk-do { max-width: 52vw; } }
+@media (max-width: 700px) and (orientation: portrait) { .vl-walk { bottom: auto; top: 76px; } }
+@media (prefers-reduced-motion: reduce) { .wk-tip { transition: none; } }
 @media (max-width: 480px) { .vl:not(.is-list) .sg-face > .ico, .vl:not(.is-list) .sg-cup { display: none; } } /* six signs fit side by side without their pictures */

@@ -3,6 +3,7 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 import { prefersReduced } from '../landingpage/motion';
 import { useAuth } from '../../features/auth';
 import { journey, kindOf, placeAt, type Place } from '../../world/journey';
+import { walking } from '../../world/live/pad';
 import { stage, useWorldStatus } from '../../world/stage';
 
 const NAMES: Record<Place, { en: string; ne: string; says: string }> = {
@@ -25,18 +26,20 @@ const keep = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* p
  * nor does anyone who asks their device for less movement. The first ride on a route is told in full, the next are short.
  */
 export default function Journey() {
-  const { pathname } = useLocation(), how = useNavigationType(), { user } = useAuth(), on = useWorldStatus() === 'on';
+  const { pathname, state } = useLocation(), how = useNavigationType(), { user } = useAuth(), on = useWorldStatus() === 'on';
   const now = useSyncExternalStore(journey.on, journey.get, () => null), was = useRef<Place | null>(null), riding = now !== null;
 
   useLayoutEffect(() => { // before the next page is painted, so it never flashes
     const from = was.current, to = placeAt(pathname), world = stage.get().world;
     if (from === to) return;
     was.current = to;
-    const kind = how === 'POP' || prefersReduced() ? null : kindOf(from, to);
+    const onFoot = Boolean((state as { walked?: boolean } | null)?.walked) || (to === 'home' && walking.came);
+    if (to !== 'home') walking.came = onFoot;
+    const kind = onFoot || how === 'POP' || prefersReduced() ? null : kindOf(from, to);
     if (!kind || !world || !from || !to) { journey.end(); return; }
     const key = `piverse:rode:${user?.id ?? 'guest'}:${from}>${to}`, quick = has(key);
     if (journey.start(from, to, quick, (_, tell) => world.ride(from, to, kind, quick, tell)) && kind === 'ride') keep(key);
-  }, [pathname, how, user]);
+  }, [pathname, state, how, user]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
