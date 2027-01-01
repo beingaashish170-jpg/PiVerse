@@ -3,7 +3,7 @@ import type { Block, Tone } from '../../features/learning/content';
 import { exampleSteps } from '../../features/learning/levelParts';
 import type { GuideId } from '../../features/auth/types';
 import Icon from '../app/Icon';
-import { guideOf } from '../illustrations/studentIds';
+import { helperOf } from '../illustrations/studentIds';
 import MathText from './MathText';
 import { prefersReduced } from '../landingpage/motion';
 import { GuideHead } from './Trail';
@@ -81,7 +81,7 @@ function Example({ title, text }: { title: string; text: string }) {
 
 /** Everything a teacher wrote for a lesson, in order, sized to the screen whatever its length. */
 export default function LevelContent({ blocks, media, guide }: Props) {
-  const who = guideOf(guide).title;
+  const who = helperOf(guide).title;
   const flow = useRef<HTMLDivElement>(null);
   // each kind of block arrives in its own way as it scrolls in; plain text never moves. Without JS everything is shown.
   useEffect(() => {

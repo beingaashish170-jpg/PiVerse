@@ -2,10 +2,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Student } from '../../../illustrations/Students';
 import { prefersReduced } from '../../motion';
 import Words from '../Words';
+import { anchor, stage as valley, useWorld } from '../../../../world/stage';
 
 /*
  * Grade 10 Compulsory Mathematics, trigonometry: height and distance.
  * The summit is 2 km away horizontally and 2√3 km high, so the angle of elevation is exactly 60°.
+ * In the valley (take.ts, LAB) the same sum is a pipal tree: 6 m away, its highest leaf 6√3 ≈ 10.39 m above the eye.
  * Drawn to scale in a 600×380 box: eye at (70, 340), the point under the summit 180 units away, summit 180·√3 ≈ 312 units up.
  */
 const EYE = { x: 70, y: 340 };
@@ -17,6 +19,7 @@ const STAGES = ['Try it', 'See it', 'Get it'];
 /** Stop 4, golden hour. Try first, see the picture, then the formula falls out of it. */
 export default function Bujhne({ active }: { active: boolean }) {
   const id = useId();
+  const world = useWorld();
   const [angle, setAngle] = useState(20);
   const [solved, setSolved] = useState(false);
   const [got, setGot] = useState(false); // the working is showing
@@ -30,6 +33,8 @@ export default function Bujhne({ active }: { active: boolean }) {
     const t = window.setTimeout(() => setGot(true), prefersReduced() ? 0 : 900);
     return () => window.clearTimeout(t);
   }, [solved]);
+
+  useEffect(() => { const s = valley.get().scene; if (world && s?.shot === 'deck') valley.set({ scene: { ...s, angle, solved } }); }, [world, angle, solved]);
 
   const set = (a: number) => {
     if (solved) return;
@@ -66,15 +71,16 @@ export default function Bujhne({ active }: { active: boolean }) {
         </ul>
         {stage < 2 ? (
           <p className="dk-lead bu-ask dk-in" style={{ '--d': '660ms' } as React.CSSProperties}>
-            You stand 2 km from the spot right below a peak's summit. Raise your line of sight until it touches the golden summit.
+            {world ? 'You stand 6 m from a pipal tree. Raise your line of sight until it touches the highest leaf.' : "You stand 2 km from the spot right below a peak's summit. Raise your line of sight until it touches the golden summit."}
           </p>
         ) : (
           <div className="bu-explain" role="status">
             <p className="bu-click">Click bhayo? <b>Bhayo!</b></p>
             <ol>
               <li>tan θ = height ÷ distance</li>
-              <li>tan 60° = h ÷ 2 km</li>
-              <li>h = 2 × √3 ≈ <b>3.46 km</b></li>
+              <li>tan 60° = h ÷ {world ? '6 m' : '2 km'}</li>
+              <li>h = {world ? <>6 × √3 ≈ <b>10.39 m</b></> : <>2 × √3 ≈ <b>3.46 km</b></>}</li>
+              {world && <li>Your eye is 1.5 m up, so the tree is {' '}<b>11.89 m</b> tall</li>}
             </ol>
           </div>
         )}
@@ -85,7 +91,11 @@ export default function Bujhne({ active }: { active: boolean }) {
         <ol className="bu-rail" aria-label="How a level teaches">
           {STAGES.map((s, i) => <li key={s} className={i <= stage ? 'is-on' : ''} aria-current={i === stage ? 'step' : undefined}><b aria-hidden="true">{i + 1}</b>{s}</li>)}
         </ol>
-        <svg viewBox="0 0 600 380" className="bu-art" role="img"
+        {world ? <div role="img" aria-label={solved ? 'The line of sight touches the highest leaf at 60 degrees; it is about 10.39 m above the eye.' : `Line of sight at ${angle} degrees; the highest leaf is higher.`}>
+          <span ref={anchor('tree:0')} className="pt bu-pt"><b>{angle}°</b></span>
+          <span ref={anchor('tree:1')} className="pt bu-pt is-h"><b>{solved ? 'h ≈ 10.39 m' : 'h = ?'}</b></span>
+          <span ref={anchor('tree:2')} className="pt bu-pt is-d"><b>6 m</b></span>
+        </div> : <svg viewBox="0 0 600 380" className="bu-art" role="img"
           aria-label={solved ? 'The line of sight touches the summit at 60 degrees; the height is about 3.46 km.' : `Line of sight at ${angle} degrees; the summit is higher.`}>
           <polygon className="bu-peak" points={`150,340 ${SUMMIT.x},${SUMMIT.y} 470,340`} />
           <polygon className="bu-lit" points={`${SUMMIT.x},${SUMMIT.y} 470,340 320,340`} />
@@ -104,7 +114,7 @@ export default function Bujhne({ active }: { active: boolean }) {
           <g className="bu-burst" transform={`translate(${SUMMIT.x} ${SUMMIT.y})`}>
             {[0, 45, 90, 135, 180, 225, 270, 315].map((a, i) => <line key={a} x1="16" x2="30" transform={`rotate(${a})`} style={{ '--k': i } as React.CSSProperties} />)}
           </g>
-        </svg>
+        </svg>}
 
         <div className="bu-ctl" data-no-swipe>
           <label htmlFor={id}>Angle of elevation</label>

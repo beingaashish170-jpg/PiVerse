@@ -1,12 +1,15 @@
-/** The four students from the landing page, west to east on the map. In the app they are the guides. */
+/** The four students from the landing page, west to east on the map. In the app each is a character: the student is the one they chose. */
 export type StudentId = 'gurung' | 'bahun' | 'newar' | 'madhesi';
 export const STUDENTS: StudentId[] = ['gurung', 'bahun', 'newar', 'madhesi'];
 
-/** Each guide is a big sister or brother on the route: PI Didi or PI Daju. */
-export const GUIDES: { id: StudentId; title: 'PI Didi' | 'PI Daju'; ne: string }[] = [
-  { id: 'gurung', title: 'PI Didi', ne: 'पाइ दिदी' },
-  { id: 'bahun', title: 'PI Daju', ne: 'पाइ दाजु' },
-  { id: 'newar', title: 'PI Didi', ne: 'पाइ दिदी' },
-  { id: 'madhesi', title: 'PI Daju', ne: 'पाइ दाजु' },
+/** Who the student can be, told apart by what they wear. */
+export const CHARACTERS: { id: StudentId; en: string; ne: string }[] = [
+  { id: 'gurung', en: 'Velvet cholo and beads', ne: 'मखमली चोलो' },
+  { id: 'bahun', en: 'Daura suruwal and topi', ne: 'दौरा सुरुवाल' },
+  { id: 'newar', en: 'Haku patasi', ne: 'हाकु पटासी' },
+  { id: 'madhesi', en: 'Kurta and gamchha', ne: 'कुर्ता र गम्छा' },
 ];
-export const guideOf = (id: StudentId) => GUIDES.find((g) => g.id === id)!;
+export const characterOf = (id: StudentId) => CHARACTERS.find((c) => c.id === id)!;
+
+/** Who helps them along the way: a big sister or brother of the route, never the student's own character. */
+export const helperOf = (me: StudentId): { id: StudentId; title: 'PI Didi' | 'PI Daju' } => (me === 'gurung' || me === 'newar' ? { id: 'bahun', title: 'PI Daju' } : { id: 'newar', title: 'PI Didi' });

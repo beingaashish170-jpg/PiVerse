@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
-import { guideOf } from '../../components/illustrations/studentIds';
+import { helperOf } from '../../components/illustrations/studentIds';
 import { prefersReduced } from '../../components/landingpage/motion';
 import { GuideHead } from '../../components/learning/Trail';
 import MountainScene, { type Camp } from '../../components/mountain/MountainScene';
@@ -90,7 +90,7 @@ export default function MountainPage() {
 
   if (!user) return null;
   if (!subject || !user.profile.subjects.includes(subject)) return <Navigate to="/piverse" replace />;
-  const sub = SUBJECTS[subject], g = guideOf(user.profile.guide), first = user.name.split(' ')[0];
+  const sub = SUBJECTS[subject], g = helperOf(user.profile.guide), first = user.name.split(' ')[0];
   const endIntro = () => { setStep(null); localStorage.setItem(introKey(user.id, subject), '1'); };
   const sample = !course;
   const toBus = () => {
@@ -179,7 +179,7 @@ export default function MountainPage() {
           onGuide={() => { if (step === null) { setAsk(null); setTalk(!talk); } }} onBus={toBus}
           onPick={(id) => { setPicked(id === picked ? null : id); setStep(null); setTalk(false); }} onPoint={setPointed} />}
         {bubble}
-        {in3d && !open && !pick && <button type="button" className="vl-face mt-face" onClick={() => { setAsk(null); setTalk(true); }} aria-label={`Ask ${g.title} about the climb`}><GuideHead id={user.profile.guide} /></button>}
+        {in3d && !open && !pick && <button type="button" className="vl-face mt-face" onClick={() => { setAsk(null); setTalk(true); }} aria-label={`Ask ${g.title} about the climb`}><GuideHead id={g.id} /></button>}
         <div className="mt-hud">
           <button type="button" className="mt-back" onClick={toBus}>Back to the bus</button>
         </div>

@@ -7,7 +7,7 @@ import { journey, type Kind, type Place, type RideEvent } from './journey';
  * the whole app (WorldStage.tsx), takes the camera there. This file has no three.js in it, so pages can import it freely.
  */
 export type Shot =
-  | 'deck' | 'stop' | 'home' | 'fork' | 'gate' | 'mountain' | 'camp' | 'level'
+  | 'deck' | 'stop' | 'home' | 'walk' | 'fork' | 'gate' | 'mountain' | 'camp' | 'level'
   | 'centre' | 'class' | 'map' | 'hall' | 'videos' | 'concepts' | 'techniques' | 'board' | 'tea' | 'medals' | 'office' | 'rest';
 export type CampMark = 'done' | 'current' | 'open' | 'locked' | 'soon';
 export type Scene = {
@@ -20,7 +20,7 @@ export type Scene = {
   /** the camp the camera is at, and how far from the camp below it the student has climbed (0 to 1) */
   camp?: number;
   climbed?: number;
-  /** landing: the stop, with a fraction while it is dragged. Sign-up: how far the bus has pulled in. */
+  /** landing: the stop, with a fraction while it is dragged */
   at?: number;
   /** Training Centre: the open classroom door. Medals: the one looked at. */
   pick?: number;
@@ -32,16 +32,31 @@ export type Scene = {
   wins?: boolean[];
   /** leaderboard: the rank held on each peak, first place first (0: nobody yet) */
   peaks?: number[];
+  /** landing: the opening story plays before the first stop */
+  tale?: boolean;
+  /** landing, the sum at the tree: the line of sight's angle, and whether it has been found */
+  angle?: number;
+  solved?: boolean;
+  /** ticket counter: the characters stand in line to be chosen from, and the one chosen so far ('': none) */
+  choose?: GuideId | '';
+  /** ticket counter: the ticket the clerk hands over */
+  ticket?: Pass;
   /** the lights go down while a video plays */
   dim?: boolean;
 };
+/** What is printed on a ticket: only what the student's account says. */
+export type Pass = { name: string; grade: number };
 /** The part of the world journeys can call once it is running. `ride` says whether there will be one. */
 export type WorldHandle = {
   ride: (from: Place, to: Place, kind: Kind, quick: boolean, on: (e: RideEvent) => void) => boolean;
   skipRide: () => void;
+  /** turns the chosen character round, to be seen from every side */
+  spin: (rad: number) => void;
 };
 
-type State = { status: 'off' | 'loading' | 'on'; scene: Scene | null; world: WorldHandle | null };
+/** The opening story: not playing, a line being spoken (-1: none), or told to its end. */
+export type Tale = { line: number } | 'over' | null;
+type State = { status: 'off' | 'loading' | 'on'; scene: Scene | null; world: WorldHandle | null; tale: Tale };
 
 const PREF = 'piverse:world';
 export type WorldPref = 'auto' | '3d' | 'light';
@@ -68,7 +83,7 @@ function capable() {
   } catch { return false; }
 }
 
-let state: State = { status: capable() ? 'loading' : 'off', scene: null, world: null };
+let state: State = { status: capable() ? 'loading' : 'off', scene: null, world: null, tale: null };
 const subs = new Set<() => void>();
 export const stage = {
   get: () => state,
@@ -96,6 +111,8 @@ export function anchor(id: string) {
 /** Is this page shown in the 3D valley? False: draw the page's own scenery instead. */
 export const useWorld = () => useSyncExternalStore(stage.on, () => state.status !== 'off', () => false);
 export const useWorldStatus = () => useSyncExternalStore(stage.on, () => state.status, () => 'off' as const);
+
+export const useTale = () => useSyncExternalStore(stage.on, () => state.tale, () => null);
 
 /** Is the bus still on its way here? Then the page is open but not seen yet: what should be watched waits for it. */
 export const useTravelling = () => useSyncExternalStore(journey.on, () => journey.get() !== null, () => false);

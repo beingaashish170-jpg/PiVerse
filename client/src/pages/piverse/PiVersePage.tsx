@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
 import BusScene from '../../components/bus/BusScene';
 import { LANDSCAPE, portrait as portraitCam } from '../../components/bus/camera';
-import { guideOf } from '../../components/illustrations/studentIds';
+import { helperOf } from '../../components/illustrations/studentIds';
 import { prefersReduced } from '../../components/landingpage/motion';
 import { Student } from '../../components/illustrations/Students';
 import { useAuth } from '../../features/auth';
@@ -249,7 +249,7 @@ export default function PiVersePage() {
   }, []);
 
   if (!user) return null;
-  const g = guideOf(user.profile.guide);
+  const g = helperOf(user.profile.guide);
   const first = user.name.split(' ')[0];
   const days = user.profile.examDate ? daysUntil(user.profile.examDate) : null;
   const exam = boardExam(user.profile.grade) ?? 'your final exam';
@@ -268,7 +268,7 @@ export default function PiVersePage() {
       {portrait && news && <span className="pv-face" aria-hidden="true"><svg viewBox="-92 -110 184 200"><UncleFace /></svg></span>}
       {portrait && !news && (
         <button type="button" className="pv-face" onClick={() => { setExit(null); setTour(touring ? null : 0); }} aria-label={`Talk to ${g.title}`}>
-          <Student id={user.profile.guide} />
+          <Student id={g.id} />
         </button>
       )}
       <div style={portrait ? undefined : { zoom: tk }} className={`pv-say${portrait ? ' is-low' : ''}${news ? ' is-news' : ''}`} role="status" aria-live="polite" key={news ? `n${news}` : exit ? `x${exit}` : touring ? `t${tour}` : shown ?? 'hello'}>
@@ -316,12 +316,12 @@ export default function PiVersePage() {
       {ride && <RideToHome guide={user.profile.guide} onDone={endRide} />}
       <div className={`pv bus${touring ? ' is-touring' : ''}${counter ? ' is-counter' : ''}${trip ? ' is-journey' : ''}${news ? ' is-news' : ''}${halt ? ` is-${halt}` : ''} at-${land}`} ref={world}>
         <Scenery mode={land} road={road} goal={trip && 'to' in trip && trip.to === 'board' && (land === 'view' || halt) ? TRIPS.board.out - TRIPS.board.lands[1]![0] : undefined} />
-        <BusScene cam={cam} textScale={portrait ? 1 : Math.min(tk, 1.3)} guide={user.profile.guide} guideTitle={g.title} shown={exit ? 'gate' : shown} touring={touring} doorOpen={exit === 'going'} bubble={bubble}
+        <BusScene cam={cam} textScale={portrait ? 1 : Math.min(tk, 1.3)} guide={g.id} guideTitle={g.title} shown={exit ? 'gate' : shown} touring={touring} doorOpen={exit === 'going'} bubble={bubble}
             onEnter={enter} onPoint={setPoint} onDoor={() => { if (!news && !trip) setExit('ask'); }} onGuide={() => { if (news || trip) return; setExit(null); setTour(touring ? null : 0); }} />
         {counter === 'open' && (
           <div className="counter is-fork" role="dialog" aria-label="The driver: where would you like to go today?">
             <Destinations picked={picked} onPick={pick} onLook={setLook} />
-            <div className="fk-talk"><GuideHead id={user.profile.guide} /><p className="counter-say" role="status">{picked
+            <div className="fk-talk"><GuideHead id={g.id} /><p className="counter-say" role="status">{picked
               ? <><b>{DESTINATIONS[picked].en} it is!</b> {picked === 'trek' ? 'Back to your seat, the road gets steep.' : 'Good thinking. Back to your seat, we’ll be there soon.'}</>
               : look ? DESTINATIONS[look].ask : <><b>Where would you like to go today?</b> Left to learn first, right to start climbing.</>}</p></div>
             {!picked && <button type="button" className="counter-back" onClick={() => void fromDriver()}>Back to my seat</button>}

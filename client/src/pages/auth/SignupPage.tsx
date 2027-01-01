@@ -5,14 +5,15 @@ import {
   ApiError, CodeField, authApi, normalizeEmail, useAuth, validateCode, validateEmail, validateName, validatePassword, validatePhone,
 } from '../../features/auth';
 import RouteProgress from '../../features/onboarding/RouteProgress';
-import { StepAccount, StepGrade, StepPace, StepRider, StepSubjects, StepWarmup } from '../../features/onboarding/Steps';
+import { Riders, StepAccount, StepGrade, StepPace, StepRider, StepSubjects, StepWarmup } from '../../features/onboarding/Steps';
 import TicketPreview from '../../features/onboarding/TicketPreview';
 import { toBlob } from '../../features/onboarding/photo';
 import { STEPS, blocker, toProfile, useSignupFlow } from '../../features/onboarding/flow';
+import { useWorld } from '../../world/stage';
 import AuthShell from './AuthShell';
 
 const COPY: Record<string, { h: string; p: string; ne?: string }> = {
-  rider: { h: 'Pick your guide.', p: 'Your PI Didi or PI Daju rides with you.', ne: 'नमस्ते!' },
+  rider: { h: 'Who are you on the road?', p: 'This is you in PiVerse. You walk, ride and climb as them.', ne: 'नमस्ते!' },
   grade: { h: 'Which class are you in?', p: 'Your grade sets your subjects.' },
   subjects: { h: 'Pick your subjects.', p: 'Compulsory ones are already ticked.' },
   pace: { h: 'Set your pace.', p: 'Tell us when your exam is.', ne: 'अब सिकाइ आफ्नै गतिमा।' },
@@ -38,6 +39,7 @@ export default function SignupPage() {
   const heading = useRef<HTMLHeadingElement>(null);
   const id = STEPS[step].id;
   // the account step has two phases: the form, then the emailed code (the account exists but isn't verified yet)
+  const world = useWorld(), picking = id === 'rider', done = id === 'ticket';
   const verifying = id === 'account' && !!d.pendingEmail;
   const c = COPY[verifying ? 'verify' : id];
 
@@ -106,13 +108,15 @@ export default function SignupPage() {
 
   const progress = Math.min(1, step / 4);
   const canGo = (i: number) => (accountCreated ? i >= 5 && i <= step : i < step);
-  const label = verifying ? (busy ? 'Checking…' : 'Confirm email') : id === 'account' ? (busy ? 'Creating your pass…' : 'Create account') : id === 'warmup' ? (answer === null ? 'Skip for now' : 'Print my ticket') : id === 'ticket' ? 'Go to my route' : 'Continue';
+  const label = verifying ? (busy ? 'Checking…' : 'Confirm email') : id === 'account' ? (busy ? 'Creating your pass…' : 'Create account') : id === 'warmup' ? (answer === null ? 'Skip for now' : 'Print my ticket') : id === 'ticket' ? 'Board the bus' : 'Continue';
 
   return (
     <AuthShell
       switchTo={{ text: 'Already riding?', label: 'Log in', to: '/login' }}
-      progress={progress} rider={d.guide ?? 'gurung'}
-      aside={<TicketPreview d={d} xp={xp} printed={id === 'ticket'} />}
+      progress={progress} rider={d.guide} choose={picking ? d.guide ?? '' : undefined}
+      ticket={done && d.grade ? { name: d.name.trim() || 'Student', grade: d.grade } : undefined}
+      over={world && picking ? <Riders d={d} act={act} world /> : undefined}
+      aside={world ? undefined : <TicketPreview d={d} xp={xp} printed={done} />}
     >
       <RouteProgress step={step} canGo={canGo} onGo={(i) => act({ type: 'go', step: i })} />
       <form className="flow" onSubmit={onSubmit} noValidate>

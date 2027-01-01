@@ -3,6 +3,7 @@ import { Student } from '../../../illustrations/Students';
 import { STUDENTS } from '../../../illustrations/studentIds';
 import { BELTS, LABELS, MAP_H, OUTLINE, PINS } from '../nepalMap';
 import Words from '../Words';
+import { useWorld } from '../../../../world/stage';
 
 /** The belts fill south to north; each pill in the copy lights up with its belt. */
 const BELT_AT = { terai: 1700, pahad: 1880, himal: 2060 };
@@ -24,6 +25,7 @@ const DRIFT = [
 export default function Dawn({ active }: { active: boolean }) {
   const emblem = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
+  const world = useWorld(); // there the gate carries the emblem, and the valley is the map
 
   // the emblem leans toward the pointer a little (fine pointers only; CSS eases it)
   const onMove = (e: React.PointerEvent) => {
@@ -37,7 +39,7 @@ export default function Dawn({ active }: { active: boolean }) {
 
   return (
     <div className={`dk-pane dawn${active ? ' on' : ''}`} onPointerMove={onMove}>
-      <ul className="dawn-drift" aria-hidden="true">
+      {!world && <><ul className="dawn-drift" aria-hidden="true">
         {DRIFT.map((d, i) => (
           <li key={d.g} lang={d.ne ? 'ne' : undefined}
             style={{
@@ -51,7 +53,7 @@ export default function Dawn({ active }: { active: boolean }) {
       <div className="dawn-emblem" aria-hidden="true">
         <span className="dawn-ring" />
         <div ref={emblem} className="dawn-lean"><img src="/images/PiVerseLogo.png" alt="" width="374" height="427" /></div>
-      </div>
+      </div></>}
 
       <div className="dawn-copy">
         <h1 className="dawn-h"><Words text="Where it all" /> <span className="wd"><span className="dawn-click" style={{ '--d': '420ms' } as React.CSSProperties}>clicks.</span></span></h1>
@@ -61,8 +63,8 @@ export default function Dawn({ active }: { active: boolean }) {
           <span>Nepal's school syllabus, played as a game.</span>
         </p>
         <p className="dawn-all dk-in" style={{ '--d': '1450ms' } as React.CSSProperties}>
-          <span>One platform for students all over Nepal:</span>
-          {LABELS.map((l) => (
+          <span>One platform for students all over Nepal{world ? '.' : ':'}</span>
+          {!world && LABELS.map((l) => (
             <b key={l.id} className={`dawn-belt is-${l.id}`} style={{ '--d': `${BELT_AT[l.id]}ms` } as React.CSSProperties}>{l.en} <i lang="ne">{l.ne}</i></b>
           ))}
         </p>
@@ -72,7 +74,7 @@ export default function Dawn({ active }: { active: boolean }) {
         </ul>
       </div>
 
-      <figure className="dawn-map">
+      {!world && <figure className="dawn-map">
         <svg viewBox={`-8 -110 616 ${MAP_H + 118}`} role="img" aria-label="Map of Nepal in three belts, Himal, Pahad and Terai, with a student standing in each part of the country">
           <path className="map-base" d={OUTLINE} />
           {(['terai', 'pahad', 'himal'] as const).map((b) => (
@@ -94,7 +96,7 @@ export default function Dawn({ active }: { active: boolean }) {
             );
           })}
         </svg>
-      </figure>
+      </figure>}
     </div>
   );
 }

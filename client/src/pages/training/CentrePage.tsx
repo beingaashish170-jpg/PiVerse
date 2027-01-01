@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
 import Icon from '../../components/app/Icon';
-import { guideOf } from '../../components/illustrations/studentIds';
+import { helperOf } from '../../components/illustrations/studentIds';
 import { prefersReduced } from '../../components/landingpage/motion';
 import Book, { type Subject } from '../../components/training/Book';
 import CentreWorld from '../../components/training/CentreWorld';
@@ -51,7 +51,7 @@ function Courtyard({ grades, mine, children }: { grades: Grade[]; mine: number |
   const world = useWorld();
   // each grade's sign hangs at its own classroom in the 3D school, unless two grades would share a door
   const onDoors = world && new Set(grades.map((g) => doorOf(g.level))).size === grades.length;
-  const at = grades.find((g) => g.level === (look ?? mine)), guide = guideOf(user!.profile.guide), first = user!.name.split(' ')[0];
+  const at = grades.find((g) => g.level === (look ?? mine)), guide = helperOf(user!.profile.guide), first = user!.name.split(' ')[0];
   const doors = grades.length > 0 && (
     <nav className={onDoors ? 'tr-signs' : 'tr-doors-row'} aria-label="Choose a classroom">
       {grades.map((g) => (

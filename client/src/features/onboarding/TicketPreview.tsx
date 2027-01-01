@@ -1,7 +1,7 @@
 import type React from 'react';
 import { SUBJECTS, ne } from '../../data/curriculum';
 import { Student } from '../../components/illustrations/Students';
-import { guideOf } from '../../components/illustrations/studentIds';
+import { characterOf } from '../../components/illustrations/studentIds';
 import { daysUntil, goalOptions, type Draft } from './flow';
 
 const Blank = () => <span className="tk-blank" />;
@@ -16,11 +16,11 @@ const when = (d: Draft) => {
 
 /**
  * The route ticket, filling in live as the student answers (the "afterimage" of the form).
- * The student's photo sits in the face box; their guide rides along on the right edge.
+ * The student's photo sits in the face box; their character rides along on the right edge.
  * Empty fields show a dashed blank; a field that changes re-inks.
  */
 export default function TicketPreview({ d, xp, printed = false }: { d: Draft; xp?: number; printed?: boolean }) {
-  const guide = d.guide ? guideOf(d.guide) : null;
+  const guide = d.guide ? characterOf(d.guide) : null;
   const goal = goalOptions(d.grade).find((g) => g.id === d.goal);
   const exam = when(d);
   const name = d.name.trim();
@@ -41,7 +41,7 @@ export default function TicketPreview({ d, xp, printed = false }: { d: Draft; xp
           <div><dt>Grade</dt><dd>{d.grade ? <Ink k={`g${d.grade}`}><span lang="ne">कक्षा {ne(d.grade)}</span>{d.stream && <span className="tp-stream"> · {d.stream === 'science' ? 'Science' : 'Management'}</span>}</Ink> : <Blank />}</dd></div>
           <div><dt>Exam</dt><dd>{exam ? <Ink k={exam}>{exam}</Ink> : <Blank />}</dd></div>
           <div><dt>Aim</dt><dd>{goal ? <Ink k={goal.id}>{goal.en}</Ink> : <Blank />}</dd></div>
-          <div><dt>Guide</dt><dd>{guide ? <Ink k={guide.id}>{guide.title}</Ink> : <Blank />}</dd></div>
+          <div><dt>Character</dt><dd>{guide ? <Ink k={guide.id}>{guide.en}</Ink> : <Blank />}</dd></div>
         </dl>
         {guide && <span className="tp-guide" key={guide.id} aria-hidden="true"><Student id={guide.id} /></span>}
       </div>

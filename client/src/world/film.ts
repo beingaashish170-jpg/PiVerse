@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { drive } from './drive.ts';
 import type { Kind, Place } from './journey';
+import { takePaths } from './take.ts';
 import { clamp, lerp, smooth } from './kit.ts';
 import { along, AT, ground, NEIGHBOURS, reach, ROADS, SIGHTS, type RoadId } from './land.ts';
 
@@ -62,10 +63,8 @@ const DOWN_WEST = (at: number): Key[] => [[at, 'crane', { az: 300, d: 15, up: 7,
 const PAST_STUPA = (at: number, to: number): Key[] => [[at, 'crane', { az: 300, d: 16, up: 5.6, see: 'boudha', pull: 0.36 }], [to, 'crane', { az: 276, d: 16, up: 5.4, see: 'boudha', pull: 0.42 }]];
 
 const FILMS: Partial<Record<`${Place}>${Place}`, Key[]>> = {
-  // the opening: the bus over the pass, the river, the valley behind it
-  'landing>stop': [[-1, 'crane', { az: 300, d: 26, up: 10 }], [0.1, 'crane', { az: 285, d: 17, up: 6 }], [0.4, 'front', { a: 13, b: 5, h: 1.5 }], [0.72, 'side', { a: 1, b: 7.5, h: 1.4 }], [1, 'follow', { a: -9, b: 6, h: 3 }]],
-  // the last stop was a door; this is the road in: over the bridge, the great stupa to the right, the village opening up
-  'stop>home': [[-1, 'door', { a: 9.5, b: 4 }], [0, 'low', { b: 4.4, a: -9, h: 1.2 }], [0.22, 'crane', { az: 345, d: 18, up: 6.5, see: 'boudha', pull: 0.18 }], [0.45, 'crane', { az: 300, d: 16, up: 5, see: 'boudha', pull: 0.42 }], [0.76, 'crane', { az: 332, d: 17, up: 7, see: 'village', pull: 0.2 }], [1.05, 'crane', { az: 368, d: 27, up: 12, see: 'village', pull: 0.4 }]],
+  // the last stop was a counter; this is the road in: over the bridge, under the PiVerse gate close behind the bus, and up as the village opens
+  'stop>home': [[-1, 'door', { a: 9.5, b: 4 }], [0, 'low', { b: 4.4, a: -9, h: 1.2 }], [0.2, 'lane', { a: -11.5, h: 2.5 }], [0.8, 'lane', { a: -11.5, h: 2.5 }], [0.98, 'crane', { az: 350, d: 19, up: 8, see: 'village', pull: 0.25 }], [1.1, 'crane', { az: 368, d: 27, up: 12, see: 'village', pull: 0.4 }]],
   // out to the school: from the roof through the city gate, up the forest road, and round to the courtyard
   'home>training': [[-1, 'door'], [0, 'side', { b: 7.5 }], [0.16, 'low', { a: -9, b: 2, h: 1.6 }], [0.3, 'lane', { h: 3.2 }], [0.5, 'roof'], [0.68, 'roof', { h: 5.6, see: 'centre', pull: 0.12 }], [0.86, 'crane', { az: 60, d: 17, up: 10, see: 'centre', pull: 0.4 }], [1, 'crane', { az: 35, d: 20, up: 9, see: 'centre', pull: 0.7 }]],
   // to the mountain: low and strong, then higher and higher behind the bus until the summit stands over the road
@@ -88,13 +87,15 @@ const FILMS: Partial<Record<`${Place}>${Place}`, Key[]>> = {
   'medals>home': [...PICKED_UP, [0.4, 'side', { a: 3, b: 8, h: 2.4 }], [1.1, 'crane', { az: 6, d: 22, up: 9, see: 'village', pull: 0.3 }]],
 };
 /** The same trip again: no detours. A longer one is seen from the air, always from the south, where a fast bus makes nobody dizzy. */
-const QUICK = (far: boolean): Key[] => (far ? [[-2, 'crane', { az: 22, d: 19, up: 8 }], [-0.3, 'crane', { az: 20, d: 20, up: 10 }], [0.35, 'above', { az: 16, d: 22, up: 28 }], [0.7, 'above', { az: 12, d: 24, up: 24 }], [1.1, 'crane', { az: 10, d: 24, up: 12 }]] : [[-2, 'crane', { az: 24, d: 15, up: 5 }], [1.1, 'crane', { az: 10, d: 17, up: 6 }]]);
+const QUICK = (far: boolean): Key[] => (far ? [[-2, 'crane', { az: 22, d: 19, up: 8 }], [-0.3, 'crane', { az: 20, d: 20, up: 10 }], [0.35, 'above', { az: 16, d: 22, up: 28 }], [0.7, 'above', { az: 12, d: 24, up: 24 }], [1.1, 'crane', { az: 10, d: 24, up: 12 }]] : [[-2, 'crane', { az: 325, d: 15, up: 5 }], [1.1, 'crane', { az: 10, d: 17, up: 6 }]]);
+/** Under the main gate there is one way for a camera too. */
+const QUICK_IN: Key[] = [[-2, 'lane', { a: -11.5 }], [0.82, 'lane', { a: -11.5 }], [1.1, 'crane', { az: 10, d: 17, up: 6 }]];
 const MEET = (to: Place): Key[] => (to === 'office' ? [[-1, 'crane', { az: 80, d: 22, up: 18 }], [1.1, 'crane', { az: 60, d: 20, up: 14 }]] : [[-1, 'crane', { az: 44, d: 24, up: 20 }], [1.1, 'crane', { az: 18, d: 18, up: 8 }]]);
 
 /* ---------- where the bus stops ---------- */
 const R = ROADS, ring = R.ring;
 /** How far along `arrive` the shelter is, and how far back the bus waits when a sign-up begins. */
-export const SHELTER = reach(R.arrive, 43.5, 41.6), HANG_BACK = 23;
+export const SHELTER = reach(R.arrive, 43.5, 41.6);
 const OUT: Record<Exclude<Place, 'landing' | 'stop' | 'home'>, [RoadId, number]> = {
   tea: ['ring', reach(ring, -15, 12.8)], office: ['ring', reach(ring, -14.5, -22.4)], medals: ['board', reach(R.board, 20, 19.8)],
   training: ['training', R.training.len * 0.93], trek: ['trek', R.trek.len * 0.955], board: ['board', R.board.len * 0.93],
@@ -151,17 +152,16 @@ const FROM_FORK: Partial<Record<Place, Key[]>> = {
   trek: [[-1, 'follow', { a: -10, b: 3, h: 3.6 }], [0.05, 'lane', { h: 2.6 }], [0.34, 'follow', { b: 4.6, h: 3.4 }], [0.6, 'low', { a: -9, b: -3.2, h: 1.8, rise: 3.4, see: 'mountain', pull: 0.12 }], [0.84, 'follow', { a: -13, b: -3, h: 6.5, see: 'mountain', pull: 0.4 }], [1, 'crane', { az: 25, d: 17, up: 8, see: 'gate', pull: 0.6 }]],
 };
 
-export function plan(from: Place, to: Place, kind: Kind, quick: boolean, at = 1, fork = false): Plan {
+export function plan(from: Place, to: Place, kind: Kind, quick: boolean, fork = false): Plan {
   let road: RoadId, start: number, end: number, call = 0;
-  if (to === 'stop') { road = 'arrive'; start = 5; end = SHELTER - HANG_BACK * (1 - at); }
-  else if (from === 'stop' && to === 'home') { road = 'arrive'; start = SHELTER; end = R.arrive.len; }
+  if (from === 'stop' && to === 'home') { road = 'arrive'; start = SHELTER; end = R.arrive.len; }
   else if (to === 'home') { const h = HOMEWARD[from as keyof typeof OUT]; road = h.road; start = h.from; end = HOME_AT(road, true); call = h.call; }
   else { [road, end] = OUT[to as keyof typeof OUT]; start = kind === 'meet' ? Math.max(HOME_AT(road, false), end - 46) : fork ? reach(R[road], -23.6, 5) : HOME_AT(road, false); }
-  const len = end - start, boards = from !== 'landing' && kind !== 'meet';
+  const len = end - start, boards = kind !== 'meet';
   const called = call ? (quick ? 1.3 : 2.3) : 0, aboard = called + (boards ? (quick ? 0.7 : 1.5) : 0.15), way = drive(R[road], start, end, quick), time = way.time;
   const there = aboard + time, over = there + (quick ? 0.7 : to === 'board' || to === 'office' ? 2 : 1.5); // to these two the camera has further to go
   const s = (t: number) => (t < called ? start - call * (1 - roll(t / called)) : t < aboard ? start : start + way.done(t - aboard));
-  const film = kind === 'meet' ? MEET(to) : (!quick && ((fork && FROM_FORK[to]) || FILMS[`${from}>${to}`])) || QUICK(len > 60);
+  const film = kind === 'meet' ? MEET(to) : (!quick && ((fork && FROM_FORK[to]) || FILMS[`${from}>${to}`])) || (from === 'stop' ? QUICK_IN : QUICK(len > 60));
   const when = (w: number) => (w < -1 ? called * (w + 2) : w < 0 ? lerp(called, aboard, w + 1) : w <= 1 ? aboard + way.when(w) : lerp(there, over, w - 1));
   // when the look isn't drawn anywhere, the point it would go to is the next or the last one, so it never swings past
   const seen = film.map(([, , p]) => (p?.see ? SEE[p.see]() : null)), near = (i: number) => seen[i] ?? seen.slice(i).find(Boolean) ?? seen.slice(0, i).reverse().find(Boolean) ?? [0, 0, 0];
@@ -190,7 +190,7 @@ export function plan(from: Place, to: Place, kind: Kind, quick: boolean, at = 1,
 export const SOLID: [number, number, number, number][] = [
   [...AT.tea, 4.6, 5], [...AT.medals, 5, 7.6], [...AT.office, 5.4, 8.4], [...AT.temple, 4.8, 13], [...AT.chautari, 3.4, 8.4], ...NEIGHBOURS.map(([x, z, , o]): [number, number, number, number] => [x, z, (o.w ?? 5) / 2 + 1.3, o.floors === 3 ? 11 : 8.4]),
   [AT.durbar[0] + 5, AT.durbar[1] - 1.2, 5.6, 15], [AT.durbar[0] - 7.6, AT.durbar[1] + 0.6, 3.5, 10], [AT.durbar[0] - 6, AT.durbar[1] - 9.6, 4.2, 11], [AT.durbar[0] + 3, AT.durbar[1] - 9.6, 4.2, 11], [AT.boudha[0], AT.boudha[1], 9.4, 13], [...AT.fork, 1.4, 6.2], [...AT.hill, 7.5, 12],
-  [-45.5, -48.5, 5.5, 9], [-38, -46, 5.5, 9], [-31, -43.7, 4.8, 9], [35, 42.4, 3, 4], [-39.5, 19.9, 3.8, 11], [-1, -64, 2.4, 8], [7, -64, 2.4, 8], [AT.summit[0], AT.summit[1], 13, 32],
+  [-45.5, -48.5, 5.5, 9], [-38, -46, 5.5, 9], [-31, -43.7, 4.8, 9], [43.6, 50.9, 5.2, 6], [30.7, 19.9, 1.3, 10], [24.1, 25.4, 1.3, 10], [...AT.library, 8, 12], [...AT.pipal, 4, 12], [-39.5, 19.9, 3.8, 11], [-1, -64, 2.4, 8], [7, -64, 2.4, 8], [AT.summit[0], AT.summit[1], 13, 32],
 ];
 const p = new Vector3(), q = new Vector3(), side = new Vector3(), at0 = new Vector3();
 /** Which way is left of a road here, level. */
@@ -242,11 +242,18 @@ function floorAt(x: number, z: number) {
 }
 export function clearOf(eye: Vector3) { eye.y = Math.max(eye.y, floorAt(eye.x, eye.z)); }
 
+/** Is there room for a tree of this size here? None grows where the camera flies: near means within its crown. */
+export function airspace() {
+  const flown = new Map<string, Vector3[]>(), cell = (x: number, z: number) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`;
+  for (const p of [...flightPaths(), ...takePaths()]) { const k = cell(p.x, p.z), l = flown.get(k); if (l) { if (l.at(-1)!.distanceToSquared(p) > 0.8) l.push(p); } else flown.set(k, [p]); }
+  return (x: number, y: number, z: number, size: number) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const p of flown.get(cell(x + i * 6, z + j * 6)) ?? []) if (p.y < y + size * 4.6 && Math.hypot(p.x - x, p.z - z) < size * 1.5 + 1.2) return false; return true; };
+}
+
 /** Everywhere the camera goes on any journey, so that no tree is planted there. */
 export function flightPaths(): Vector3[] {
   const out: Vector3[] = [], eye = new Vector3(), look = new Vector3(), away = Object.keys(OUT) as (keyof typeof OUT)[];
-  const film = (from: Place, to: Place, kind: Kind, quick: boolean, fork = false) => { const f = plan(from, to, kind, quick, 1, fork); for (const tall of [false, true]) for (let t = 0.6; t < f.over; t += 0.11) { shoot(f, t, tall, eye, look); out.push(eye.clone()); out.push(look.clone().lerp(eye, 0.6)); } };
-  for (const quick of [false, true]) { film('landing', 'stop', 'ride', quick); film('stop', 'home', 'ride', quick); for (const p of away) { film('home', p, 'ride', quick); film(p, 'home', 'ride', quick); } }
+  const film = (from: Place, to: Place, kind: Kind, quick: boolean, fork = false) => { const f = plan(from, to, kind, quick, fork); for (const tall of [false, true]) for (let t = 0.6; t < f.over; t += 0.11) { shoot(f, t, tall, eye, look); out.push(eye.clone()); out.push(look.clone().lerp(eye, 0.6)); } };
+  for (const quick of [false, true]) { film('stop', 'home', 'ride', quick); for (const p of away) { film('home', p, 'ride', quick); film(p, 'home', 'ride', quick); } }
   for (const quick of [false, true]) for (const p of ['training', 'trek'] as const) film('home', p, 'ride', quick, true);
   for (const p of away) film(p === 'tea' ? 'office' : 'tea', p, 'meet', true);
   return out;

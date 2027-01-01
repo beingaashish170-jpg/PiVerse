@@ -3,7 +3,7 @@ import type { GuideId } from '../../features/auth/types';
 import { ASKS, answer, type Ask, type Facts } from '../../features/learning/guideTalk';
 import Icon from '../app/Icon';
 import { Student } from '../illustrations/Students';
-import { guideOf } from '../illustrations/studentIds';
+import { helperOf } from '../illustrations/studentIds';
 
 /**
  * The world of the mountain, carried inside camps and levels: the same sky, ridges, pines and prayer flags as the
@@ -22,12 +22,12 @@ export function GuideHead({ id, className = '' }: { id: GuideId; className?: str
   return <span className={`gd-head ${className}`} aria-hidden="true"><Student id={id} head /></span>;
 }
 
-/** One thing the guide says, with their face: at the top of a session. */
+/** One thing the helper says, with their face: at the top of a session. `id`: the student's own character. */
 export function GuideLine({ id, children }: { id: GuideId; children: ReactNode }) {
   return (
     <div className="gd-line">
-      <GuideHead id={id} />
-      <p className="gd-bubble"><b>{guideOf(id).title}</b> {children}</p>
+      <GuideHead id={helperOf(id).id} />
+      <p className="gd-bubble"><b>{helperOf(id).title}</b> {children}</p>
     </div>
   );
 }
@@ -43,7 +43,7 @@ export function LevelScene({ guide, title, code, sub, greeting, facts, high, chi
   /** what the level asks for, under its title */
   children?: ReactNode;
 }) {
-  const g = guideOf(guide);
+  const g = helperOf(guide);
   const [talk, setTalk] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [hello, setHello] = useState(true);
@@ -76,7 +76,7 @@ export function LevelScene({ guide, title, code, sub, greeting, facts, high, chi
         {/* always in the page, so screen readers hear each answer */}
         <p className="sr-only" role="status">{talk && ask ? say : ''}</p>
         <button type="button" className="ls-me" ref={me} onClick={() => { setTalk((t) => !t); setHello(false); setAsk(null); }} aria-expanded={talk} aria-label={`Talk to your guide, ${g.title}`}>
-          <GuideFigure id={guide} mood={talk ? 'think' : 'wave'} />
+          <GuideFigure id={g.id} mood={talk ? 'think' : 'wave'} />
           <span className="ls-me-tag">{g.title}</span>
         </button>
       </div>

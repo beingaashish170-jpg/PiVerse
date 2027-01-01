@@ -3,6 +3,7 @@ import { LEVELS, OFFICIAL, SUBJECTS, levelFor, ne } from '../../../../data/curri
 import SubjectMark from '../../SubjectMark';
 import { prefersReduced } from '../../motion';
 import Words from '../Words';
+import { anchor, useWorld } from '../../../../world/stage';
 
 const GRADES = LEVELS.flatMap((l) => l.grades);
 /** What is open today (owner, Dec 2026): Grade 10 compulsory subjects. Everything else is labelled Coming soon. */
@@ -60,6 +61,7 @@ type Flip = { from: number; to: number; dir: 'fwd' | 'back' };
 
 /** Stop 2, morning. Grades 6–12 as a range that grows taller; the syllabus is a book whose page turns with the grade. */
 export default function Universe({ active }: { active: boolean }) {
+  const world = useWorld(); // there the pages lie on the library's big book (valley.ts, onBook)
   const [grade, setGrade] = useState(OPEN_GRADE);
   const [flip, setFlip] = useState<Flip | null>(null);
   const [turns, setTurns] = useState(0); // restarts the turn when grades change quickly
@@ -115,7 +117,7 @@ export default function Universe({ active }: { active: boolean }) {
       </div>
 
       <p className="sr-only" aria-live="polite">Grade {grade}: {grade === OPEN_GRADE ? 'open now' : 'coming soon'}.</p>
-      <div className="bk dk-in" style={{ '--d': '700ms' } as React.CSSProperties}>
+      <div ref={world ? anchor('book') : undefined} className="bk dk-in" style={{ '--d': '700ms' } as React.CSSProperties}>
         <div className="bk-page bk-left bk-static"><LeftPage grade={left} /></div>
         <div className="bk-page bk-right bk-static"><RightPage grade={right} /></div>
         {flip && (

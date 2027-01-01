@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
 import Icon from '../../components/app/Icon';
-import { guideOf } from '../../components/illustrations/studentIds';
+import { helperOf } from '../../components/illustrations/studentIds';
 import AssessmentFacts from '../../components/learning/AssessmentFacts';
 import Arrive from '../../components/learning/Arrive';
 import { GuideFigure, GuideHead } from '../../components/learning/Trail';
@@ -37,7 +37,7 @@ export default function CampPage() {
   const unit = course.data?.units.find((u) => u.chapters.some((c) => c.id === chapterId));
   const done = camp?.levels.filter((l) => l.status === 'done').length ?? 0;
   const open = (l: CourseLevel) => l.status === 'done' || l.status === 'current';
-  const g = guideOf(user.profile.guide), first = user.name.split(' ')[0];
+  const g = helperOf(user.profile.guide), first = user.name.split(' ')[0];
   const next = camp?.levels.find((l) => l.status === 'current');
   const levelUrl = (l: CourseLevel) => `/piverse/climb/${subject}/level/${l.id}`;
   // how far up this camp's trail the student is: the gold part of the trail
@@ -72,7 +72,7 @@ export default function CampPage() {
                     : <>Levels here are still being written. They’ll appear on this trail soon.</>}</p>
                   {next && camp.status !== 'locked' && <Link className="btn btn-night sm cp-go" to={levelUrl(next)} viewTransition>Take me there<Icon name="arrow" size={16} className="arrow" /></Link>}
                 </div>
-                <span className="ls-me is-still"><GuideFigure id={user.profile.guide} mood="wave" /><span className="ls-me-tag">{g.title}</span></span>
+                <span className="ls-me is-still"><GuideFigure id={g.id} mood="wave" /><span className="ls-me-tag">{g.title}</span></span>
               </div>
             </header>
             <ol className="cp-levels cp-trail" style={{ '--reached': reached / Math.max(1, camp.levels.length - 1) } as CSSProperties}>

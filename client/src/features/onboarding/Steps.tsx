@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { CHAPTERS } from '../../data/journey';
 import { LEVELS, SUBJECTS, levelFor, ne } from '../../data/curriculum';
 import { Student } from '../../components/illustrations/Students';
-import { GUIDES } from '../../components/illustrations/studentIds';
+import { CHARACTERS, characterOf } from '../../components/illustrations/studentIds';
+import { anchor, stage, useWorld } from '../../world/stage';
 import SubjectMark from '../../components/landingpage/SubjectMark';
 import { Check } from '../../components/landingpage/ui';
 import { passwordChecks } from '../auth/validation';
@@ -23,20 +24,34 @@ export function Field({ label, hint, error, children, id }: { label: string; hin
   );
 }
 
-/* ---------- 1 You and your guide ---------- */
+/* ---------- 1 You, and how you look ---------- */
+/** The four to choose from. In the valley they stand before the ticket counter, and each button lies over its person. */
+export function Riders({ d, act, world }: { d: Draft; act: Act; world: boolean }) {
+  return (
+    <div className={`riders${world ? ' is-world' : ''}`} role="radiogroup" aria-label="Choose your character">
+      {CHARACTERS.map((c, i) => (
+        <button key={c.id} ref={world ? anchor(`who:${i}`) : undefined} type="button" role="radio" aria-checked={d.guide === c.id} aria-label={c.en} className={world ? 'who' : 'rider-card'} onClick={() => act({ type: 'set', patch: { guide: c.id } })}>
+          {world ? <span lang="ne">{c.ne}</span> : <><Student id={c.id} /><span className="rc-name">{c.en}</span><span className="rc-ne" lang="ne">{c.ne}</span></>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function StepRider({ d, act, error }: { d: Draft; act: Act; error?: string | null }) {
-  const nameId = useId();
+  const nameId = useId(), world = useWorld(), me = d.guide && characterOf(d.guide);
+  const turn = (by: number) => () => stage.get().world?.spin(by);
   return (
     <>
-      <div className="riders" role="radiogroup" aria-label="Pick your guide">
-        {GUIDES.map((g) => (
-          <button key={g.id} type="button" role="radio" aria-checked={d.guide === g.id} className="rider-card" onClick={() => act({ type: 'set', patch: { guide: g.id } })}>
-            <Student id={g.id} />
-            <span className="rc-name">{g.title}</span>
-            <span className="rc-ne" lang="ne">{g.ne}</span>
-          </button>
-        ))}
-      </div>
+      {world ? (
+        <div className="who-now" role="status">
+          {me ? <p><b>{me.en}</b><span lang="ne">{me.ne}</span></p> : <p>Tap someone at the ticket counter.</p>}
+          <div>
+            <button type="button" disabled={!me} onClick={turn(-0.9)} aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M7 2v4h4" /></svg></button>
+            <button type="button" disabled={!me} onClick={turn(0.9)} aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.2M17 2v4h-4" /></svg></button>
+          </div>
+        </div>
+      ) : <Riders d={d} act={act} world={false} />}
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="you">
         <PhotoPick photo={d.photo} onChange={(photo) => act({ type: 'set', patch: { photo } })} />

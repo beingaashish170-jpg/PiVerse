@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, IcosahedronGeometry,
-  Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, type Material,
+  Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, Vector4, type Material,
 } from 'three';
 
 /** The one palette of the valley: the brand's sky, snow and peach, and Nepal's brick, wood, slate, moss and marigold. */
@@ -20,6 +20,39 @@ export const M = {
   thin: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
   lit: new MeshBasicMaterial({ vertexColors: true }),
 };
+
+/**
+ * What a surface is made of travels in its colour's alpha, here and in the Blender models (blender/places/places.py), and the
+ * shader lays the courses: bricks with their mortar, rows of jhingati tiles, the grain of timber, dressed stone. No picture is fetched.
+ * They fade out with distance before they could shimmer.
+ */
+export const MADE = { brick: 0.9, tile: 0.8, wood: 0.7, stone: 0.6 } as const;
+const made = new Map<string, number>(([[MADE.brick, C.brick, C.brickDk, C.brickLt], [MADE.tile, C.tile, C.tileDk], [MADE.wood, C.wood, C.woodDk, C.woodLt], [MADE.stone, C.stone, C.stoneDk, C.stoneLt]] as const).flatMap(([k, ...l]) => l.map((c) => [c, k] as const)));
+const LAID = `#include <color_fragment>
+#ifdef USE_COLOR_ALPHA
+{ float kind = vColor.a; if (kind < .95) {
+  vec3 fn = normalize(cross(dFdx(placed), dFdy(placed))); vec2 flat_ = length(fn.xz) > .02 ? normalize(vec2(-fn.z, fn.x)) : vec2(1., 0.);
+  float u = dot(placed.xz, flat_), v = placed.y / max(.35, length(fn.xz)), px = max(fwidth(u), fwidth(v)); vec3 c = diffuseColor.rgb;
+  if (kind > .85) { if (abs(fn.y) < .5) { float row = floor(v / .15), x = u / .42 + .5 * mod(row, 2.); vec2 f = vec2(fract(x), fract(v / .15)); float joint = max(step(f.x, .07), step(f.y, .16)), tone = fract(sin(dot(vec2(floor(x), row), vec2(12.99, 78.23))) * 43758.5) - .5;
+    c = mix(c, mix(c * (1. + tone * .26), mix(c, vec3(.62, .5, .42), .5), joint), 1. - smoothstep(.03, .1, px)); } }
+  else if (kind > .75) { float row = floor(v / .24), x = u / .26 + .5 * mod(row, 2.); vec2 f = vec2(fract(x), fract(v / .24)); float tone = fract(sin(dot(vec2(floor(x), row), vec2(12.99, 78.23))) * 43758.5) - .5;
+    c = mix(c, c * (1. + tone * .2) * (.62 + .5 * smoothstep(0., .55, f.y)) * (.86 + .2 * sin(f.x * 3.14159)), 1. - smoothstep(.05, .16, px)); }
+  else if (kind > .65) { float g = sin(u * 38. + sin(v * 7.) * 1.6) * .5 + sin(v * 38. + sin(u * 7.) * 1.6) * .5; c *= 1. + .09 * g * (1. - smoothstep(.02, .07, px)); }
+  else { float row = floor(v / .34), x = u / .72 + .37 * mod(row, 3.); vec2 f = vec2(fract(x), fract(v / .34)); float joint = max(step(f.x, .03), step(f.y, .06)), tone = fract(sin(dot(vec2(floor(x), row), vec2(12.99, 78.23))) * 43758.5) - .5;
+    c = mix(c, c * (1. + tone * .12) * (1. - joint * .22), 1. - smoothstep(.05, .2, px)); }
+  diffuseColor.rgb = c;
+} }
+#endif`;
+/** One light more, for a moment of the opening story: where it is, and how strong. Here and not a lamp of three's, which would cost every material a light all day. */
+export const lamp = { value: new Vector4() };
+const SHINE = `#include <lights_fragment_end>
+  if (lamp.w > 0.) { vec3 to_ = lamp.xyz - placed; reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .8, .5) * lamp.w / (1. + dot(to_, to_) * .035) * (.35 + .65 * max(dot(normal, normalize((viewMatrix * vec4(to_, 0.)).xyz)), 0.)); }`;
+const laid = (m: MeshLambertMaterial) => { m.onBeforeCompile = (s) => {
+  s.uniforms.lamp = lamp;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 placed;').replace('#include <begin_vertex>', '#include <begin_vertex>\nplaced = (modelMatrix * vec4(position, 1.)).xyz;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 placed; uniform vec4 lamp;').replace('#include <color_fragment>', LAID).replace('#include <lights_fragment_end>', SHINE);
+}; m.customProgramCacheKey = () => 'laid'; };
+laid(M.flat); laid(M.soft); laid(M.thin);
 
 /** The one clock of everything the wind and the water move. */
 export const wind = { value: 0 };
@@ -60,7 +93,7 @@ export const reseed = (s: number) => { seed = s; };
  * graphics chip one draw however many bricks, beams and windows it has.
  */
 export class Mold {
-  private pos: number[] = []; private nor: number[] = []; private col: number[] = [];
+  private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private kind: number[] = [];
   private frame = new Matrix4(); private stack: Matrix4[] = [];
   private vary: number;
   /** vary: how much a part's colour may differ from its neighbours. Hand-made things are never one flat tone. */
@@ -79,12 +112,12 @@ export class Mold {
     const p = g.attributes.position!, o = g.attributes.normal!, idx = g.index;
     const flip = t.determinant() < 0, nm = new Matrix4().copy(t).invert().transpose();
     col.set(color).multiplyScalar(1 + (rnd() - 0.5) * 2 * this.vary);
-    const count = idx ? idx.count : p.count;
+    const count = idx ? idx.count : p.count, kind = made.get(color) ?? 1;
     for (let i = 0; i < count; i++) {
       const k = flip ? i - (i % 3) + (2 - (i % 3)) : i, j = idx ? idx.getX(k) : k;
       v.fromBufferAttribute(p, j).applyMatrix4(t); this.pos.push(v.x, v.y, v.z);
       n.fromBufferAttribute(o, j).transformDirection(nm); this.nor.push(n.x, n.y, n.z);
-      this.col.push(col.r, col.g, col.b);
+      this.col.push(col.r, col.g, col.b); this.kind.push(kind);
     }
     return this;
   }
@@ -106,17 +139,21 @@ export class Mold {
   /** A gabled roof, ridge along x. */
   gable(w: number, d: number, h: number, c: string, x = 0, y = 0, z = 0) { return this.add(gableShape, c, x, y, z, w, h, d); }
 
+  /** Where things are being put just now. */
+  get place() { return this.frame.clone(); }
   get empty() { return this.pos.length === 0; }
   /** Parts near the ground are a little darker, as they are in life: it seats everything on the land. */
   geometry(ground?: number) {
-    const g = new BufferGeometry(), c = new Uint16Array(this.col.length);
+    const plain = this.kind.every((k) => k === 1), n = plain ? 3 : 4; // leaves and hills carry no surface, and pay for none
+    const g = new BufferGeometry(), c = new Uint16Array(this.kind.length * n);
     for (let i = 0; i < this.col.length; i++) {
       const y = this.pos[i - (i % 3) + 1]!, k = ground === undefined ? 1 : 0.8 + 0.2 * Math.min(1, Math.max(0, (y - ground) / 1.4));
-      c[i] = Math.min(65535, Math.round(this.col[i]! * k * 65535)); // 16 bits: linear colour in 8 would band the dark blues
+      c[Math.floor(i / 3) * n + (i % 3)] = Math.min(65535, Math.round(this.col[i]! * k * 65535)); // 16 bits: linear colour in 8 would band the dark blues
     }
+    if (!plain) this.kind.forEach((k, i) => { c[i * 4 + 3] = Math.round(k * 65535); });
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
     g.setAttribute('normal', new BufferAttribute(new Float32Array(this.nor), 3));
-    g.setAttribute('color', new BufferAttribute(c, 3, true));
+    g.setAttribute('color', new BufferAttribute(c, n, true));
     return g;
   }
   mesh(mat: Material = M.flat, ground?: number) {

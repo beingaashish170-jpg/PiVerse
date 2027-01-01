@@ -17,7 +17,8 @@ export type Kind = 'ride' | 'meet';
 const outside = (p: Place) => p === 'landing' || p === 'stop' || p === 'home';
 export function kindOf(from: Place | null, to: Place | null): Kind | null {
   if (!from || !to || from === to) return null;
-  if ((from === 'landing' && to === 'stop') || (from === 'stop' && to === 'home')) return 'ride';
+  if (from === 'landing') return null; // to the ticket counter the camera flies by itself: the bus ride is what the ticket is for
+  if (from === 'stop' && to === 'home') return 'ride';
   if (from === 'home' ? !outside(to) : to === 'home' && !outside(from)) return 'ride';
   return (!outside(from) || from === 'stop') && !outside(to) ? 'meet' : null; // logging out, and leaving the login page, are not journeys
 }

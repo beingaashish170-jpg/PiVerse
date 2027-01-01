@@ -4,7 +4,7 @@
 import type { SubjectId } from '../../data/curriculum';
 import type { StudentId } from '../../components/illustrations/studentIds';
 
-/** The four guides (PI Daju / PI Didi) a student can pick. */
+/** The four characters a student can be. The one they choose is saved as `guide` (the column's first name) and is who they are everywhere. */
 export type GuideId = StudentId;
 export type Stream = 'science' | 'management';
 export type Goal = 'keep-up' | 'board-exam' | 'catch-up';

@@ -4,6 +4,7 @@ import { Student } from '../../../illustrations/Students';
 import { Star } from '../../ui';
 import { prefersReduced } from '../../motion';
 import Words from '../Words';
+import { useWorld } from '../../../../world/stage';
 
 /*
  * The mountain is drawn in a 600×420 box. The trail is cut into legs that end at each camp,
@@ -30,6 +31,7 @@ const TOP = 2200; // ms at the summit before the trek starts again
 
 /** Stop 3, noon. A chapter is a mountain: each camp is a level, the summit is the boss test. */
 export default function Climb({ active }: { active: boolean }) {
+  const world = useWorld(); // there the mountain itself is the picture
   const legs = useRef<(SVGPathElement | null)[]>([]);
   const hiker = useRef<HTMLDivElement>(null);
   const [camp, setCamp] = useState(0); // camps reached so far (5 = summit)
@@ -105,7 +107,7 @@ export default function Climb({ active }: { active: boolean }) {
         </p>
       </div>
 
-      <figure className="climb-mtn dk-in" style={{ '--d': '200ms' } as React.CSSProperties}>
+      {!world && <figure className="climb-mtn dk-in" style={{ '--d': '200ms' } as React.CSSProperties}>
         <svg viewBox="0 0 600 420" role="img" aria-label="Example chapter: a trail up a mountain past four level camps, with the boss test at the summit">
           <path className="mtn-back" d="M0 420 L90 300 L140 322 L200 250 L250 270 L300 180 L330 56 L380 150 L420 130 L480 220 L540 200 L600 270 L600 420Z" />
           <path className="mtn-lit" d="M330 56 L380 150 L420 130 L480 220 L540 200 L600 270 L600 420 L380 420 L360 250Z" />
@@ -136,7 +138,7 @@ export default function Climb({ active }: { active: boolean }) {
         </svg>
         <div ref={hiker} className="climb-hiker" aria-hidden="true"><Student id="gurung" /></div>
         <figcaption className="climb-eg">Example chapter route</figcaption>
-      </figure>
+      </figure>}
     </div>
   );
 }

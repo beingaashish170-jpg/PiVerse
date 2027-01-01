@@ -1,17 +1,19 @@
 import { Vector3 } from 'three';
 import type { Scene, Shot } from './stage';
-import { clamp, lerp } from './kit';
+import { clamp } from './kit';
 import { AT, ground } from './land';
 import { DOORS } from './town';
 import type { Mountain } from './peaks';
 import { DEEP, ROOMS, roomOf } from './school';
+import { inside as within, STAND } from './places';
 import { SUMMIT } from './summit';
+import { deckAt, type Hour } from './take';
 
 /** Where the camera stands on each page, and the light there. */
-export type Mood = 'day' | 'dawn' | 'golden' | 'alpine' | 'indoors' | 'cinema';
+export type Mood = Hour | 'day' | 'indoors' | 'cinema' | 'morning';
 export type View = {
   /** what it looks at, from which side (degrees: 0 from the south, 90 from the east), how high and how far */
-  at: Vector3; yaw: number; pitch: number; far: number;
+  at: Vector3; /** where the camera stands, when that is known outright: the sides and distances below then say nothing */ eye?: Vector3; yaw: number; pitch: number; far: number;
   /** metres that must fit across the screen: on a narrow one the camera steps back until they do */
   wide: number;
   fov: number;
@@ -27,18 +29,10 @@ const VILLAGE: [number, number, number, number] = [1, 0, -2, 36];
 const near = (k: keyof typeof AT, dx: number, dy: number, dz: number): [number, number, number] => [AT[k][0] + dx, ground(AT[k][0], AT[k][1]) + dy, AT[k][1] + dz];
 
 const HOME: Spec = { at: [0.6, 7.6, 2], yaw: 2, pitch: 9.5, far: 41, wide: 42, fov: 42, shift: [0, 0], mood: 'day', tall: { at: [0.2, 3.5, 4], fov: 46, wide: 30, pitch: 19, shift: [0, 0.02] } };
-/** The landing's six stops. */
-const DECK: Spec[] = [
-  { at: [4, 16, -40], yaw: 6, pitch: 9, far: 74, wide: 40, fov: 38, shift: [0, 0.1], mood: 'dawn', lit: VILLAGE, tall: { fov: 54, shift: [0, 0.16], wide: 30 } },
-  { ...HOME, yaw: -14, pitch: 13, far: 34, shift: [0.16, 0.05], tall: { ...HOME.tall, yaw: -10, shift: [0, 0.18], wide: 26 } },
-  { at: [3, 36, -138], yaw: -9, pitch: 3, far: 122, wide: 60, fov: 36, shift: [0.17, 0.02], mood: 'alpine', lit: [3, 25, -128, 52], tall: { shift: [0, 0.16], fov: 50, wide: 62 } },
-  { at: near('centre', 0, 3.4, 3), yaw: 26, pitch: 9, far: 30, wide: 26, fov: 36, shift: [0.18, 0.05], mood: 'golden', lit: [-38, 8, -44, 24], tall: { shift: [0, 0.2], fov: 50, wide: 22 } },
-  { at: near('gate', 0, 6, 0), yaw: -12, pitch: 5, far: 27, wide: 20, fov: 38, shift: [0.17, 0.05], mood: 'alpine', lit: [3, 6, -64, 26], tall: { shift: [0, 0.2], fov: 52, wide: 19 } },
-  { at: [66, 36, -130], yaw: -22, pitch: 3, far: 96, wide: 70, fov: 40, shift: [0, 0.1], mood: 'dawn', lit: [41, 14, -47, 24], tall: { shift: [0, 0.12], fov: 56, wide: 66 } },
-];
 const SHOTS: Record<Exclude<Shot, 'deck' | 'camp' | 'level' | 'hall' | 'videos' | 'concepts' | 'techniques'>, Spec> = {
   home: HOME,
-  stop: { at: near('stop', 3.6, 2.4, -3.6), yaw: 24, pitch: 8, far: 21, wide: 15, fov: 36, shift: [-0.24, 0.05], mood: 'golden', lit: [38, 0, 40, 26], tall: { shift: [0, -0.33], fov: 50, wide: 15, pitch: 10 } },
+  walk: HOME, // until the student's own view takes over (live/explore.ts)
+  stop: { at: within(STAND.counter, -0.75, 1.72, 0.9, new Vector3()).toArray(), eye: within(STAND.counter, 1.5, 2.15, 6.3, new Vector3()), yaw: 0, pitch: 0, far: 0, wide: 0, fov: 43, shift: [-0.22, 0.02], mood: 'morning', lit: [STAND.counter.x, 0, STAND.counter.z, 16], tall: { eye: within(STAND.counter, 0.6, 2.1, 6.6, new Vector3()), shift: [0, -0.3], fov: 62 } },
   // where the roads part: the school on its hill to the left, the mountain at the end of the right-hand road
   fork: { at: near('fork', 0.6, 4.6, 0), yaw: 0, pitch: 3, far: 18.5, wide: 17, fov: 44, shift: [0, -0.02], mood: 'day', lit: [-27, 0, -14, 30], tall: { at: near('fork', 0.6, 4.2, 0), fov: 66, wide: 7.6, far: 12.5, shift: [0, 0.02] } },
   gate: { at: near('gate', 0, 5.4, 0), yaw: 0, pitch: 6, far: 26, wide: 17, fov: 38, shift: [0, -0.06], mood: 'alpine', lit: [3, 6, -64, 26], tall: { fov: 52, wide: 13, shift: [0, -0.16] } },
@@ -55,21 +49,19 @@ const SHOTS: Record<Exclude<Shot, 'deck' | 'camp' | 'level' | 'hall' | 'videos' 
 
 const build = (s: Spec, tall: boolean): View => {
   const v = tall && s.tall ? { ...s, ...s.tall } : s;
-  return { at: new Vector3(...(v.at ?? s.at)), yaw: v.yaw, pitch: v.pitch, far: v.far, wide: v.wide, fov: v.fov, shift: v.shift, mood: v.mood, lit: s.lit ?? VILLAGE };
+  return { at: new Vector3(...(v.at ?? s.at)), eye: v.eye?.clone(), yaw: v.yaw, pitch: v.pitch, far: v.far, wide: v.wide, fov: v.fov, shift: v.shift, mood: v.mood, lit: s.lit ?? VILLAGE };
 };
-const mix = (a: View, b: View, t: number): View => ({
-  at: a.at.clone().lerp(b.at, t), yaw: lerp(a.yaw, b.yaw, t), pitch: lerp(a.pitch, b.pitch, t) + Math.sin(t * Math.PI) * 6, far: lerp(a.far, b.far, t), wide: lerp(a.wide, b.wide, t), fov: lerp(a.fov, b.fov, t),
-  shift: [lerp(a.shift[0], b.shift[0], t), lerp(a.shift[1], b.shift[1], t)], mood: t < 0.5 ? a.mood : b.mood, lit: t < 0.5 ? a.lit : b.lit,
-});
-
 /** Inside one of the three rooms, looking at its far wall. */
 const room = (r: number, tall: boolean): View => ({ at: new Vector3(ROOMS[r]!, DEEP + (r ? 2.5 : 2.72), -7.8), yaw: 0, pitch: r ? 3 : 0.5, far: 5.9, wide: tall ? 3.4 : 6, fov: tall ? 56 : 44, shift: tall ? [0, -0.27] : r ? [0, -0.2] : [0, 0], mood: r ? 'indoors' : 'cinema', lit: [ROOMS[r]!, DEEP + 2, -4, 8] });
 
+/** The line of characters to choose from, before the ticket counter. */
+const LINE: Partial<View> = { at: within(STAND.counter, -1.5, 1.15, 3.6, new Vector3()), eye: within(STAND.counter, -1.5, 1.7, 12.3, new Vector3()), fov: 36, shift: [-0.27, 0.02] }, LINE_TALL: Partial<View> = { ...LINE, fov: 74, shift: [0, -0.3] };
+
 /** The view for a page. Camps come from the mountain that stands there now. */
 export function viewOf(s: Scene, tall: boolean, m: Mountain | null): View {
+  if (s.shot === 'stop' && s.choose !== undefined) return { ...build(SHOTS.stop!, tall), ...(tall ? LINE_TALL : LINE) };
   if (s.shot === 'deck') {
-    const p = clamp(s.at ?? 0, 0, DECK.length - 1), i = Math.min(DECK.length - 2, Math.floor(p));
-    return mix(build(DECK[i]!, tall), build(DECK[i + 1]!, tall), p - i);
+    return { yaw: 0, pitch: 0, far: 0, wide: 0, ...deckAt(s.at ?? 0, tall) };
   }
   if (s.shot === 'camp' || s.shot === 'level') {
     const i = s.camp ?? 0, here = m?.camps[Math.min(i, m.camps.length - 1)]?.clone() ?? new Vector3(3, 20, -110), side = here.x > 3 ? -1 : 1, camp = s.shot === 'camp';
@@ -94,4 +86,4 @@ export function doorstep(pick: number): View {
 }
 
 /** Pages where the valley keeps breathing (flags, people, clouds). Elsewhere it is drawn once and rests, to leave the student and the battery in peace. */
-export const ALIVE = new Set<Shot>(['deck', 'stop', 'home', 'fork', 'gate', 'mountain', 'centre', 'class', 'map', 'hall', 'board', 'tea', 'medals', 'office', 'rest', 'camp']);
+export const ALIVE = new Set<Shot>(['deck', 'stop', 'home', 'walk', 'fork', 'gate', 'mountain', 'centre', 'class', 'map', 'hall', 'board', 'tea', 'medals', 'office', 'rest', 'camp']);

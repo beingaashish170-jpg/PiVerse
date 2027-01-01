@@ -1,6 +1,6 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshLambertMaterial, Shape, ShapeGeometry, Vector3 } from 'three';
-import { board, C, lerp, M, Mold, reseed, ring, rnd, wind } from './kit';
-import { AT, ground, NEIGHBOURS, ROADS, type House } from './land';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, type Matrix4, Mesh, MeshLambertMaterial, Shape, ShapeGeometry, Vector3 } from 'three';
+import { board, C, lerp, M, Mold, reseed, ring, rnd, wind } from './kit.ts';
+import { AT, ground, NEIGHBOURS, ROADS, type House } from './land.ts';
 
 /** Everything people built in the valley. Each builder draws facing south (+z) round its own middle; `buildTown` puts it in its place. */
 
@@ -34,9 +34,14 @@ export function struts(m: Mold, w: number, d: number, y: number, out: number, up
     for (let i = 0, n = Math.max(2, Math.round(d / 1.7)); i < n; i++) { const z = lerp(-d / 2 + 0.3, d / 2 - 0.3, i / (n - 1)); m.bar([(s * w) / 2, y, z], [s * (w / 2 + out), y + up, z], 0.075, C.woodLt); }
   }
 }
+/** Where a house stands, and how it is built. */
+export type Home = { frame: Matrix4; o: House };
+/** Set by the page on a laptop: houses are then noted here, and the Blender ones (places.ts) are drawn in their place. */
+export const homes: { list: Home[] | null } = { list: null };
 /** A house: plinth, floors with a timber band between them, carved windows on the sides you can see, struts and a deep roof. */
 export function house(m: Mold, lit: Mold, o: House = {}) {
   const { w = 5.4, d = 4.6, floors = 2, wall = C.brick, band = C.woodDk, roof = C.tile, dk = C.tileDk } = o, H = 2.7;
+  if (homes.list) { homes.list.push({ frame: m.place, o }); return 0.35 + floors * H; }
   m.box(w + 0.7, 0.8, d + 0.7, C.stoneDk, 0, -0.45, 0);
   for (let f = 0; f < floors; f++) {
     const y = 0.35 + f * H, g = 1 + f * 0.018; // upper floors lean out a little, as the old ones do
@@ -213,13 +218,6 @@ function chautari(m: Mold, soft: Mold) {
   for (let i = 0; i < 9; i++) m.ball(0.13, i % 2 ? C.glow : '#F07B2E', Math.cos(0.7 + i * 0.22) * 2.15, 1.38, Math.sin(0.7 + i * 0.22) * 2.15);
 }
 
-/** Where the bus stops for new passengers: a tin roof on posts, a bench you can reach from both sides, and the route board. */
-function shelter(m: Mold) {
-  m.box(6.4, 0.25, 3.2, C.stoneLt, 0, -0.1, 0); for (const x of [-2.7, 2.7]) for (const z of [-1.1, 1.1]) m.post(0.1, 0.1, 3, C.dusk, x, 0.1, z);
-  m.box(5.4, 0.12, 0.08, C.dusk, 0, 1.15, -1.1); m.box(4.4, 0.14, 0.8, C.woodLt, 0, 0.6, 0); for (const x of [-1.8, 1.8]) m.box(0.14, 0.55, 0.5, C.woodDk, x, 0.1, 0);
-  m.box(0.1, 1.5, 1.7, C.night, -2.7, 0.9, 0); for (let i = 0; i < 3; i++) m.box(0.14, 0.1, 1.2, [C.glow, C.peach, C.sky][i]!, -2.7, 1.3 + i * 0.32, 0);
-  m.at(0, 3.1, 0, 0, () => { m.box(7, 0.14, 4, C.lali, 0, 0, 0); for (let i = 0; i < 12; i++) m.box(0.16, 0.08, 4, '#B9262E', -3.3 + i * 0.6, 0.14, 0); }, 1, 0.07);
-}
 
 /** A shade tree, for the places where there is only one or two. */
 function tree(m: Mold, x: number, y: number, z: number, s: number) { m.at(x, y, z, 0, () => { m.post(0.17, 0.12, 1.5, C.wood, 0, -0.2, 0, 6); for (const [a, b, c, r] of [[0, 2.2, 0, 1.05], [0.65, 1.8, 0.2, 0.72], [-0.6, 1.9, -0.15, 0.76], [0.1, 1.8, -0.6, 0.66]] as const) m.ball(r, C.leaf, a, b, c, 0.86); }, s); }
@@ -315,7 +313,6 @@ export function buildTown() {
   const w = (k: keyof typeof AT, ry: number, f: () => void) => { const [x, z] = AT[k]; within([far, farLit, farSoft], x, ground(x, z), z, ry, f); };
   w('centre', 0.32, () => school(far, farLit));
   w('gate', 0, () => gate(far, farSoft));
-  w('stop', 2.31, () => shelter(far));
   w('view', 0, () => { far.at(-4.4, 0, -3.2, 0.5, () => farSoft.at(-4.4, 0, -3.2, 0.5, () => stupa(far, farSoft, 0.8))); });
   viewpoint(far);
   const [cx, cz] = AT.centre, cy = ground(cx, cz);
@@ -369,6 +366,5 @@ function signs() {
   hang('office', 0.12, 0, 3.55, 3.98, two('कार्यालय', 'OFFICE', 3, C.dusk, C.snow));
   hang('gate', 0, 0, 5.38, 0.66, board([{ t: 'हिमाल प्रवेशद्वार', size: 0.42, ne: true }], { w: 4.6, h: 0.6, bg: C.night, fg: C.glow }));
   hang('centre', 0.32, 0, 4.25, 6.62, board([{ t: 'तालिम केन्द्र  Training Centre', size: 0.42, ne: true }], { w: 7, h: 0.62, bg: C.woodDk, fg: C.cream }));
-  hang('stop', 2.31 - Math.PI, 0, 2.72, 1.95, board([{ t: 'पाइभर्स स्टप', size: 0.4, ne: true }], { w: 3.4, h: 0.55, bg: C.night, fg: C.snow }));
   return g;
 }

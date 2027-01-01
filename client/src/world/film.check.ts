@@ -3,6 +3,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { curve, plan, shoot, SOLID } from './film.ts';
 import { kindOf, type Place } from './journey.ts';
 import { along, ground, ROADS } from './land.ts';
+import { STAND } from './places.ts';
 
 const mid = curve([0, 1, 2], [0, 5, 5]);
 assert.equal(mid(1), 5); assert.ok([1.2, 1.5, 1.9].every((t) => mid(t) <= 5 + 1e-9), 'a shot that should rest never swings past its mark');
@@ -14,7 +15,7 @@ const eye = new Vector3(), look = new Vector3(), was = new Vector3(), dir = new 
 const behind = (x: number, y: number, z: number) => SOLID.some(([cx, cz, r, top]) => { for (let k = 0.04; k < 0.97; k += 0.03) if (Math.hypot(eye.x + (x - eye.x) * k - cx, eye.z + (z - eye.z) * k - cz) < r * 0.8 && eye.y + (y - eye.y) * k < ground(cx, cz) + top) return true; return false; });
 for (const from of all) for (const to of all) for (const quick of [false, true]) for (const tall of [false, true]) for (const fork of from === 'home' && (to === 'trek' || to === 'training') ? [false, true] : [false]) {
   const kind = kindOf(from, to); if (!kind) continue;
-  const f = plan(from, to, kind, quick, 1, fork), road = ROADS[f.road], cam = new PerspectiveCamera(50, tall ? 0.46 : 1.7, 0.1, 900), name = `${from}>${to}${quick ? ' quick' : ''}${tall ? ' tall' : ''}${fork ? ' from the fork' : ''}`;
+  const f = plan(from, to, kind, quick, fork), road = ROADS[f.road], cam = new PerspectiveCamera(50, tall ? 0.46 : 1.7, 0.1, 900), name = `${from}>${to}${quick ? ' quick' : ''}${tall ? ' tall' : ''}${fork ? ' from the fork' : ''}`;
   const at = ['', '', '', '']; let hid = 0, hidden = 0; let fast = 0, turn = 0, low = 99, near = 99, out = 0, n = 0, busWas = f.bus(0);
   for (let t = 0; t <= f.over; t += DT) {
     cam.fov = shoot(f, t, tall, eye, look); dir.subVectors(look, eye).normalize();
@@ -27,6 +28,7 @@ for (const from of all) for (const to of all) for (const quick of [false, true])
     const gap = Math.max(along_ - 4.1, across - 1.25, eye.y - bus.y - 3.9); if (gap < near) { near = gap; at[2] = t.toFixed(1); }
     // a building may slip past in front of the bus, but not hide it: both its ends out of sight behind something, for longer than a blink
     if (t >= f.aboard && t < f.land) { hid = [-3.4, 3.4].every((e) => behind(bus.x + Math.sin(yaw) * e, bus.y + 2.6, bus.z + Math.cos(yaw) * e)) ? hid + DT : 0; if (hid > hidden) { hidden = hid; at[3] = t.toFixed(1); } }
+    { const g = STAND.gate, gx = eye.x - g.x, gz = eye.z - g.z, u = gx * Math.cos(g.ry) - gz * Math.sin(g.ry), v_ = gx * Math.sin(g.ry) + gz * Math.cos(g.ry), up = eye.y - g.y; if (Math.abs(u) < 6.6 && Math.abs(v_) < 2.7 && up > 3.9 && up < 11.5) wrong.push(`${name}: in the roof of the main gate at ${t.toFixed(1)} s, ${up.toFixed(1)} m up`); }
     for (const [x, z, r, top] of SOLID) if (Math.hypot(eye.x - x, eye.z - z) < r && eye.y < ground(x, z) + top) wrong.push(`${name}: inside a building at ${t.toFixed(1)} s`);
     if (t >= f.aboard && t < f.land) { cam.aspect = tall ? 0.46 : 1.7; cam.position.copy(eye); cam.lookAt(look); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const p = [0, 3.4, -3.4].map((e) => bus.clone().add(new Vector3(Math.sin(yaw) * e, 1.8, Math.cos(yaw) * e)).project(cam)); n++; if (!p.some((q) => q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1.05)) out++; }
   }

@@ -1,6 +1,7 @@
 import { SUBJECTS, type SubjectId } from '../../../../data/curriculum';
 import { Student } from '../../../illustrations/Students';
 import Words from '../Words';
+import { anchor, useWorld } from '../../../../world/stage';
 
 /** SEE as a constellation: one star per compulsory subject, drawn as a peak. viewBox 0 0 520 300. */
 const SEE: { id: SubjectId; x: number; y: number; lx: number; ly: number }[] = [
@@ -17,6 +18,7 @@ const LATER = [
 
 /** Stop 5, night. The open board exam lights up star by star; the others wait in the dark. */
 export default function Exams({ active }: { active: boolean }) {
+  const world = useWorld(); // there the constellation hangs in the real sky, and only its names are written here
   return (
     <div className={`dk-pane ex${active ? ' on' : ''}`}>
       <div className="ex-copy">
@@ -43,7 +45,7 @@ export default function Exams({ active }: { active: boolean }) {
 
       <figure className="ex-sky dk-in" style={{ '--d': '150ms' } as React.CSSProperties}>
         <figcaption><b>SEE</b> Grade 10 <em className="dk-pill is-open">Open now</em></figcaption>
-        <svg viewBox="0 0 520 300" role="img" aria-label="The SEE constellation: Nepali, English, Mathematics, Science and Technology, and Social Studies">
+        {world ? <ul className="ex-names" aria-label="The five compulsory subjects">{SEE.map((s, i) => <li key={s.id} ref={anchor(`star:${i}`)} className="pt"><span style={{ '--k': i } as React.CSSProperties}>{SUBJECTS[s.id].en}</span></li>)}</ul> : <svg viewBox="0 0 520 300" role="img" aria-label="The SEE constellation: Nepali, English, Mathematics, Science and Technology, and Social Studies">
           <polyline className="ex-line" pathLength={1} points={SEE.map((s) => `${s.x},${s.y}`).join(' ')} />
           {SEE.map((s, i) => (
             <g key={s.id} className="ex-star" transform={`translate(${s.x} ${s.y})`} style={{ '--k': i } as React.CSSProperties}>
@@ -53,7 +55,7 @@ export default function Exams({ active }: { active: boolean }) {
             </g>
           ))}
           <line className="ex-shoot" x1="0" y1="0" x2="70" y2="0" />
-        </svg>
+        </svg>}
         <div className="ex-watch" aria-hidden="true"><Student id="madhesi" /></div>
       </figure>
     </div>

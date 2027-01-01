@@ -4,7 +4,7 @@
 html.dk-lock, html.dk-lock body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 
 .dk {
-  --dk-top: calc(64px + env(safe-area-inset-top));
+  --dk-top: calc(24px + env(safe-area-inset-top));
   --dk-bot: calc(108px + env(safe-area-inset-bottom));
   --dk-side: max(clamp(20px, 4.4vw, 64px), env(safe-area-inset-left), env(safe-area-inset-right));
   --pane-t: 18px; --pane-b: 14px; /* the content box, inside the bars */
@@ -104,21 +104,10 @@ html.dk-lock, html.dk-lock body { height: 100%; overflow: hidden; overscroll-beh
 .dk-pane a:not([class]) { color: inherit; text-underline-offset: 3px; }
 .dk :focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; border-radius: 10px; }
 
-/* ---------- top bar ---------- */
-.dk-top { position: absolute; z-index: 5; left: var(--dk-side); right: var(--dk-side); top: calc(14px + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: 16px; pointer-events: none; }
-.dk-top > * { pointer-events: auto; }
-.dk-brand { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px 0 10px; border-radius: 16px; background: var(--snow); color: var(--night); text-decoration: none; box-shadow: 0 8px 24px -14px rgba(13, 15, 26, .5); }
-.dk-brand img { width: 30px; height: auto; }
-.dk-brand .wordmark { font-size: 1.35rem; }
-.dk-auth { display: flex; align-items: center; gap: 6px; padding: 5px; border-radius: 16px; background: var(--snow); box-shadow: 0 8px 24px -14px rgba(13, 15, 26, .5); }
-.dk-login, .dk-signup { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 11px; font: 600 .92rem/1 var(--body); text-decoration: none; transition: background-color .18s ease, transform .16s var(--ease-out); }
-.dk-login { color: var(--night); }
-.dk-signup { background: var(--night); color: var(--snow); }
-.dk-login:active, .dk-signup:active { transform: scale(.97); }
-@media (hover: hover) and (pointer: fine) {
-  .dk-login:hover { background: rgba(23, 32, 90, .08); }
-  .dk-signup:hover { background: var(--dusk); }
-}
+/* ---------- the way in, for those who have an account ---------- */
+.dk-login { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 16px; background: var(--night); color: var(--snow); font: 650 1rem/1 var(--display); text-decoration: none; transition: background-color .18s ease, transform .16s var(--ease-out); }
+.dk-login:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .dk-login:hover { background: var(--dusk); } }
 
 /* stop dots in the bottom controls; the active one fills as its auto-advance timer runs */
 .dk-stops { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -156,7 +145,7 @@ html.dk-lock, html.dk-lock body { height: 100%; overflow: hidden; overscroll-beh
 .dk-arrow:active:not([aria-disabled="true"]), .dk-play:active { transform: scale(.94); }
 @media (hover: hover) and (pointer: fine) { .dk-arrow:hover:not([aria-disabled="true"]), .dk-play:hover { background: rgba(23, 32, 90, .08); } }
 
-.dk-cta { grid-column: 3; grid-row: 1; justify-self: end; display: grid; justify-items: end; transition: opacity .3s ease, transform .4s var(--ease-out); }
+.dk-cta { grid-column: 3; grid-row: 1; justify-self: end; display: flex; align-items: center; gap: 10px; transition: opacity .3s ease, transform .4s var(--ease-out); }
 .dk-cta-main { display: inline-flex; align-items: center; gap: 14px; min-height: 64px; padding: 0 26px 0 30px; border-radius: 18px; background: var(--glow); color: var(--night); font: 650 1.15rem/1 var(--display); letter-spacing: -.01em; text-decoration: none; box-shadow: 0 14px 34px -16px rgba(13, 15, 26, .7); transition: transform .16s var(--ease-out), background-color .2s ease; }
 .dk-cta-main svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--ease-out); }
 .dk-cta-main:active { transform: scale(.97); }
@@ -493,17 +482,12 @@ html.dk-lock, html.dk-lock body { height: 100%; overflow: hidden; overscroll-beh
 
 /* ---------- phones (and portrait tablets): their own compositions, not a shrunk desktop ---------- */
 @media (max-width: 760px), (max-width: 1024px) and (orientation: portrait) {
-  .dk { --dk-top: calc(60px + env(safe-area-inset-top)); --dk-bot: calc(130px + env(safe-area-inset-bottom)); --dk-side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .dk { --dk-top: calc(18px + env(safe-area-inset-top)); --dk-bot: calc(130px + env(safe-area-inset-bottom)); --dk-side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
   .dk-far { height: 34dvh; } .dk-mid { height: 21dvh; } .dk-near { height: 13dvh; }
-  .dk-top { top: calc(10px + env(safe-area-inset-top)); }
-  .dk-brand { height: 44px; padding: 0 12px 0 8px; }
-  .dk-brand img { width: 26px; }
-  .dk-brand .wordmark { font-size: 1.15rem; }
-  .dk-login, .dk-signup { min-height: 34px; padding: 0 11px; font-size: .86rem; }
   .dk-bottom { grid-template-columns: 1fr; grid-template-rows: auto auto; justify-items: stretch; gap: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); }
   .dk-next { display: none; }
-  .dk-cta { grid-column: 1; grid-row: 1; justify-self: stretch; justify-items: stretch; }
-  .dk-cta-main { justify-content: space-between; min-height: 56px; font-size: 1.08rem; }
+  .dk-cta { grid-column: 1; grid-row: 1; justify-self: stretch; } .dk-login { min-height: 56px; }
+  .dk-cta-main { flex: 1; justify-content: space-between; min-height: 56px; font-size: 1.08rem; }
   .dk-controls { grid-column: 1; grid-row: 2; justify-self: center; padding: 2px 6px; }
   .dk-arrow { display: none; }
   .dk.at-end .dk-cta { display: none; }
@@ -629,14 +613,9 @@ html.dk-lock, html.dk-lock body { height: 100%; overflow: hidden; overscroll-beh
 
 /* ---------- phones held sideways: short and wide, so one slim bar at each edge and two columns ---------- */
 @media (orientation: landscape) and (max-height: 500px) {
-  .dk { --dk-top: calc(54px + env(safe-area-inset-top)); --dk-bot: calc(58px + env(safe-area-inset-bottom)); --dk-side: max(18px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .dk { --dk-top: calc(10px + env(safe-area-inset-top)); --dk-bot: calc(58px + env(safe-area-inset-bottom)); --dk-side: max(18px, env(safe-area-inset-left), env(safe-area-inset-right)); }
   .dk-far { height: 40dvh; } .dk-mid { height: 25dvh; } .dk-near { height: 14dvh; }
-  .dk-top { top: calc(8px + env(safe-area-inset-top)); }
   .dk-next, .dk-cta-note, .dk-arrow { display: none; }
-  .dk-brand { height: 40px; padding: 0 12px 0 8px; }
-  .dk-brand img { width: 24px; }
-  .dk-brand .wordmark { font-size: 1.1rem; }
-  .dk-login, .dk-signup { min-height: 32px; padding: 0 11px; font-size: .84rem; }
   .dk-bottom { grid-template-columns: auto 1fr auto; grid-template-rows: auto; align-items: center; bottom: calc(8px + env(safe-area-inset-bottom)); gap: 10px; }
   .dk-controls { grid-column: 1; grid-row: 1; justify-self: start; padding: 2px 6px; }
   .dk-cta { grid-column: 3; grid-row: 1; justify-self: end; }

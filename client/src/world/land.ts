@@ -11,8 +11,8 @@ import { C, clamp, coneShape, leafy, lerp, M, Mold, noise, reseed, rnd, smooth, 
  */
 export const AT = {
   bus: [0, 14], tea: [-9.8, 3.4], medals: [10, 3.4], office: [-7.4, -11.4], temple: [7.8, -12.6], chautari: [0.4, -2.4],
-  centre: [-38, -46], view: [41, -47], gate: [3, -64], stop: [35, 42.4], mountain: [3, -158],
-  boudha: [57, 3], summit: [45, -76], durbar: [17, -37], hill: [-68, -26], fork: [-25.6, -15],
+  centre: [-38, -46], view: [41, -47], gate: [3, -64], stop: [44.84, 52.08], mountain: [3, -158],
+  boudha: [57, 3], summit: [45, -76], durbar: [17, -37], hill: [-68, -26], fork: [-25.6, -15], library: [8, 68], pipal: [-30, -76],
 } as const;
 
 /** The brick houses round the bazaar: where, which way they face (turn), and how they are built (town.ts). */
@@ -28,6 +28,8 @@ const PADS: Pad[] = [
   { x: AT.view[0], z: AT.view[1], r: 9, fall: 24, y: 10 },
   { x: AT.gate[0], z: AT.gate[1] - 6, r: 17, fall: 20, y: 5 },
   { x: AT.stop[0], z: AT.stop[1], r: 9, fall: 16, y: -1.5 },
+  { x: AT.library[0], z: AT.library[1], r: 15, fall: 12, y: -2.2 },
+  { x: AT.pipal[0] - 2, z: AT.pipal[1] + 1, r: 10, fall: 12, y: 8.5 }, // level, so that the slide's sum is true
   { x: AT.boudha[0], z: AT.boudha[1], r: 15, fall: 14, y: 1.4 },
   { x: AT.durbar[0], z: AT.durbar[1], r: 11, fall: 8, y: 0.9 },
   { x: AT.hill[0], z: AT.hill[1], r: 8, fall: 26, y: 15 },
@@ -76,8 +78,8 @@ const PATHS = {
 };
 /** The river that comes down from the eastern hills, under the bridge the bus crosses, and away along the south. */
 const RIVER = line([98, 2], [84, 15], [66, 22], [50, 24.5], [36, 32.5], [24, 42], [4, 47], [-24, 45], [-52, 52], [-90, 50]);
-/** Footpaths: from the bus to the gate and over the meadow to the first step of the trail, and up to the school. */
-const WALKS = [line([-7, -49], [0, -54], [3, -60], [3, -70], [-4, -79], [-13, -88], [-18.5, -95.5]), line([-27, -33], [-31, -36], [-36, -37])];
+/** Footpaths: from the bus to the gate and over the meadow to the first step of the trail, up to the school, and from the road in to the library. */
+const WALKS = [line([-7, -49], [0, -54], [3, -60], [3, -70], [-4, -79], [-13, -88], [-18.5, -95.5]), line([-27, -33], [-31, -36], [-36, -37]), line([55.5, 53], [51, 58], [43, 66], [33, 76], [22, 85], [13, 87], [8.4, 84.5], [8, 81.5])];
 export type RoadId = keyof typeof PATHS;
 
 /** A road as points a third of a metre or so apart, each at its own smoothed height, with how far along it is. */
@@ -104,9 +106,9 @@ export function reach(r: Road, x: number, z: number) {
 }
 export const ROADS = (() => { const laid: Road[] = []; return Object.fromEntries(Object.entries(PATHS).map(([k, c]) => { const r = survey(c, laid); laid.push(r); return [k, r]; })) as Record<RoadId, Road>; })();
 
-const LANES = WALKS.map((w) => survey(w));
+export const LANES = WALKS.map((w) => survey(w));
 const WATER = survey(RIVER);
-const toWater = (x: number, z: number) => { let d = 99; for (const p of WATER.p) { const e = Math.abs(p.x - x) > 9 ? 99 : Math.hypot(p.x - x, p.z - z); if (e < d) d = e; } return d; };
+export const toWater = (x: number, z: number) => { let d = 99; for (const p of WATER.p) { const e = Math.abs(p.x - x) > 9 ? 99 : Math.hypot(p.x - x, p.z - z); if (e < d) d = e; } return d; };
 /** Where the road crosses the river. */
 export const BRIDGE = (() => { let at = 0, d = Infinity; ROADS.arrive.p.forEach((p, i) => { const e = toWater(p.x, p.z); if (e < d) { d = e; at = i; } }); return (at / (ROADS.arrive.p.length - 1)) * ROADS.arrive.len; })();
 const GATE_AT = along(ROADS.ring, reach(ROADS.ring, -22.2, 7), new Vector3());
@@ -143,7 +145,7 @@ function turf(x: number, z: number, y: number, steep: number) {
   return tone;
 }
 
-/** The ground itself: small faces where the camera goes, large ones far away. */
+/** The ground itself: small faces where the camera goes, large ones far away. `height` is that of the faces as drawn, for feet and wheels. */
 function terrain(n: number) {
   const R = 215, at = (i: number) => { const u = (i / n) * 2 - 1; return Math.sign(u) * R * (0.3 * Math.abs(u) + 0.7 * Math.abs(u) ** 2.4); };
   const xs = Array.from({ length: n + 1 }, (_, i) => at(i)), zs = xs.map((z) => z - 14);
@@ -163,7 +165,13 @@ function terrain(n: number) {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('color', new BufferAttribute(col, 3)); g.computeVertexNormals();
   const m = new Mesh(g, M.flat); m.receiveShadow = true;
-  return m;
+  const find = (l: number[], v: number) => { let a = 0, b = n; while (b - a > 1) { const c = (a + b) >> 1; if (l[c]! <= v) a = c; else b = c; } return a; };
+  const height = (x: number, z: number) => {
+    const i = find(xs, x), j = find(zs, z), u = (x - xs[i]!) / (xs[i + 1]! - xs[i]!), v = (z - zs[j]!) / (zs[j + 1]! - zs[j]!), a = y[i]![j]!, b = y[i]![j + 1]!, c = y[i + 1]![j + 1]!, d = y[i + 1]![j]!;
+    if ((i + j) % 2) return u + v < 1 ? a + (d - a) * u + (b - a) * v : c + (b - c) * (1 - u) + (d - c) * (1 - v);
+    return v > u ? a + (b - a) * v + (c - b) * u : a + (d - a) * u + (c - d) * v;
+  };
+  return { m, height };
 }
 
 /** A strip laid along a road, following it over the hills. */
@@ -259,7 +267,7 @@ export const treeShape = () => {
 };
 
 /** Is this spot free: off the roads and clear of everything built? */
-const BUILT: [number, number, number][] = [[0, -2, 31], [-38, -46, 21], [41, -47, 14], [3, -64, 14], [39, 49, 20], [3, -52, 9], [-28, -28, 11], [57, 3, 20], [17, -38, 16], [-18, -47, 10], [-30, 9, 9], [-68, -26, 14], [-26, -12, 9], [3, -150, 64]];
+const BUILT: [number, number, number][] = [[0, -2, 31], [-38, -46, 21], [41, -47, 14], [3, -64, 14], [43, 49, 20], [8, 68, 17], [-27, -86, 12], [3, -52, 9], [-28, -28, 11], [57, 3, 20], [17, -38, 16], [-18, -47, 10], [-30, 9, 9], [-68, -26, 14], [-26, -12, 9], [3, -150, 64]];
 const free = (x: number, z: number, room = 0) => nearRoad(x, z).d > 4 + room && toWater(x, z) > 4.5 && BUILT.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + room);
 
 function woods(many_: number, clear: (x: number, y: number, z: number, s: number) => boolean) {
@@ -285,7 +293,9 @@ function woods(many_: number, clear: (x: number, y: number, z: number, s: number
     if (free(x, z, -1)) rocks.push({ x, y: ground(x, z) - 0.1, z, s: 0.35 + rnd() * 0.9, r: rnd() * 6 });
   }
   const rock = new Mold(0.05).ball(1, C.stone, 0, 0.25, 0, 0.6, 0.8).geometry();
-  return [many(pineShape(), pines, true, leafy), many(treeShape(), trees, true, leafy), many(rock, rocks)];
+  const all = [many(pineShape(), pines, true, leafy), many(treeShape(), trees, true, leafy), many(rock, rocks)];
+  all.forEach((m, i) => { m.userData.trunk = [0.3, 0.3, 0.8][i]; }); // how wide each is where someone would walk into it
+  return all;
 }
 
 /** A few slow clouds, below the peaks. */
@@ -303,7 +313,7 @@ function clouds() {
 
 /** `clear` says whether a tree may stand somewhere: none grow where the camera flies. */
 export function buildLand(rich: boolean, clear: (x: number, y: number, z: number, s: number) => boolean) {
-  const land = new Group(), sky = clouds();
-  land.add(terrain(rich ? 124 : 92), ...roads(), range(), ...woods(rich ? 420 : 240, clear), sky);
-  return { land, clouds: sky };
+  const land = new Group(), sky = clouds(), { m, height } = terrain(rich ? 124 : 92);
+  land.add(m, ...roads(), range(), ...woods(rich ? 420 : 240, clear), sky);
+  return { land, clouds: sky, height };
 }

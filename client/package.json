@@ -7,11 +7,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "test": "node --experimental-strip-types src/features/learning/levelParts.check.ts && node --experimental-strip-types src/features/learning/guideTalk.check.ts && node --experimental-strip-types src/features/learning/watch.check.ts && node --experimental-strip-types src/features/learning/leaderboard.check.ts && node --experimental-strip-types src/world/journey.check.ts && node --experimental-strip-types src/world/drive.check.ts && node --experimental-strip-types src/world/film.check.ts && node --experimental-strip-types src/world/school.check.ts && node --experimental-strip-types src/world/mountain.check.ts",
+    "test": "node --experimental-strip-types src/features/learning/levelParts.check.ts && node --experimental-strip-types src/features/learning/guideTalk.check.ts && node --experimental-strip-types src/features/learning/watch.check.ts && node --experimental-strip-types src/features/learning/leaderboard.check.ts && node --experimental-strip-types src/world/journey.check.ts && node --experimental-strip-types src/world/drive.check.ts && node --experimental-strip-types src/world/film.check.ts && node --experimental-strip-types src/world/take.check.ts && node --experimental-strip-types src/world/school.check.ts && node --experimental-strip-types src/world/mountain.check.ts && node --experimental-strip-types src/world/live/live.check.ts",
+    "walkmap": "node --experimental-strip-types src/world/live/walkmap.ts",
     "lint": "eslint .",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@fontsource-variable/space-grotesk": "^5.3.1",

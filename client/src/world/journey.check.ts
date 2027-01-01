@@ -4,7 +4,7 @@ import { journeys, kindOf, next, placeAt, type RideEvent } from './journey.ts';
 assert.equal(placeAt('/piverse/'), 'home'); assert.equal(placeAt('/piverse/training/chapters/9/videos'), 'training'); assert.equal(placeAt('/piverse/climb/maths/camp/1'), 'trek');
 assert.equal(placeAt('/'), 'landing'); assert.equal(placeAt('/about'), null); assert.equal(placeAt('/piverse/trekking'), null);
 
-assert.equal(kindOf('landing', 'stop'), 'ride'); assert.equal(kindOf('stop', 'home'), 'ride');
+assert.equal(kindOf('landing', 'stop'), null, 'the camera flies to the counter; no bus before there is a ticket'); assert.equal(kindOf('stop', 'home'), 'ride');
 for (const p of ['trek', 'training', 'board', 'tea', 'medals', 'office'] as const) { assert.equal(kindOf('home', p), 'ride'); assert.equal(kindOf(p, 'home'), 'ride'); }
 assert.equal(kindOf('board', 'trek'), 'meet'); assert.equal(kindOf('training', 'training'), null, 'inside one place nobody rides');
 assert.equal(kindOf('home', 'landing'), null, 'logging out is not a journey'); assert.equal(kindOf('home', 'stop'), null); assert.equal(kindOf(null, 'home'), null, 'a direct address opens at once');

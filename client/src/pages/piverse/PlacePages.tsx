@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
 import Icon, { type IconName } from '../../components/app/Icon';
 import { Student } from '../../components/illustrations/Students';
-import { guideOf } from '../../components/illustrations/studentIds';
+import { characterOf } from '../../components/illustrations/studentIds';
 import { ne } from '../../data/curriculum';
 import { useAuth } from '../../features/auth';
 import { MEDALS, useProgress, type Progress } from '../../features/learning/progress';
@@ -153,7 +153,7 @@ export function OfficePage() {
   const [msg, setMsg] = useState<string | null>(null);
   if (!user) return null;
   const p = user.profile;
-  const g = guideOf(p.guide);
+  const g = characterOf(p.guide);
   const days = p.examDate ? daysUntil(p.examDate) : null;
   const exam = boardExam(p.grade) ?? 'Final exam';
   async function change(file?: File) {
@@ -179,7 +179,7 @@ export function OfficePage() {
       <dl className="pp-card om-facts">
         <div><dt>Grade</dt><dd lang="ne">कक्षा {ne(p.grade)}</dd></div>
         <div><dt>{exam.replace(/^the /, '')}</dt><dd>{p.examDate ? `${new Date(`${p.examDate}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}${days !== null && days >= 0 ? `, ${days} days` : ''}` : 'Not set'}</dd></div>
-        <div><dt>Guide</dt><dd className="om-guide"><span aria-hidden="true"><Student id={p.guide} /></span>{g.title}</dd></div>
+        <div><dt>Character</dt><dd className="om-guide"><span aria-hidden="true"><Student id={p.guide} /></span>{g.en}</dd></div>
         <div><dt>Mobile</dt><dd>{user.phone ?? 'Not added'}</dd></div>
       </dl>
       <div className="pp-two">

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
 import TicketFan from '../../components/bus/TicketFan';
 import { Flags } from '../../components/illustrations/Landmarks';
-import { guideOf } from '../../components/illustrations/studentIds';
+import { helperOf } from '../../components/illustrations/studentIds';
 import { prefersReduced } from '../../components/landingpage/motion';
 import { GuideFigure } from '../../components/learning/Trail';
 import { Layers } from '../../components/learning/World';
@@ -51,7 +51,7 @@ export default function TrekPage() {
           {!picked && <button type="button" className="counter-back" onClick={() => nav('/piverse', { state: { back: 'tickets' } })}>Back to the bus</button>}
           <p className="sr-only" role="status">{picked ? 'Pass stamped. On to the mountain.' : ''}</p>
         </div>
-        {!world && <span className="gt-guide" aria-hidden="true"><GuideFigure id={guideOf(user.profile.guide).id} mood="wave" /></span>}
+        {!world && <span className="gt-guide" aria-hidden="true"><GuideFigure id={helperOf(user.profile.guide).id} mood="wave" /></span>}
       </div>
     </AppShell>
   );

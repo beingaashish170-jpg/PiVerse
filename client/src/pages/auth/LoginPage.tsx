@@ -1,13 +1,19 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Arrow } from '../../components/landingpage/ui';
 import { ApiError, CodeField, authApi, normalizeEmail, useAuth, validateCode, validateEmail } from '../../features/auth';
 import { Field } from '../../features/onboarding/Steps';
+import { prefersReduced } from '../../components/landingpage/motion';
+import { useWorld } from '../../world/stage';
 import AuthShell from './AuthShell';
 
-/** Log in. The microbus is already at the stop, door open. An unconfirmed email gets the code box here. */
+/** How long the ticket is held up before the bus leaves by itself. */
+const READ_MS = 6500;
+
+/** Log in, at the ticket counter. Once the account is known the clerk hands over a ticket in its name, and the bus leaves. An unconfirmed email gets the code box here. */
 export default function LoginPage() {
-  const { login, verifyEmail } = useAuth();
+  const { login, verifyEmail, user } = useAuth();
+  const world = useWorld();
   const nav = useNavigate();
   const loc = useLocation() as { state?: { from?: string } };
   const eId = useId(), pId = useId();
@@ -19,7 +25,12 @@ export default function LoginPage() {
   const [verifyFor, setVerifyFor] = useState<string | null>(null);
   const [code, setCode] = useState('');
 
-  const enter = () => nav(loc.state?.from ?? '/piverse', { replace: true, state: { ride: true } });
+  const [issued, setIssued] = useState(false);
+  const board = () => nav(loc.state?.from ?? '/piverse', { replace: true, state: { ride: true } });
+  const go = useRef(board);
+  useEffect(() => { go.current = board; });
+  const enter = () => { if (world && !prefersReduced()) setIssued(true); else board(); };
+  useEffect(() => { if (!issued) return; const t = setTimeout(() => go.current(), READ_MS); return () => clearTimeout(t); }, [issued]);
   const fail = (err: unknown) => setErrors(err instanceof ApiError && err.field ? { [err.field]: err.message } : { form: err instanceof ApiError ? err.message : 'Something went wrong. Please try again.' });
 
   async function onSubmit(e: FormEvent) {
@@ -45,9 +56,17 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthShell switchTo={{ text: 'New here?', label: 'Get your route pass', to: '/signup' }} progress={1} rider="newar">
+    <AuthShell switchTo={{ text: 'New here?', label: 'Get your route pass', to: '/signup' }} progress={1}
+      rider={issued ? user?.profile.guide : undefined} ticket={issued && user ? { name: user.name, grade: user.profile.grade } : undefined}>
       <form className="flow solo" onSubmit={onSubmit} noValidate>
-        {verifyFor ? (
+        {issued && user ? (
+          <>
+            <p className="step-ne" lang="ne">यात्रा शुभ रहोस्!</p>
+            <h1 className="step-h">Here is your ticket, {user.name.split(' ')[0]}.</h1>
+            <p className="step-p" role="status">Your bus to PiVerse is waiting beside the counter.</p>
+            <div className="flow-nav"><button type="button" className="btn btn-glow" autoFocus onClick={board}>Board the bus <Arrow /></button></div>
+          </>
+        ) : verifyFor ? (
           <>
             <h1 className="step-h">Confirm your email first.</h1>
             <p className="step-p">Your account is saved. Enter the code we emailed to finish setting it up.</p>

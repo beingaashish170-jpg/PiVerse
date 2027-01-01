@@ -1,11 +1,11 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { prefersReduced } from '../motion';
-import { Wordmark } from '../Logo';
 import {
   FLAT, FOLD_EASE, FOLD_MS, SETTLE_MS, TIMING, UNFOLD_MS, backside, crease, drop, held, order, packIn, packOut, settle, shade, type Panel,
 } from './pamphlet';
 import { stage as valley, useScene, useWorld } from '../../../world/stage';
+import { flight, flightTime } from './flight';
 import Stage, { type StageHandle } from './Stage';
 import { LAST, SLIDES } from './scenes';
 
@@ -84,6 +84,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
   const holdTimer = useRef(0);
 
   const [active, setActive] = useState(0);
+  const [leg, setLeg] = useState(0); // seconds of flight before this stop: reading time starts after it
   const [nav, setNav] = useState(0); // bumps on every move, restarting the auto-advance timer
   const [playing, setPlaying] = useState(() => !prefersReduced());
   const [hold, setHold] = useState(false);
@@ -94,18 +95,27 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
 
   /** The world behind the sheets: the camera pans across the range as the deck moves. */
   const world = useWorld();
-  useScene({ shot: 'deck', at: 0 });
+  useScene({ shot: 'deck', at: 0, ...(ready ? {} : { tale: true }) });
   const apply = useCallback((p: number) => {
-    if (world) { valley.set({ scene: { shot: 'deck', at: p } }); return; }
+    if (world) { const { angle, solved } = valley.get().scene ?? {}; valley.set({ scene: { shot: 'deck', at: p, angle, solved, ...(ready ? {} : { tale: true }) } }); return; }
     stage.current?.render(p, deck.current?.clientWidth ?? window.innerWidth);
-  }, [world]);
+  }, [world, ready]);
 
   /** Release phase: a spring seeded with the gesture's velocity (slides per second). Interruptible. */
   const animateTo = useCallback((target: number, v0?: number) => {
     cancelAnimationFrame(raf.current);
     if (prefersReduced()) { pos.current = target; vel.current = 0; apply(target); return; }
     vel.current = v0 ?? vel.current; // a retarget mid-glide keeps its momentum instead of stopping dead
-    const k = world ? 16 : SPRING.k; // in 3D a stop is a flight across the valley, not a sheet: give it time
+    if (world) { // a stop is a flight through the valley: it takes the time the way needs, and may be turned round at any moment
+      const way = flight(pos.current, vel.current, target), t0 = performance.now(); let seen = t0, lost = 0;
+      const fly_ = (now: number) => {
+        lost += Math.max(0, now - seen - 250); seen = now; // a tab that was away carries on where it was
+        const t = Math.max(0, (now - t0 - lost) / 1000); [pos.current, vel.current] = way.at(t); apply(pos.current);
+        if (t < way.over) raf.current = requestAnimationFrame(fly_);
+      };
+      raf.current = requestAnimationFrame(fly_); return;
+    }
+    const k = SPRING.k;
     const c = 2 * SPRING.zeta * Math.sqrt(k);
     let last = performance.now();
     const step = (now: number) => {
@@ -176,7 +186,8 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
       // no paper to fold: in 3D the camera flies there; with reduced motion nothing does: the new sheet simply fades in over a moment
       flights.current.forEach((a) => a.cancel()); flights.current.clear();
       delete out.dataset.fly; out.style.transform = '';
-      inn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: world ? 600 : 220, delay: world ? 250 : 0, fill: 'backwards', easing: 'ease' });
+      if (!world || prefersReduced()) { inn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease' }); return; }
+      fly(out, [{ opacity: 1 }, { opacity: 0 }], { ms: 380, easing: 'ease', cls: 'out' });
       return;
     }
     deck.current?.classList.add('has-flown');
@@ -220,7 +231,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
       sides(open, UNFOLD_MS, true);
       return opening.finished.then(() => { if (foldId.current === id) endFold(); });
     }).catch(() => { /* cancelled by a newer turn */ });
-  }, [endFold, world]);
+  }, [endFold, fly, world]);
 
   const move = useCallback((to: number, opts: { manual?: boolean; v?: number; from?: string } = {}) => {
     const i = Math.max(0, Math.min(LAST, to));
@@ -228,6 +239,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
     keepFocus.current = !!deck.current?.contains(document.activeElement);
     activeRef.current = i;
     setActive(i);
+    if (world && !prefersReduced()) { const s = flightTime(pos.current, i); setLeg(s); deck.current?.style.setProperty('--enter', `${Math.round(s * 620)}ms`); } // the words come as the camera arrives
     setNav((n) => n + 1);
     if (prev !== i) turn(prev, i, opts.from);
     animateTo(i, opts.v);
@@ -235,7 +247,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
       poke();
       setAnnounce(`Stop ${i + 1} of ${SLIDES.length}: ${SLIDES[i]!.label}`);
     }
-  }, [animateTo, poke, turn]);
+  }, [animateTo, poke, turn, world]);
 
   /** Keys, wheel, buttons, dots and autoplay turn a sheet; a drag hands over where the sheet is (`from`). */
   const go = useCallback((to: number, opts: { manual?: boolean; v?: number; from?: string; dx?: number } = {}) => {
@@ -243,9 +255,9 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
     if (i !== activeRef.current) { move(i, opts); return; }
     // dropped without enough of a throw: the sheet settles back where it was
     const el = sheet(i);
-    if (el && opts.from) fly(el, settle(opts.from, opts.dx ?? 0), { ms: SETTLE_MS, easing: 'cubic-bezier(.25,1,.5,1)', cls: 'in' });
+    if (el && opts.from && !world) fly(el, settle(opts.from, opts.dx ?? 0), { ms: SETTLE_MS, easing: 'cubic-bezier(.25,1,.5,1)', cls: 'in' });
     animateTo(i);
-  }, [animateTo, fly, move]);
+  }, [animateTo, fly, move, world]);
 
   const advance = useCallback(() => go(aim() + 1), [aim, go]);
 
@@ -349,7 +361,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
     d.dx = e.clientX - d.x0;
     const edge = (base === 0 && d.dx > 0) || (base === LAST && d.dx < 0); // rubber band: resistance, not a wall
     const el = sheet(base);
-    if (el) el.style.transform = held(d.dx, w, edge);
+    if (el && !world) el.style.transform = held(d.dx, w, edge);
     pos.current = base - ((edge ? 0.3 : 1) * d.dx / w) * 0.5; // the range pans a little with the sheet
     apply(pos.current);
     d.samples.push({ t: e.timeStamp, x: e.clientX });
@@ -386,7 +398,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
             <span className="dk-rail">
               {i === active && s.hold > 0 && (
                 <span key={`fill-${nav}`} className="dk-fill" onAnimationEnd={advance}
-                  style={{ animationDuration: `${s.hold}ms`, animationPlayState: running ? 'running' : 'paused' }} />
+                  style={{ animationDuration: `${s.hold + leg * 1000}ms`, animationPlayState: running ? 'running' : 'paused' }} />
               )}
               {i < active && <span className="dk-fill is-done" />}
             </span>
@@ -413,17 +425,6 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
           </div>
         ))}
       </div>
-
-      <header className="dk-top">
-        <Link to="/" className="dk-brand" aria-label="PIVERSE home">
-          <img src="/images/PiVerseLogo.png" alt="" width="34" height="39" />
-          <Wordmark />
-        </Link>
-        <div className="dk-auth">
-          <Link to="/login" className="dk-login">Log in</Link>
-          <Link to="/signup" className="dk-signup">Sign up</Link>
-        </div>
-      </header>
 
       <div className="dk-bottom">
         <button type="button" className="dk-next" onClick={() => go(aim() < LAST ? aim() + 1 : 0, { manual: true })}>
@@ -454,6 +455,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
         </div>
 
         <div className="dk-cta">
+          <Link to="/login" className="dk-login">Log in</Link>
           <Link to="/signup" className="dk-cta-main">Start learning<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></Link>
         </div>
       </div>
