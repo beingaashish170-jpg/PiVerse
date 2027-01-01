@@ -9,7 +9,7 @@ import { clearOf, flightPaths, FORK, HANG_BACK, ONWARD, plan, SHELTER, shoot, ty
 import { buildBirds, buildHeritage } from './heritage';
 import type { Kind, Place, RideEvent } from './journey';
 import { AT, buildLand, ground, ROADS, type RoadId } from './land';
-import { buildMountain, buildPeaks, medal, type Mountain } from './peaks';
+import { buildMountain, buildPeaks, loadModel, medal, type Mountain } from './peaks';
 import { buildSummit } from './summit';
 import { buildSchool, DEEP, inside, roomOf, ROOMS, standing, walkway } from './school';
 import { ALIVE, doorstep, viewOf, type Mood, type View } from './shots';
@@ -38,6 +38,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   const touch = matchMedia('(pointer: coarse)').matches, rich = !touch && innerWidth > 900;
   const gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   gl.outputColorSpace = SRGBColorSpace; gl.shadowMap.enabled = true; gl.shadowMap.type = PCFShadowMap; gl.shadowMap.autoUpdate = false;
+  const coming = loadModel(rich); coming.catch(() => {}); // fetched while the valley is built; a failure is met where it is awaited
   let dpr = Math.min(devicePixelRatio || 1, rich ? 1.75 : 1.5);
   const world = new World(), cam = new PerspectiveCamera(34, 1, 0.5, 900), fog = new Fog('#fff', 90, 500);
   world.fog = fog;
@@ -95,14 +96,15 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   function go(isIn: boolean) { within = isIn; school.group.visible = isIn; for (const c of outdoors) c.visible = !isIn; if (mountain) mountain.group.visible = !isIn; stale = true; }
 
   /* ---------- what the current page needs ---------- */
-  let now: Scene = { shot: 'home' }, mountain: Mountain | null = null, mKey = '', marks = '', wins = '';
+  const model = await coming;
+  let now: Scene = { shot: 'home' }, mountain: Mountain | null = null, marks = '', wins = '';
   function dress(s: Scene) {
     if (inside(s.shot)) { school.set(s); stale = true; }
     if (s.peaks) summit.hold(s.peaks);
     const g = s.guide ?? 'gurung';
     if (g !== who) { if (guide) { guide.root.traverse(drop); guide.root.removeFromParent(); } guide = person(g); who = g; world.add(guide.root); }
-    const subject = s.subject ?? (now.subject || 'maths'), n = s.camps?.length ?? (mountain && s.subject === undefined ? mountain.camps.length : 8), key = `${subject}|${n}`;
-    if (key !== mKey) { mountain?.dispose(); mountain = buildMountain(subject, n); world.add(mountain.group); mountain.group.visible = !within; mKey = key; marks = ''; stale = true; }
+    const n = Math.max(1, s.camps?.length ?? (mountain && s.subject === undefined ? mountain.camps.length : 8));
+    if (n !== mountain?.camps.length) { mountain?.dispose(); mountain = buildMountain(model, n); world.add(mountain.group); mountain.group.visible = !within; marks = ''; stale = true; }
     const mk = s.camps?.join() ?? (marks || Array.from({ length: n }, (_, i) => (i < 3 ? 'done' : i === 3 ? 'current' : 'open')).join());
     if (mk !== marks) { mountain!.mark(mk.split(',') as NonNullable<Scene['camps']>); marks = mk; freeze(mountain!.group); mountain!.group.updateMatrixWorld(true); stale = true; }
     const w = (s.wins ?? Array<boolean>(6).fill(s.shot === 'deck')).join();

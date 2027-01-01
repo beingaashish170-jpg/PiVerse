@@ -42,7 +42,7 @@ const SHOTS: Record<Exclude<Shot, 'deck' | 'camp' | 'level' | 'hall' | 'videos' 
   // where the roads part: the school on its hill to the left, the mountain at the end of the right-hand road
   fork: { at: near('fork', 0.6, 4.6, 0), yaw: 0, pitch: 3, far: 18.5, wide: 17, fov: 44, shift: [0, -0.02], mood: 'day', lit: [-27, 0, -14, 30], tall: { at: near('fork', 0.6, 4.2, 0), fov: 66, wide: 7.6, far: 12.5, shift: [0, 0.02] } },
   gate: { at: near('gate', 0, 5.4, 0), yaw: 0, pitch: 6, far: 26, wide: 17, fov: 38, shift: [0, -0.06], mood: 'alpine', lit: [3, 6, -64, 26], tall: { fov: 52, wide: 13, shift: [0, -0.16] } },
-  mountain: { at: [3, 37, -134], yaw: 0, pitch: 5, far: 128, wide: 66, fov: 35, shift: [0.14, 0.02], mood: 'alpine', lit: [3, 30, -128, 50], tall: { at: [3, 38, -134], fov: 50, wide: 53, shift: [0, 0.05] } },
+  mountain: { at: [1, 33.5, -140], yaw: -4, pitch: 5, far: 140, wide: 116, fov: 35, shift: [0.03, 0], mood: 'alpine', lit: [3, 30, -140, 66], tall: { at: [0.5, 29, -140], yaw: 0, fov: 50, wide: 100, shift: [0, 0.03] } },
   centre: { at: near('centre', 1, 3, 3), yaw: 18, pitch: 6, far: 27, wide: 26, fov: 38, shift: [0, 0.03], mood: 'golden', lit: [-38, 8, -44, 24], tall: { fov: 54, wide: 20, pitch: 9, shift: [0, -0.03] } },
   class: { at: [-23.2, DEEP + 2.6, -1.6], yaw: 5, pitch: 4, far: 12, wide: 15, fov: 42, shift: [0, -0.15], mood: 'indoors', lit: [-24, DEEP + 2, 2, 15], tall: { at: [-24, DEEP + 2.7, -1.6], fov: 58, wide: 6.6, far: 9, shift: [0, -0.14] } },
   map: { at: [-29.4, DEEP + 2.7, -1.8], yaw: 7, pitch: 3, far: 8.2, wide: 9, fov: 42, shift: [0, -0.24], mood: 'indoors', lit: [-24, DEEP + 2, 2, 15], tall: { fov: 56, wide: 5.2, far: 7, shift: [0, -0.3] } },
