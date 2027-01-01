@@ -38,6 +38,7 @@ const DECK: Spec[] = [
 ];
 const SHOTS: Record<Exclude<Shot, 'deck' | 'camp' | 'level' | 'hall' | 'videos' | 'concepts' | 'techniques'>, Spec> = {
   home: HOME,
+  walk: HOME, // until the student's own view takes over (live/explore.ts)
   stop: { at: near('stop', 3.6, 2.4, -3.6), yaw: 24, pitch: 8, far: 21, wide: 15, fov: 36, shift: [-0.24, 0.05], mood: 'golden', lit: [38, 0, 40, 26], tall: { shift: [0, -0.33], fov: 50, wide: 15, pitch: 10 } },
   // where the roads part: the school on its hill to the left, the mountain at the end of the right-hand road
   fork: { at: near('fork', 0.6, 4.6, 0), yaw: 0, pitch: 3, far: 18.5, wide: 17, fov: 44, shift: [0, -0.02], mood: 'day', lit: [-27, 0, -14, 30], tall: { at: near('fork', 0.6, 4.2, 0), fov: 66, wide: 7.6, far: 12.5, shift: [0, 0.02] } },
@@ -94,4 +95,4 @@ export function doorstep(pick: number): View {
 }
 
 /** Pages where the valley keeps breathing (flags, people, clouds). Elsewhere it is drawn once and rests, to leave the student and the battery in peace. */
-export const ALIVE = new Set<Shot>(['deck', 'stop', 'home', 'fork', 'gate', 'mountain', 'centre', 'class', 'map', 'hall', 'board', 'tea', 'medals', 'office', 'rest', 'camp']);
+export const ALIVE = new Set<Shot>(['deck', 'stop', 'home', 'walk', 'fork', 'gate', 'mountain', 'centre', 'class', 'map', 'hall', 'board', 'tea', 'medals', 'office', 'rest', 'camp']);

@@ -1,7 +1,7 @@
 import { Group, type Mesh, Vector3 } from 'three';
-import { stupa, flags } from './town';
-import { C, lerp, M, Mold, noise, reseed, ring, rnd } from './kit';
-import { AT, face, ground } from './land';
+import { stupa, flags } from './town.ts';
+import { C, lerp, M, Mold, noise, reseed, ring, rnd } from './kit.ts';
+import { AT, face, ground } from './land.ts';
 
 /** The Hall of Achievers: a crag above the viewpoint, and on it the stone podium of the grade's three best climbers, with the real peaks behind them. */
 export const SUMMIT = { x: AT.summit[0], z: AT.summit[1], y: 34, yaw: -21 };

@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshLambertMaterial, Shape, ShapeGeometry, Vector3 } from 'three';
-import { board, C, lerp, M, Mold, reseed, ring, rnd, wind } from './kit';
-import { AT, ground, NEIGHBOURS, ROADS, type House } from './land';
+import { board, C, lerp, M, Mold, reseed, ring, rnd, wind } from './kit.ts';
+import { AT, ground, NEIGHBOURS, ROADS, type House } from './land.ts';
 
 /** Everything people built in the valley. Each builder draws facing south (+z) round its own middle; `buildTown` puts it in its place. */
 

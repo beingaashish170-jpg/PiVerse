@@ -12,7 +12,8 @@ Authentication, roles, API contracts, scoring, unlocking, XP and the database. T
 | `world/WorldStage.tsx` | The one canvas behind the app; loads three.js and the valley on demand |
 | `world/valley.ts` | Renderer, lights, camera, rides, frame loop, clean-up |
 | `world/shots.ts` | Where the camera stands on each page, wide and tall |
-| `world/land.ts`, `town.ts`, `peaks.ts`, `bus.ts`, `folk.ts` | Ground and roads, buildings, mountains and medals, the bus, people |
+| `world/land.ts`, `town.ts`, `peaks.ts`, `bus.ts` | Ground and roads, buildings, mountains and medals, the bus |
+| `world/live/` | The life of the valley: see `PIVERSE_LIVING_WORLD_PLAN.md` |
 | `world/kit.ts` | Colours, materials, the `Mold` that merges shapes into one mesh, signs, easing |
 | `styles/valley.css` | Everything that looks different when the valley is on (`html.has-world`, `.in-valley`) |
 

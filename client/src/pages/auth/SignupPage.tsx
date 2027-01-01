@@ -12,7 +12,7 @@ import { STEPS, blocker, toProfile, useSignupFlow } from '../../features/onboard
 import AuthShell from './AuthShell';
 
 const COPY: Record<string, { h: string; p: string; ne?: string }> = {
-  rider: { h: 'Pick your guide.', p: 'Your PI Didi or PI Daju rides with you.', ne: 'नमस्ते!' },
+  rider: { h: 'Who are you on the road?', p: 'This is you in PiVerse. You walk, ride and climb as them.', ne: 'नमस्ते!' },
   grade: { h: 'Which class are you in?', p: 'Your grade sets your subjects.' },
   subjects: { h: 'Pick your subjects.', p: 'Compulsory ones are already ticked.' },
   pace: { h: 'Set your pace.', p: 'Tell us when your exam is.', ne: 'अब सिकाइ आफ्नै गतिमा।' },
