@@ -1,4 +1,5 @@
 // Self-check for the Blender mountain's trail and camp spots: node --experimental-strip-types src/world/mountain.check.ts
+/// <reference types="node" />
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
