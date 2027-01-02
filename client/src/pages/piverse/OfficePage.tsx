@@ -11,7 +11,8 @@ import { squareJpeg, toBlob } from '../../features/onboarding/photo';
 import { Field } from '../../features/onboarding/Steps';
 import { prefs, usePrefs } from '../../features/settings/prefs';
 import type { Outfit, Prefs } from '../../features/settings/settle';
-import { sound, useSound } from '../../features/sound/sound';
+import { helperOf } from '../../components/illustrations/studentIds';
+import { say, sound, useSound } from '../../features/sound/sound';
 import { setWorldPref, useWorld, worldPref, type WorldPref } from '../../world/stage';
 import { PlacePage } from './PlacePages';
 
@@ -53,7 +54,7 @@ export default function OfficePage() {
         ))}
       </div>
       <div className="of-desk" id="of-desk" role="tabpanel" aria-labelledby={`of-${desk}`} key={desk}>
-        {desk === 'file' ? <MyFile user={user} /> : desk === 'character' ? <Character user={user} onTry={setTrying} /> : desk === 'sound' ? <Sound /> : desk === 'look' ? <Look /> : desk === 'learning' ? <Learning user={user} /> : <Security user={user} />}
+        {desk === 'file' ? <MyFile user={user} /> : desk === 'character' ? <Character user={user} onTry={setTrying} /> : desk === 'sound' ? <Sound voice={helperOf(user.profile.guide).voice} /> : desk === 'look' ? <Look /> : desk === 'learning' ? <Learning user={user} /> : <Security user={user} />}
       </div>
     </PlacePage>
   );
@@ -171,7 +172,7 @@ function Volume({ label, value, off, set, done }: { label: string; value: number
     </div>
   );
 }
-function Sound() {
+function Sound({ voice: who }: { voice: 'didi' | 'daju' }) {
   const s = useSound();
   return (
     <Card title="What you hear" className="of-stack">
@@ -180,6 +181,8 @@ function Sound() {
       <Volume label="Music volume" value={s.musicVolume} off={!s.music} set={(musicVolume) => sound.set({ musicVolume })} done={() => sound.sample()} />
       <Switch title="Sound effects" on={s.effects} set={(effects) => { sound.set({ effects }); if (effects) sound.play('right'); }}>Steps, doors, the bus, birds and wind, page turns and answers.</Switch>
       <Volume label="Effects volume" value={s.effectsVolume} off={!s.effects} set={(effectsVolume) => sound.set({ effectsVolume })} done={() => sound.play('right')} />
+      <Switch title="Voices" on={s.voice} set={(voice) => { sound.set({ voice }); if (voice) say(who, ['namaste']); }}>What your guide, the bus driver and the student in the opening story say.</Switch>
+      <Volume label="Voices volume" value={s.voiceVolume} off={!s.voice} set={(voiceVolume) => sound.set({ voiceVolume })} done={() => say(who, ['namaste'])} />
       <p className="of-note">You hear a few seconds as you change the music. The speaker button at the top of every page turns music on and off.</p>
     </Card>
   );

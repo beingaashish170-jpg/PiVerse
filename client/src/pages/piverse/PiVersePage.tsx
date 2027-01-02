@@ -6,6 +6,7 @@ import { LANDSCAPE, portrait as portraitCam } from '../../components/bus/camera'
 import { helperOf } from '../../components/illustrations/studentIds';
 import { prefersReduced } from '../../components/landingpage/motion';
 import { Student } from '../../components/illustrations/Students';
+import { useVoice } from '../../features/sound/sound';
 import { useAuth } from '../../features/auth';
 import { boardExam, daysUntil } from '../../features/onboarding/flow';
 import RideToHome from '../home/RideToHome';
@@ -248,6 +249,9 @@ export default function PiVersePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const words = useRef<HTMLDivElement>(null);
+  useVoice(words, user ? helperOf(user.profile.guide).voice : 'didi', { name: user?.name.split(' ')[0] });
+
   if (!user) return null;
   const g = helperOf(user.profile.guide);
   const first = user.name.split(' ')[0];
@@ -271,7 +275,7 @@ export default function PiVersePage() {
           <Student id={g.id} />
         </button>
       )}
-      <div style={portrait ? undefined : { zoom: tk }} className={`pv-say${portrait ? ' is-low' : ''}${news ? ' is-news' : ''}`} role="status" aria-live="polite" key={news ? `n${news}` : exit ? `x${exit}` : touring ? `t${tour}` : shown ?? 'hello'}>
+      <div ref={words} style={portrait ? undefined : { zoom: tk }} className={`pv-say${portrait ? ' is-low' : ''}${news ? ' is-news' : ''}`} role="status" aria-live="polite" key={news ? `n${news}` : exit ? `x${exit}` : touring ? `t${tour}` : shown ?? 'hello'}>
         {news ? (
           <p>{news === 'says'
             ? <><b>This paper? Yesterday’s news, {first}!</b> Today’s names are up at the Hall of Achievers. Hold tight, we’re going.</>

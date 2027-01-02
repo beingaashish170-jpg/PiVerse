@@ -80,7 +80,7 @@ function Courtyard({ grades, mine, children }: { grades: Grade[]; mine: number |
       {children}
       {doors && (onDoors ? doors : <House className="tr-hall">{doors}</House>)}
       {grades.length > 0 && (
-        <Guide id={user!.profile.guide} mood="wave" say={look === null || !at ? <><b><span lang="ne">स्वागत छ</span>, {first}!</b> {mine ? 'Your classroom is the one with the light on. Go on in.' : 'Every door is a grade. Which class shall we visit?'}</>
+        <Guide id={user!.profile.guide} name={first} mood="wave" say={look === null || !at ? <><b><span lang="ne">स्वागत छ</span>, {first}!</b> {mine ? 'Your classroom is the one with the light on. Go on in.' : 'Every door is a grade. Which class shall we visit?'}</>
           : ready.length ? <><b>{at.name}{at.level === mine && ', your class'}.</b> {ready.length === 1 ? `${ready[0]!.name} is on the shelf.` : `${ready.length} books are ready on the shelf.`}</>
           : <><b>{at.name}.</b> {guide.title} is still setting this room up. You can look around.</>} />
       )}

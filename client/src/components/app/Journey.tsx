@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { prefersReduced } from '../landingpage/motion';
 import { useAuth } from '../../features/auth';
+import { useVoice } from '../../features/sound/sound';
 import { journey, kindOf, placeAt, type Place } from '../../world/journey';
 import { walking } from '../../world/live/pad';
 import { stage, useWorldStatus } from '../../world/stage';
@@ -28,6 +29,9 @@ const keep = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* p
 export default function Journey() {
   const { pathname, state } = useLocation(), how = useNavigationType(), { user } = useAuth(), on = useWorldStatus() === 'on';
   const now = useSyncExternalStore(journey.on, journey.get, () => null), was = useRef<Place | null>(null), riding = now !== null;
+
+  const driver = useRef<HTMLSpanElement>(null);
+  useVoice(driver, 'daju', { aboard: true });
 
   useLayoutEffect(() => { // before the next page is painted, so it never flashes
     const from = was.current, to = placeAt(pathname), world = stage.get().world;
@@ -65,7 +69,7 @@ export default function Journey() {
         <span className="rb-row" aria-hidden="true"><span>{a.en}</span><span>{b.en}</span></span>
         <span className="rb-to" role="status"><span className="sr-only">Bus to </span>{b.en}<span lang="ne">{b.ne}</span></span>
         <span className="rb-line" aria-hidden="true">{(now.step === 'travelling' || now.step === 'arriving') && <i />}</span>
-        {!now.quick && b.says && <span className="rb-says">{now.step === 'calling' ? 'Here comes the bus.' : b.says}</span>}
+        {!now.quick && b.says && <span ref={driver} className="rb-says">{now.step === 'calling' ? 'Here comes the bus.' : b.says}</span>}
       </div>
       <button type="button" className="ride-skip" onClick={() => journey.end()}>Skip the ride</button>
     </div>

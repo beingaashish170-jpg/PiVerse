@@ -15,7 +15,7 @@ One camera, one world, no cuts. All of it runs in the canvas behind the pages (`
 
 The times above are the first plan; the built keys are `STORY` and `BEAT` in `take.ts`, and the whole story takes about 50 seconds so that both lines can be read. Skip and Escape fly on to slide 1 from wherever the camera is; reduced motion starts there. A second visit in the same session starts there too.
 
-The Nepali lines are subtitles. For a recorded voice, put the files in `client/public/audio/` and name them in `LINES` (`Tale.tsx`); until then a device's own Nepali voice speaks if it has one.
+The Nepali lines are spoken by the student and shown as subtitles. Every spoken line of the app is in `client/src/features/sound/lines.json`; `sound/speak.py` makes the recordings in `client/public/audio/voice/` from it (its first lines say what it needs). After changing or adding a line, run it with that line's name. A better recording can simply replace a file, under the same name.
 
 ## The deck (one path, `take.ts`)
 

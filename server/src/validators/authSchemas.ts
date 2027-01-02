@@ -95,7 +95,7 @@ const settings = z.strictObject({
   stats: z.boolean(),
   /** false: classmates don't see this student on the board */
   board: z.boolean(),
-  sound: z.strictObject({ music: z.boolean(), effects: z.boolean(), musicVolume: level, effectsVolume: level }),
+  sound: z.strictObject({ music: z.boolean(), effects: z.boolean(), musicVolume: level, effectsVolume: level, voice: z.boolean().optional(), voiceVolume: level.optional() }),
 }).partial();
 
 export const updateMeSchema = z

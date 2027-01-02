@@ -309,6 +309,7 @@ main:focus { outline: none; } /* focused by code after a ride, never by Tab */
 .tale-say { position: absolute; z-index: 1; left: 50%; bottom: max(13svh, 96px); translate: -50% 0; margin: 0; width: min(900px, calc(100% - 40px)); text-align: center; text-wrap: balance; font: 600 clamp(1.3rem, 2.5vw, 2.05rem)/1.45 var(--deva); color: #fff; text-shadow: 0 2px 14px rgba(13, 15, 26, .75); }
 .tale-say span { display: block; animation: dk-fade .45s ease; }
 .tale .skip { background: rgba(23, 32, 90, .72); }
+.tale .tale-hear { right: auto; left: max(20px, env(safe-area-inset-left)); display: inline-flex; align-items: center; gap: 8px; }
 .in-world .auth-top a { padding: 6px 14px 6px 8px; border-radius: 14px; background: var(--snow); }
 .has-world:has(.tr.in-videos) .world:not(.is-door) { background: #15112B; } /* what shows through when a video dims the cinema */
 .has-world .tr.is-dim .lp-back { color: inherit; }

@@ -12,4 +12,4 @@ export const CHARACTERS: { id: StudentId; en: string; ne: string }[] = [
 export const characterOf = (id: StudentId) => CHARACTERS.find((c) => c.id === id)!;
 
 /** Who helps them along the way: a big sister or brother of the route, never the student's own character. */
-export const helperOf = (me: StudentId): { id: StudentId; title: 'PI Didi' | 'PI Daju' } => (me === 'gurung' || me === 'newar' ? { id: 'bahun', title: 'PI Daju' } : { id: 'newar', title: 'PI Didi' });
+export const helperOf = (me: StudentId): { id: StudentId; title: 'PI Didi' | 'PI Daju'; /** whose recordings speak for them */ voice: 'didi' | 'daju' } => (me === 'gurung' || me === 'newar' ? { id: 'bahun', title: 'PI Daju', voice: 'daju' } : { id: 'newar', title: 'PI Didi', voice: 'didi' });

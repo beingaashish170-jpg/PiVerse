@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GuideId } from '../../features/auth/types';
 import { ASKS, answer, type Ask, type Facts } from '../../features/learning/guideTalk';
+import { useVoice } from '../../features/sound/sound';
 import Icon from '../app/Icon';
 import { Student } from '../illustrations/Students';
 import { helperOf } from '../illustrations/studentIds';
@@ -47,7 +48,8 @@ export function LevelScene({ guide, title, code, sub, greeting, facts, high, chi
   const [talk, setTalk] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [hello, setHello] = useState(true);
-  const me = useRef<HTMLButtonElement>(null);
+  const me = useRef<HTMLButtonElement>(null), words = useRef<HTMLParagraphElement>(null);
+  useVoice(words, g.voice);
   const close = () => { setTalk(false); setHello(false); setAsk(null); me.current?.focus(); };
   const say = talk ? (ask ? answer(ask, facts) : `Ask me anything about level ${code}.`) : greeting;
   return (
@@ -63,7 +65,7 @@ export function LevelScene({ guide, title, code, sub, greeting, facts, high, chi
           // the bubble stays mounted while the student asks, so focus stays on the question they tapped
           <div className="ls-say">
             <button type="button" className="ls-say-x" aria-label={`Close ${g.title}’s message`} onClick={close}><Icon name="cross" size={16} /></button>
-            <p className="ls-say-t" key={`${talk}${ask ?? ''}`}>{!talk && <b><span lang="ne">नमस्ते</span>! </b>}{say}</p>
+            <p ref={words} className="ls-say-t" key={`${talk}${ask ?? ''}`}>{!talk && <b><span lang="ne">नमस्ते</span>! </b>}{say}</p>
             {talk && (
               <div className="ls-asks">
                 {(Object.keys(ASKS) as Ask[]).map((a) => (

@@ -13,9 +13,9 @@ describe('PUT /auth/me', () => {
   it('changes only what is sent, and it is there after logging in again', async () => {
     const { agent } = await verifiedStudent(ctx, { phone: '9812345678' });
     await agent.put('/auth/me').send({ name: ' Pema S. ', guide: 'newar', settings: { outfit: 'trek', board: false } }).expect(200);
-    await agent.put('/auth/me').send({ examDate: inDays(40), settings: { sound: { music: false, effects: true, musicVolume: 0.2, effectsVolume: 1 } } }).expect(200);
+    await agent.put('/auth/me').send({ examDate: inDays(40), settings: { sound: { music: false, effects: true, musicVolume: 0.2, effectsVolume: 1, voice: false, voiceVolume: 0.5 } } }).expect(200);
     const { user } = (await (await second()).get('/auth/me').expect(200)).body;
-    expect(user).toMatchObject({ name: 'Pema S.', phone: '+9779812345678', profile: { guide: 'newar', examDate: inDays(40), examDateExact: true }, settings: { outfit: 'trek', board: false, sound: { music: false } } });
+    expect(user).toMatchObject({ name: 'Pema S.', phone: '+9779812345678', profile: { guide: 'newar', examDate: inDays(40), examDateExact: true }, settings: { outfit: 'trek', board: false, sound: { music: false, voice: false } } });
     expect((await agent.put('/auth/me').send({ phone: '' }).expect(200)).body.user.phone).toBeNull();
   });
 

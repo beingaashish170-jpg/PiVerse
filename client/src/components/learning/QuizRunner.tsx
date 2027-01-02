@@ -4,9 +4,10 @@ import type { Answer, Attempt, Checked, Completed, FullQuestion, QuestionBlock }
 import { reaction } from '../../features/learning/guideTalk';
 import { answered } from '../../features/learning/levelParts';
 import Icon from '../app/Icon';
+import { helperOf } from '../illustrations/studentIds';
 import { prefersReduced } from '../landingpage/motion';
 import { CountUp } from '../landingpage/ui';
-import { sound } from '../../features/sound/sound';
+import { sound, useVoice } from '../../features/sound/sound';
 import RichText from './RichText';
 import { GuideFigure, type Mood } from './Trail';
 
@@ -321,7 +322,8 @@ function Bridge({ guide, n, cur, exam, done, states, onGo, say, mood }: {
   const span = n + 1.6; // planks, then the far side (wider)
   const sag = (i: number) => Math.sin(Math.PI * ((i + 0.5) / n)) * 16; // the deck hangs lowest in the middle
   const x = cur < n ? (cur + 0.5) / span : (n + 0.8) / span;
-  const wrap = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null), words = useRef<HTMLSpanElement>(null);
+  useVoice(words, helperOf(guide).voice);
   // a long bridge scrolls sideways on narrow screens: keep the guide's plank in view
   useLayoutEffect(() => {
     const w = wrap.current;
@@ -356,7 +358,7 @@ function Bridge({ guide, n, cur, exam, done, states, onGo, say, mood }: {
         </li>
       </ol>
       <span className="br-me" style={{ '--x': x, '--y': `${cur < n ? sag(cur) : 0}px` } as CSSProperties} aria-hidden="true">
-        {say && <span className={`br-say${x > 0.62 ? ' is-r' : x < 0.3 ? ' is-l' : ''}`} key={say}>{say}</span>}
+        {say && <span ref={words} className={`br-say${x > 0.62 ? ' is-r' : x < 0.3 ? ' is-l' : ''}`} key={say}>{say}</span>}
         <GuideFigure id={guide} mood={mood} key={`${cur}-${mood}`} />
       </span>
     </div>

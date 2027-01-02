@@ -10,6 +10,7 @@ import { baseCamp, campSpots, frameFor } from '../../components/mountain/path';
 import { SUBJECTS, type SubjectId } from '../../data/curriculum';
 import { useAuth } from '../../features/auth';
 import { useCourse } from '../../features/learning/useCourse';
+import { useVoice } from '../../features/sound/sound';
 import { useScene, useWorld } from '../../world/stage';
 
 const size = () => `${window.innerWidth}x${window.innerHeight}`; // a string, so the snapshot is stable
@@ -88,6 +89,9 @@ export default function MountainPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const words = useRef<HTMLDivElement>(null);
+  useVoice(words, user ? helperOf(user.profile.guide).voice : 'didi', { name: user?.name.split(' ')[0] });
+
   if (!user) return null;
   if (!subject || !user.profile.subjects.includes(subject)) return <Navigate to="/piverse" replace />;
   const sub = SUBJECTS[subject], g = helperOf(user.profile.guide), first = user.name.split(' ')[0];
@@ -131,7 +135,7 @@ export default function MountainPage() {
     : { left: `max(12px, ${(gx / f.w) * 100}%)`, bottom: `${((f.h - gy + gw * 1.92 + 30) / f.h) * 100}%`, width: 'min(440px, calc(100% - 24px))' };
   const open = step !== null || talk;
   const bubble = open && (
-    <div className={`pv-say mt-say${tall ? ' is-tall' : ''}${in3d ? ' in-valley' : ''}`} style={sayAt} role="status" aria-live="polite" key={step !== null ? `s${step}` : ask ?? 'idle'}>
+    <div ref={words} className={`pv-say mt-say${tall ? ' is-tall' : ''}${in3d ? ' in-valley' : ''}`} style={sayAt} role="status" aria-live="polite" key={step !== null ? `s${step}` : ask ?? 'idle'}>
       {step !== null ? (
         <>
           {step === 0 ? <p><b><span lang="ne">नमस्ते</span>, {first}!</b> Welcome to <b>{sub.en} Grade {grade}</b> Base Camp. I'm your {g.title}, and I'll be right here at the bottom of the mountain.</p>

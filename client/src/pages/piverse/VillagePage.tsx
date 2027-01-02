@@ -50,9 +50,8 @@ export default function VillagePage() {
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const talk = useRef<HTMLDivElement>(null); // what is said to the student; a sign's name, read out under the pointer, stays silent
-  useVoice(talk, !travelling && (tour !== null || news || exit !== null || counter));
-  const guide = user?.profile.guide;
+  const talk = useRef<HTMLDivElement>(null), guide = user?.profile.guide;
+  useVoice(talk, guide ? helperOf(guide).voice : 'didi', { name: user?.name.split(' ')[0] });
   const way = picked ?? look;
   useScene(guide ? { shot: counter ? 'fork' : onFoot && !travelling ? 'walk' : 'home', pick: counter && way ? (way === 'trek' ? 1 : 0) : undefined, guide, subject: user.profile.subjects[0] } : null);
   useEffect(() => { if (loc.state) nav(loc.pathname, { replace: true, state: null }); }, [loc, nav]); // a reload doesn't arrive again

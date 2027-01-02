@@ -6,7 +6,7 @@ assert.deepEqual(readPrefs(null), PREFS);
 assert.deepEqual(readPrefs({ outfit: 'crown', speed: 9, lens: 'no', text: 'large' }), { ...PREFS, text: 'large' });
 assert.equal(readPrefs({ board: false }).board, false);
 
-const on = { music: true, effects: true, musicVolume: 0.6, effectsVolume: 0.7 }, usual: Settings = { ...PREFS, sound: on }, quiet = { ...on, music: false };
+const on = { music: true, effects: true, voice: true, musicVolume: 0.6, effectsVolume: 0.7, voiceVolume: 0.9 }, usual: Settings = { ...PREFS, sound: on }, quiet = { ...on, music: false };
 // the account's choices follow the student to a new device
 assert.equal(settle(usual, { outfit: 'trek' }, [], true, usual).outfit, 'trek');
 // music turned off before logging in stays off, whatever the account says
