@@ -8,7 +8,7 @@ import { BOOK, STAND } from './places.ts';
  * The landing as one take: the opening story on the road, and then one camera path through all six stops, with no cut
  * between them. Nothing here draws: it only says where the camera is, so it can be checked on its own (take.check.ts).
  */
-export type Hour = 'gloom' | 'dawn' | 'library' | 'alpine' | 'golden' | 'night';
+export type Hour = 'dark' | 'gloom' | 'dawn' | 'library' | 'alpine' | 'golden' | 'night';
 type At = [number, number, number];
 type Key = { p: number; eye: At; at: At; fov: number; shift?: [number, number]; tall?: { eye?: At; at?: At; fov?: number; shift?: [number, number] } };
 
@@ -28,8 +28,8 @@ export const DECK: Key[] = [
   { p: 0.52, eye: [9.5, 3.4, 97], at: [L.x, 1.4, 68], fov: 42 },
   { p: 0.72, eye: [L.x, 0.75, 82], at: [B.x, 0.9, B.z], fov: 44 },
   { p: 0.86, eye: [L.x, 1.3, 76.6], at: [B.x, 0.95, B.z], fov: 42 },
-  { p: 1, eye: [B.x, 2.75, B.z + 6.3], at: [B.x, 0.95, B.z], fov: 40, shift: [0.2, -0.01], tall: { eye: [B.x + 0.98, 3.1, B.z + 6.4], at: [B.x + 0.98, 0.95, B.z], fov: 44, shift: [0, -0.17] } },
-  { p: 1.2, eye: [B.x, 3.5, B.z + 0.8], at: [L.x, 3, 40], fov: 46 },
+  { p: 1, eye: [B.x, 2.75, B.z + 6.3], at: [B.x, 0.95, B.z], fov: 40, shift: [0.2, -0.01], tall: { eye: [B.x + 0.98, 2.75, B.z + 6.4], at: [B.x + 0.98, 0.95, B.z], fov: 44, shift: [0, -0.17] } },
+  { p: 1.2, eye: [B.x, 2.72, B.z + 0.8], at: [L.x, 3, 40], fov: 46 },
   { p: 1.34, eye: [L.x, 2, 57], at: [6, 9, 0], fov: 46 },
   { p: 1.5, eye: [5, 9, 44], at: [3, 24, -80], fov: 42 },
   { p: 1.75, eye: [-8, 30, 8], at: [3, 34, -136], fov: 38 },
@@ -59,7 +59,7 @@ export function deckAt(p: number, tall: boolean) {
 /* ---------- the story ---------- */
 const R = ROADS.arrive, STOP = 57.2;
 /** When things happen, in seconds. */
-export const BEAT = { halt: 10.6, say: [[11.8, 18.4], [20.6, 26.2]] as [number, number][], beam: 26.6, see: 28.2, go: 31, over: 51 };
+export const BEAT = { wake: 2.4, rise: [34.4, 41] as [number, number], halt: 10.6, say: [[11.8, 18.4], [20.6, 26.2]] as [number, number][], beam: 26.6, see: 28.2, go: 31, over: 51 };
 /** How far along the road the student is. */
 export const stroll = curve([0, 7.5, 10.6, 31, 33.2, 36, 40, 43.5, 47], [51.2, 56.1, STOP, STOP, 60.2, 68.4, 81, 92, 100]);
 /** Where the light comes down. */

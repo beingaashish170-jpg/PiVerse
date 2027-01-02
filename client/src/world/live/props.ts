@@ -6,7 +6,7 @@ import { ground } from '../land.ts';
  * The things in the square that answer: the temple's bell, a row of prayer wheels, and the doors people go in and out by.
  * `fixed` is what holds them, and never moves: the walk map knows it.
  */
-const BELL = { x: 11.4, z: -6.4 }, ROW = { x: -11.3, z: -3.4, n: 6, gap: 0.78 };
+const BELL = { x: 10.6, z: -7.4 }, ROW = { x: -11.3, z: -1.2, n: 6, gap: 0.78 };
 export const BELL_AT = { x: BELL.x, z: BELL.z + 1.15 };
 export const wheelZ = (i: number) => ROW.z + (i - (ROW.n - 1) / 2) * ROW.gap;
 export const WHEELS_X = ROW.x + 0.95;

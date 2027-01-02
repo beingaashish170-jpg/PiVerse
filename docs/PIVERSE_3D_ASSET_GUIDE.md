@@ -1,6 +1,6 @@
 # PiVerse 3D assets
 
-**There is one model file, the mountain.** Every other model is code in `client/src/world/`, so nothing else has to be downloaded, licensed or credited, and one change to a colour or a roof reaches every building. The only picture is `admin/public/valley.webp` (141 kB), a still taken from this same valley.
+**The mountain, the people, the bus and the larger buildings are made in Blender** (`blender/`). The rest is code in `client/src/world/`, so nothing else has to be downloaded, licensed or credited, and one change to a colour or a roof reaches every building. The only picture is `admin/public/valley.webp` (141 kB), a still taken from this same valley.
 
 ## Making a model
 
@@ -26,6 +26,19 @@ scene.add(m.mesh(M.flat));        // one mesh, one draw call
 - A phone draws about 87,000 of its triangles: no grass or flowers, and every second tree and rock.
 - Materials are found by name: `MAT_Props` is tucked under the camps, `MAT_Water` takes the valley's moving water.
 - If the file does not load, the pages draw their own scenery, as they do without 3D.
+
+## The town and the training rooms
+
+| Blender source | Run with | Gives | Used by |
+|---|---|---|---|
+| `blender/places/town.py` (`town.blend`) | `blender -b -P blender/places/town.py` | `town.glb`, and `town_lite.glb` for phones: tea shop, medal shop, office, temple, Training Centre, trail gate | `places.ts` |
+| `blender/places/training.py` (`training.blend`) | `blender -b -P blender/places/training.py` | `training.glb`: the projector room and the library, their light baked into the vertex colours | `rooms.ts` |
+
+- `training.glb` is fetched only when somebody goes to the Training Centre.
+- `SCREEN`, `LENS`, `STAND` and `SLOTS` in `training.py` and the numbers at the top of `rooms.ts` say where the screen, the lens, the lectern and the shelf places are. Change both or neither.
+- The video is the page's own player, laid on the screen; the book's pages are the page's own text, laid on the paper (`inRoom` in `valley.ts`). Nothing is a picture of a player or of a page.
+- `CLOSED` in `features/learning/closed.ts` names the rooms that are shut. Take `techniques` out of it to open the Technique Room.
+- After moving anything solid, run `npm run walkmap`, and add it to `SOLID` in `film.ts` if the camera passes near.
 
 ## Budgets
 

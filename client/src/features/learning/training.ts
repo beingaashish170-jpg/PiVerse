@@ -1,4 +1,5 @@
 import { authApi } from '../auth';
+import { CLOSED, withShut } from './closed';
 import type { Block } from './content';
 import type { Stretch } from './watch';
 
@@ -17,7 +18,7 @@ export type ChapterSummary = {
   lastSession: Session | null; preparedAt: string | null; status: 'soon' | 'new' | 'started' | 'prepared';
 };
 export type Chapter = ChapterSummary & {
-  anyOrder: boolean; subject: { id: string; name: string; nameNe: string }; grade: { level: number; name: string };
+  anyOrder: boolean; subject: { id: string; name: string; nameNe: string; appKey: string | null }; grade: { level: number; name: string };
   next: { id: string; code: string; title: string } | null;
   /** the subject's mountain, when this student climbs it */
   mountain: string | null;
@@ -29,14 +30,16 @@ export type Technique = { id: string; title: string; when: string; blocks: Block
 export type Lesson = { concepts: { completedAt: string | null; doc: { blocks: Block[] } }; techniques: { completedAt: string | null; doc: { techniques: Technique[] } } };
 export type WatchReport = { position: number; duration: number | null; watched: Stretch[] };
 
+export { CLOSED };
+
 const at = (id: string) => encodeURIComponent(id);
 export const training = {
   centre: () => authApi.call<Centre>('/learn/training'),
-  subject: (id: string) => authApi.call<SubjectOutline>(`/learn/training/subjects/${at(id)}`),
-  chapter: (id: string) => authApi.call<Chapter>(`/learn/training/chapters/${at(id)}`),
+  subject: (id: string) => authApi.call<SubjectOutline>(`/learn/training/subjects/${at(id)}`).then((o) => ({ ...o, units: o.units.map((u) => ({ ...u, chapters: u.chapters.map((c) => withShut(c)) })) })),
+  chapter: (id: string) => authApi.call<Chapter>(`/learn/training/chapters/${at(id)}`).then((c) => withShut(c)),
   videos: (id: string) => authApi.call<{ completedAt: string | null; videos: Video[] }>(`/learn/training/chapters/${at(id)}/videos`),
   lesson: <S extends keyof Lesson>(id: string, s: S) => authApi.call<Lesson[S]>(`/learn/training/chapters/${at(id)}/${s}`),
-  finish: (id: string, s: keyof Lesson) => authApi.call<Chapter>(`/learn/training/chapters/${at(id)}/${s}/complete`, {}),
+  finish: (id: string, s: keyof Lesson) => authApi.call<Chapter>(`/learn/training/chapters/${at(id)}/${s}/complete`, {}).then((c) => withShut(c)),
   watch: (videoId: string, r: WatchReport) => authApi.call<{ watched: number; completed: boolean }>(`/learn/training/videos/${at(videoId)}/progress`, r),
   markWatched: (videoId: string) => authApi.call<unknown>(`/learn/training/videos/${at(videoId)}/complete`, {}),
 };

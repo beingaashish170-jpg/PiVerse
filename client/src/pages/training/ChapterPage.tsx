@@ -7,7 +7,7 @@ import Guide from '../../components/training/Guide';
 import House from '../../components/training/House';
 import Room from '../../components/training/Room';
 import { useAuth } from '../../features/auth';
-import { SESSION, SESSIONS, training, type Chapter, type SessionState } from '../../features/learning/training';
+import { CLOSED, SESSION, SESSIONS, training, type Chapter, type SessionState } from '../../features/learning/training';
 import { useLoad } from '../../features/learning/useLoad';
 import { anchor, useWorld } from '../../world/stage';
 import { markOf, TRAINING_PLACE } from './place';
@@ -17,7 +17,7 @@ function nextUp(c: Chapter) {
   const open = c.sessions.filter((s) => s.ready && !s.completedAt && !s.after);
   return open.find((s) => s.session === c.lastSession) ?? open[0];
 }
-const PLACE_OF = { videos: 'the little cinema', concepts: 'the library', techniques: 'the workshop' } as const;
+const PLACE_OF = { videos: 'the projector room', concepts: 'the library', techniques: 'the workshop' } as const;
 
 /** One chapter: a hall with three doorways, Videos, Concepts and Techniques, and how far the student has prepared. */
 export default function ChapterPage() {
@@ -55,13 +55,13 @@ export default function ChapterPage() {
               <div className="beam-way"><progress max={100} value={c.percent} aria-label="Prepared" /><b>{prepared ? 'Prepared' : `${c.percent}% prepared`}</b></div>
             </header>
             {world ? doors : <House garland={prepared} className={`rm-house${fresh && prepared ? ' is-fresh' : ''}`}>{doors}</House>}
-            <Guide id={user.profile.guide} mood={prepared ? 'cheer' : 'wave'} say={seen && !(fresh && prepared) ? <><b>{SESSION[seen.session].name}, in {PLACE_OF[seen.session]}.</b> {!seen.ready ? 'We’re still setting this room up.' : seen.after ? `It opens when you finish ${SESSION[seen.after].name}.` : seen.completedAt ? 'You’ve finished here. Go back in whenever you like.' : SESSION[seen.session].does}</>
+            <Guide id={user.profile.guide} mood={prepared ? 'cheer' : 'wave'} say={seen && !(fresh && prepared) ? <><b>{SESSION[seen.session].name}, in {PLACE_OF[seen.session]}.</b> {CLOSED.includes(seen.session) ? 'This room is closed for now.' : !seen.ready ? 'We’re still setting this room up.' : seen.after ? `It opens when you finish ${SESSION[seen.after].name}.` : seen.completedAt ? 'You’ve finished here. Go back in whenever you like.' : SESSION[seen.session].does}</>
               : prepared ? <><b>{fresh ? `You’re prepared, ${first}!` : 'You’re prepared.'}</b> {c.mountain ? 'The mountain is there whenever you want to test yourself.' : 'Come back to any room whenever you like.'}</>
-              : c.status === 'new' ? (ready > 1 ? <><b>Three rooms, one chapter.</b> Start in {PLACE_OF[next?.session ?? 'videos']}, then work along the hall.</> : 'Everything for this chapter is in one room today.')
+              : c.status === 'new' ? (ready > 1 ? <><b>{ready === 3 ? 'Three rooms' : 'Two rooms'}, one chapter.</b> Start in {PLACE_OF[next?.session ?? 'videos']}, then work along the hall.</> : 'Everything for this chapter is in one room today.')
               : <><b>{c.percent ? `${c.percent}% prepared.` : 'Welcome back.'}</b> {next ? `${SESSION[next.session].name} is next.` : ready ? 'Everything open today is done.' : ''}</>}>
               {prepared && c.mountain && <Link className="btn btn-glow sm" to={`/piverse/climb/${c.mountain}/camp/${c.id}`}>Go to this chapter’s camp<Icon name="arrow" size={16} className="arrow" /></Link>}
               {prepared && !c.mountain && c.next && <Link className="btn btn-glow sm" to={`/piverse/training/chapters/${c.next.id}`}>Next: {c.next.code} {c.next.title}<Icon name="arrow" size={16} className="arrow" /></Link>}
-              <small>{ready < 3 ? 'Rooms still being set up don’t count. ' : ''}{c.anyOrder ? 'Go in any order you like.' : 'Each room opens when you finish the one before it.'}</small>
+              <small>{ready < 3 ? 'Rooms that are closed or still being set up don’t count. ' : ''}{c.anyOrder ? 'Go in any order you like.' : 'Each room opens when you finish the one before it.'}</small>
             </Guide>
           </>
         )}
@@ -73,7 +73,7 @@ export default function ChapterPage() {
 function RoomDoor({ s, chapterId, next, last, drawn }: { s: SessionState; chapterId: string; next: boolean; last: boolean; /** without 3D the room itself is drawn */ drawn: boolean }) {
   const { name, ne, does } = SESSION[s.session];
   const amount = s.session === 'videos' ? `${s.count} ${s.count === 1 ? 'video' : 'videos'}${s.watched && !s.completedAt ? `, ${s.watched} watched` : ''}` : s.session === 'techniques' ? `${s.count} ${s.count === 1 ? 'technique' : 'techniques'}` : 'One chapter to read';
-  const state = !s.ready ? 'Being set up' : s.after ? `Finish ${SESSION[s.after].name} first` : s.completedAt ? 'Finished' : next ? (last ? 'Carry on' : 'Start here') : 'Open';
+  const shut = CLOSED.includes(s.session), state = shut ? 'Closed for now' : !s.ready ? 'Being set up' : s.after ? `Finish ${SESSION[s.after].name} first` : s.completedAt ? 'Finished' : next ? (last ? 'Carry on' : 'Start here') : 'Open';
   const inside = (
     <>
       {drawn && <Room session={s.session} />}
@@ -81,7 +81,7 @@ function RoomDoor({ s, chapterId, next, last, drawn }: { s: SessionState; chapte
         <b>{name} <span lang="ne">{ne}</span></b>
         {drawn && <span>{does}</span>}
         {s.ready && <small>{amount}</small>}
-        <span className={`rm-state${s.completedAt ? ' is-done' : next ? ' is-next' : ''}`}>{s.completedAt ? <Icon name="check" size={16} /> : (s.after || !s.ready) && <Icon name={s.ready ? 'lock' : 'clock'} size={16} />}{state}{next && <Icon name="arrow" size={16} className="arrow" />}</span>
+        <span className={`rm-state${s.completedAt ? ' is-done' : next ? ' is-next' : ''}`}>{s.completedAt ? <Icon name="check" size={16} /> : (s.after || !s.ready) && <Icon name={s.ready || shut ? 'lock' : 'clock'} size={16} />}{state}{next && <Icon name="arrow" size={16} className="arrow" />}</span>
       </span>
     </>
   );

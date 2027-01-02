@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { youtubeId } from '../../features/learning/levelParts';
+import { anchor, useWorld } from '../../world/stage';
 import type { Video, WatchReport } from '../../features/learning/training';
 import { clock, played, whole, type Stretch } from '../../features/learning/watch';
 import Icon from '../app/Icon';
@@ -19,6 +20,10 @@ type Props = {
   onDone?: () => void;
   /** true while a video is playing: the courtyard turns its lights down */
   onPlaying?: (playing: boolean) => void;
+  /** In the 3D projector room: whether the student is close to the screen or back in the room. */
+  onNear?: (near: boolean) => void;
+  /** What stands over the programme: another subject or chapter. */
+  head?: ReactNode;
   /** What comes after the videos. */
   next?: ReactNode;
 };
@@ -27,11 +32,15 @@ type Props = {
  * A chapter's playlist: one player and the list beside it. Only the seconds that really play count as watched, whether
  * the file is uploaded or on YouTube, and each video carries on from where the student left it.
  */
-export default function VideoRoom({ videos: given, media, onWatch, onMark, onDone, onPlaying, next }: Props) {
+export default function VideoRoom({ videos: given, media, onWatch, onMark, onDone, onPlaying, onNear, head, next }: Props) {
+  const world = useWorld(), cine = world && onNear !== undefined; // there the player hangs on the room's own screen, and choosing a video walks up to it
   const [mine, setMine] = useState<Record<string, Partial<Video>>>({}); // what changed here since the page loaded
   const videos = given.map((v) => ({ ...v, ...mine[v.id] }));
   const [at, setAt] = useState(() => Math.max(0, given.findIndex((v) => !v.completedAt)));
   const [started, setStarted] = useState(false);
+  const [near, setNear] = useState(false);
+  const go = useCallback((n: boolean) => { setNear(n); onNear?.(n); }, [onNear]);
+  useEffect(() => { if (!cine || !near) return; const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') go(false); }; window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc); }, [cine, near, go]);
   const [playing, setPlaying] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,7 +103,7 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
   // carry on where they left it, except in a finished video or right at the end
   const from = v.completedAt || (v.duration && v.position > v.duration - 5) ? 0 : v.position;
   const start = () => {
-    setStarted(true);
+    setStarted(true); go(true);
     if (v.mediaId) void box.current?.querySelector('video')?.play().catch(() => undefined);
   };
   const listen = (f: HTMLIFrameElement) => {
@@ -104,7 +113,7 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
       f.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), YT_ORIGIN);
     }, ms));
   };
-  const pick = (i: number) => { if (i === at) return; play(false); setStarted(false); setAt(i); };
+  const pick = (i: number) => { if (i === at) { if (cine) { if (started) go(true); else start(); } return; } play(false); setStarted(cine); if (cine) go(true); setAt(i); };
   const share = (b: Video) => (b.completedAt ? 1 : b.duration ? Math.min(1, b.watched / b.duration) : 0);
   const mark = () => {
     setBusy(true);
@@ -113,11 +122,12 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
   };
 
   return (
-    <div className={`lx-watch${videos.length > 1 ? ' has-list' : ''}${playing ? ' is-playing' : ''}${started ? ' is-started' : ''}`} ref={box}>
+    <div className={`lx-watch${videos.length > 1 ? ' has-list' : ''}${playing ? ' is-playing' : ''}${started ? ' is-started' : ''}${cine ? ` is-cine${near ? ' is-near' : ''}` : ''}`} ref={box}>
+      {head}
       <div className="vr-main">
         <figure className="lx-player">
-          <div className="lx-screen">
-            {v.mediaId ? <video key={v.id} src={media(v.mediaId)} controls={started} preload="metadata" playsInline
+          <div className="lx-screen" key={cine ? 'cine' : 'page'} ref={cine ? anchor('screen') : undefined} data-off={cine ? '' : undefined}>
+            {v.mediaId ? <video key={v.id} src={media(v.mediaId)} autoPlay={cine && started} controls={started} preload="metadata" playsInline
                 onLoadedMetadata={(e) => { if (from) e.currentTarget.currentTime = from; }}
                 onTimeUpdate={(e) => { if (!e.currentTarget.paused && !e.currentTarget.seeking) reach(e.currentTarget.currentTime, e.currentTarget.duration); }}
                 onPlay={() => { play(true); setStarted(true); }} onPause={() => play(false)} onEnded={(e) => { reach(e.currentTarget.duration, e.currentTarget.duration); play(false); }} />
@@ -151,6 +161,13 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
         </div>
       </div>
 
+      {cine && near && (
+        <div className="vr-bar-near">
+          <button type="button" className="btn btn-line" onClick={() => go(false)}><Icon name="chevron" size={18} className="flip" />Back to the room</button>
+          <p><b>{v.title}</b><span>{v.completedAt ? 'Watched' : `Video ${at + 1} of ${videos.length}`}</span></p>
+          {at < videos.length - 1 && <button type="button" className={`btn ${v.completedAt ? 'btn-glow' : 'btn-line'}`} onClick={() => pick(at + 1)}>Next video<Icon name="arrow" size={18} className="arrow" /></button>}
+        </div>
+      )}
       {videos.length > 1 && (
         <div className="vr-side">
         <p className="vr-sum"><b>{videos.filter((b) => b.completedAt).length} of {videos.length}</b> watched</p>

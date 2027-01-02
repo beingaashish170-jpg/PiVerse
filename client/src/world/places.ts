@@ -2,8 +2,9 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, InstancedMe
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { board, C, M, MADE } from './kit.ts';
-import { along, AT, ground, ROADS, type House } from './land.ts';
+import { board, C, M, MADE, rising } from './kit.ts';
+import { along, AT, CENTRE_RY, ground, ROADS, type House } from './land.ts';
+import { SUMMIT } from './summit.ts';
 import type { Home } from './town.ts';
 
 /** The places modelled in Blender (blender/places/places.py), and where they stand. Every model looks toward +z on a floor at y = 0. */
@@ -25,6 +26,9 @@ export const onPage = (x: number, up: number, out = 0.03, o = new Vector3()) => 
 
 const POLES: [number, number][] = [[63.6, 50.6], [52.4, 41.8], [44.8, 33.4]], LAMPS = [[41, -4.2], [50, -4.2], [66.2, 4], [79.2, -4], [79.2, 4]] as const;
 
+/** The buildings made in blender/places/town.py, and which way each looks. */
+export const TOWN = { tea: [...AT.tea, 0.28], medals: [...AT.medals, -0.28], office: [...AT.office, 0.12], temple: [...AT.temple, -0.1], centre: [...AT.centre, CENTRE_RY], trail: [...AT.gate, 0] } as const;
+const town = (k: keyof typeof TOWN): Stand => { const [x, z, ry] = TOWN[k]; return { x, y: ground(x, z), z, ry }; };
 /** Plain boxes where the models are solid: for the walk map, which is measured without fetching anything (live/scenery.check.ts). */
 export function standIns() {
   const g = new Group(), put = (s: Stand, w: number, h: number, d: number, x: number, z: number, y = 0) => { const b = new Mesh(new BoxGeometry(w, h, d)); inside(s, x, y + h / 2, z, b.position); b.rotation.y = s.ry; g.add(b); };
@@ -33,11 +37,18 @@ export function standIns() {
   put(l, 16.7, 0.5, 21.7, 0, 0, -0.1); for (const s of [-1, 1]) { put(l, 0.4, 5, 21, s * 7.8, 0); put(l, 6.3, 5, 0.4, s * 4.85, 10.3); put(l, 5.5, 5, 0.4, s * 5.25, -10.3); }
   put(c, 9.7, 0.4, 5.2, 1.6, 0.15, -0.1); put(c, 5, 3.3, 3.4, -0.4, -0.4); put(c, 4.1, 1, 0.3, 4.2, -1.8);
   put(t, 4.2, 0.6, 4.2, 0, 0, -0.1); put(t, 1.6, 3, 1.6, 0, 0);
+  const tea = town('tea'), medals = town('medals'), office = town('office'), temple = town('temple'), centre = town('centre'), trail = town('trail');
+  put(tea, 8.2, 0.84, 5.7, 0, -0.1, -0.5); put(tea, 7.1, 3, 0.3, 0, -2.3); for (const s of [-1, 1]) { put(tea, 0.3, 3, 4.4, s * 3.42, -0.3); put(tea, 2.3, 0.55, 0.5, s * 2.45, 4.3); } put(tea, 3.9, 1.5, 0.9, -1.27, 1.3); put(tea, 1.9, 1.6, 1.2, 2.15, 1.1); put(tea, 1.1, 0.7, 1.1, 0, 4.75);
+  put(medals, 8.4, 0.88, 5.9, 0, 0, -0.5); put(medals, 7.5, 4, 0.5, 0, -2.4); for (const s of [-1, 1]) { put(medals, 0.9, 4, 4.9, s * 3.45, -0.1); put(medals, 1.6, 1.4, 1, s * 2.46, 0.75); put(medals, 0.7, 1, 0.9, s * 2.45, 3.45); }
+  put(office, 9.2, 5.6, 5.8, 0, 0, -0.1); put(office, 2, 0.9, 0.9, 2.7, 4.2); put(office, 1.9, 2.2, 0.3, -2.9, 4.05); for (const x of [-4.05, -1.55, 1.55, 4.05]) put(office, 0.4, 2.8, 0.4, x, 3.85);
+  put(temple, 9.1, 2.3, 9.1, 0, 0, -0.4); put(temple, 4, 5, 4, 0, 0); put(temple, 2.6, 1.2, 1, 0, 4.9);
+  put(centre, 23, 1, 9.1, 0, 0.45, -0.7); put(centre, 21.2, 4, 5.7, 0, -1); for (let i = 0; i < 8; i++) put(centre, 0.45, 3.6, 0.45, -10.8 + i * 3.085, 4.35);
+  for (const s of [-1, 1]) { put(trail, 2.3, 5.5, 2.4, s * 4, 0, -0.5); put(trail, 5.5, 2, 1.5, s * 7.9, 0.2, -0.5); put(trail, 0.9, 1.2, 1.1, s * 2.35, 1.95); }
   for (const [x, z] of POLES) put({ x, y: ground(x, z), z, ry: 0 }, 0.4, 6, 0.4, 0, 0);
   return g;
 }
 
-const fetchAll = async (files: string[]) => {
+export const fetchAll = async (files: string[]) => {
   const unpack = new DRACOLoader();
   try { const all = await Promise.all(files.map((f) => new GLTFLoader().setDRACOLoader(unpack).loadAsync(`/models/${f}.glb`))); all.forEach((g) => g.scene.updateMatrixWorld(true)); return new Map(all.flatMap((g) => { const l: [string, BufferGeometry][] = []; g.scene.traverse((o) => { if (o instanceof Mesh) l.push([o.name, o.geometry as BufferGeometry]); }); return l; })); } finally { unpack.dispose(); }
 };
@@ -60,7 +71,7 @@ export type Places = {
 
 /** `homes`: the houses town.ts and heritage.ts would have built, drawn here from Blender instead. A phone keeps the simpler ones. */
 export async function loadPlaces(rich: boolean): Promise<(homes: Home[]) => Places> {
-  const parts = await fetchAll(rich ? ['places', 'houses'] : ['places']);
+  const parts = await fetchAll(rich ? ['places', 'town', 'houses'] : ['places', 'town_lite']);
   const shape = (n: string) => { const g = parts.get(n); if (!g) throw new Error(`places.glb has no ${n}`); return g; };
   const pane = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false });
   return (homes) => {
@@ -71,11 +82,17 @@ export async function loadPlaces(rich: boolean): Promise<(homes: Home[]) => Plac
       m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry; m.castShadow = shadow && !lit && !glass; m.receiveShadow = !lit && !glass; if (lit) m.material = glow; parent.add(m); return m;
     };
     const { gate, library, counter, pipal } = STAND;
-    for (const n of ['gate', 'gate_lit']) put(n, gate);
+    put('gate', gate).material = rising(M.soft); put('gate_lit', gate).material = rising(glow);
     for (const n of ['library', 'library_lit', 'library_in', 'library_glass']) indoors.push(put(n, library)); put('library_roof', library, { shadow: false }); // the day comes in through its roof: nobody sees that from inside
     for (const n of ['counter', 'counter_lit', 'counter_glass']) put(n, counter);
     for (const n of ['pipal', 'pipal_leaves', 'pipal_seat']) put(n, pipal);
     const book: Stand = { x: BOOK.x, y: BOOK.y, z: BOOK.z, ry: 0 }; indoors.push(put('book', book), put('pages', book)); indoors.splice(0, 2);
+    // the town: the four round the square in one piece, and each of the far ones in its own, so that what is behind the camera costs nothing
+    const turned = (n: string, s: Stand) => shape(n).clone().applyMatrix4(new Matrix4().makeRotationY(s.ry).setPosition(s.x, s.y, s.z));
+    for (const set of [['tea', 'medals', 'office', 'temple'], ['centre'], ['trail']] as (keyof typeof TOWN)[][]) for (const end of ['', '_lit']) {
+      const w = new Mesh(mergeGeometries(set.map((k) => turned(k + end, town(k)))), end ? glow : M.soft); w.castShadow = w.receiveShadow = !end; group.add(w);
+    }
+    for (const n of ['podium', 'podium_lit']) put(n, { x: SUMMIT.x, y: SUMMIT.y, z: SUMMIT.z, ry: (SUMMIT.yaw * Math.PI) / 180 });
     // lamps and wires along the road in
     const at = new Vector3(), ahead = new Vector3(), m4 = new Matrix4(), q = new Quaternion(), one = new Vector3(1, 1, 1), Y = new Vector3(0, 1, 0);
     for (const n of ['lamp', 'lamp_lit']) { const l = new InstancedMesh(shape(n), n === 'lamp' ? M.soft : glow, LAMPS.length); LAMPS.forEach(([s, off], i) => { along(ROADS.arrive, s, at); along(ROADS.arrive, s + 1, ahead).sub(at).setY(0).normalize(); const x = at.x + ahead.z * off, z = at.z - ahead.x * off; l.setMatrixAt(i, m4.compose(at.set(x, ground(x, z), z), q.setFromAxisAngle(Y, Math.atan2(ahead.x, ahead.z) + (off > 0 ? Math.PI : 0)), one)); }); l.computeBoundingSphere(); group.add(l); }

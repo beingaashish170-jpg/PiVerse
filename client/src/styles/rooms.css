@@ -1,0 +1,62 @@
+/* The Training Centre's two 3D rooms (src/world/rooms.ts). The player hangs on the cinema's screen and the lesson lies on the
+   open book, both put there by the world with a matrix; the rest of the page stands at the edges and leaves them the middle.
+   The sizes here go with spotFor() in rooms.ts. Without 3D, and for a book on a low screen, none of this applies. */
+.has-world .lp.tr.is-room { position: fixed; inset: 65px 0 0; width: auto; min-height: 0; margin: 0; padding: 0; overflow: visible; }
+.is-room > .lp-back { position: absolute; left: 24px; top: 10px; z-index: 4; max-width: 230px; } .is-room > .lp-back { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.is-room > .lx-trail { position: absolute; left: 50%; top: 4px; z-index: 4; width: 390px; margin: 0; padding: 0; translate: -50% 0; } .has-world .lp.tr.is-room > .lx-trail { margin: 0; }
+.is-room .lx-tab { min-height: 46px; padding: 2px 6px; font-size: .95rem; } .is-room .lx-tab small { margin-top: 1px; }
+.is-room > :is(.lp-wait, .lp-err, .tr-hold) { position: absolute; z-index: 4; left: 50%; top: 42%; translate: -50% 0; margin: 0; padding: 16px 22px; border-radius: 14px; background: #FFFDF5; color: var(--night); }
+.lx-screen[data-off], .rb[data-off] { visibility: hidden; }
+
+/* another subject, another chapter */
+.sw { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 14px 16px; border-radius: 12px; background: #FFFDF5; color: var(--night); }
+.sw label { font: 600 .95rem/1.2 var(--display); }
+.sw select, .rb-bar select { min-width: 0; width: 100%; min-height: 44px; padding: 0 10px; border: 1.5px solid #B89B6A; border-radius: 9px; background: #fff; color: var(--night); font: 600 1rem/1.2 var(--display); text-overflow: ellipsis; cursor: pointer; }
+.sw select:disabled { opacity: .7; cursor: progress; } .sw select:focus-visible, .rb-bar select:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+.sw-note { grid-column: 1 / -1; margin: 0; font-weight: 600; color: #8F1D23; } .sw-note:empty { display: none; }
+.tr:not(.is-room) .sw { max-width: 46rem; margin: 0 auto 18px; }
+
+/* the projector room: the programme at the right, the screen on its wall */
+.has-world .lx-watch.is-cine { position: absolute; z-index: 3; top: 66px; right: 24px; bottom: 20px; display: flex; flex-direction: column; align-items: stretch; gap: 14px; width: 336px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #7C70A8 transparent; }
+.is-cine > * { flex: none; }
+.is-room .is-cine .vr-side { opacity: 1; } .is-room .is-cine .lx-list { max-height: none; overflow: visible; } .is-room .is-cine .lx-item { transform: none; }
+.is-cine .vr-main { order: 1; } .is-cine .lx-player { width: auto; max-width: none; margin: 0; }
+.is-cine .vr-curtain { display: none !important; }
+.is-room .is-cine .lx-screen { position: fixed; left: 0; top: 0; z-index: 2; width: 640px; height: 360px; margin: 0; border-radius: 0; box-shadow: none; transform-origin: 0 0; aspect-ratio: auto; transition: none; will-change: transform; }
+.is-cine .lx-poster { padding: 0; } .is-cine .lx-poster-play { width: 15%; min-width: 64px; }
+.vr-bar-near { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; min-height: 76px; padding: 8px max(20px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); background: #0D0F1A; color: #fff; }
+.vr-bar-near p { min-width: 0; margin: 0; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .vr-bar-near p span { margin-left: 12px; color: var(--quiet-dk); }
+.vr-bar-near .btn:first-child { justify-self: start; } .vr-bar-near .btn:last-child { justify-self: end; } .vr-bar-near .flip { rotate: 180deg; } .vr-bar-near .btn-line { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55); }
+
+/* the library: the book in the middle, its pages turned from below */
+.has-world .lp.tr.is-room.in-concepts { color: var(--night); }
+.in-concepts.is-room > .lx-trail { left: 268px; translate: none; }
+.in-concepts.is-room > .sw { position: absolute; z-index: 4; right: 24px; top: 6px; width: min(430px, 34vw); grid-template-columns: 1fr 1.35fr; gap: 8px; padding: 4px; } .in-concepts.is-room > .sw label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rb { position: fixed; left: 0; top: 0; z-index: 2; box-sizing: border-box; --m: clamp(20px, 3.2vw, 46px); padding: clamp(16px, 2.6vh, 30px) var(--m) clamp(14px, 2.4vh, 26px); color: #2B2013; transform-origin: 0 0; will-change: transform; }
+.rb-clip { width: 100%; height: 100%; overflow: hidden; }
+.rb-flow { height: 100%; column-fill: auto; max-width: none; margin: 0; padding: 0; background: none; box-shadow: none; }
+.rb-h { margin: 0 0 .7em; font: 700 clamp(1.35rem, 2.1vw, 1.85rem)/1.15 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+.rb :is(.lv-def, .lv-note, .lv-formula, .lv-example, .lv-steps li, figure, img, tr) { break-inside: avoid; } .rb :is(h3, h4, .lv-h1, .lv-h2, .lv-h3) { break-after: avoid; }
+.rb img { max-width: 100%; max-height: 46vh; width: auto; height: auto; object-fit: contain; } .rb .lv-formula { overflow-x: auto; }
+.rb [data-rv] { opacity: 1 !important; transform: none !important; clip-path: none !important; filter: none !important; }
+.rb .lv-flow { display: block; font-size: 1.05rem; line-height: 1.6; } .rb .lv-flow > * + * { margin-top: 16px; } .rb .lv-flow p { orphans: 2; widows: 2; } /* the page is turned to, not scrolled to */
+.rb-end { margin-top: 20px; break-inside: avoid; } .rb-last { display: block; height: 1px; }
+.rb-bar { position: fixed; z-index: 4; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50% 0; display: grid; grid-template-columns: auto minmax(0, 220px) auto; align-items: center; gap: 10px; padding: 6px; border-radius: 14px; background: #FFFDF5; color: var(--night); }
+.rb-bar .flip { rotate: 180deg; } .rb-n { padding: 0 10px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* close to the screen everything else steps back */
+.is-room.is-near > :is(.lp-back, .lx-trail) { visibility: hidden; }
+@media (min-aspect-ratio: 85 / 100) { .is-near .is-cine > :is(.sw, .vr-side), .is-near .is-cine .vr-text, .is-near .is-cine .vr-cap { visibility: hidden; } .is-near .lx-watch.is-cine { overflow: hidden; } }
+
+@media (max-width: 1060px) { .in-concepts.is-room > .lx-trail { display: none; } .in-concepts.is-room > .sw { width: min(520px, 60vw); } .in-videos.is-room > .lx-trail { left: 250px; translate: none; width: 320px; } .has-world .lx-watch.is-cine { width: 290px; } }
+/* a screen that stands up: the picture above, everything else in a sheet below */
+@media (max-aspect-ratio: 85 / 100) {
+  .lp.lv.tr.is-room > .lp-back { left: 12px; width: 44px; padding: 0 12px; font-size: 0; } .in-videos.is-room > .lx-trail { left: 66px; right: 12px; width: auto; } .is-room .lx-tab { min-height: 44px; font-size: .88rem; } .is-room .lx-tab-i { display: none; }
+  .has-world .lx-watch.is-cine { inset: calc(52svh - 65px) 0 0; width: auto; padding: 14px 14px 24px; background: #17132F; }
+  .is-near .lx-watch.is-cine { top: calc(56.25vw + 63px); } .vr-bar-near { top: calc(56.25vw + 64px); bottom: auto; min-height: 62px; grid-template-columns: auto auto; justify-content: space-between; gap: 10px; padding: 6px 12px; } .vr-bar-near p { display: none; } .vr-bar-near .btn { padding-inline: 14px; }
+  .in-concepts.is-room > .sw { left: 64px; right: 10px; width: auto; }
+  .rb { --m: 20px; } .rb-bar { left: 10px; right: 10px; translate: none; grid-template-columns: auto minmax(0, 1fr) auto; } .rb-bar .btn { padding-inline: 14px; }
+}
+@media (max-width: 420px) { .rb-bar .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* a phone on its side */
+@media (max-height: 540px) { .has-world:has(.tr.is-room.is-near) .topbar { visibility: hidden; } .vr-bar-near { min-height: 54px; padding-block: 4px; } }

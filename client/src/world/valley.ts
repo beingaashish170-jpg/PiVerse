@@ -8,13 +8,14 @@ import { airspace, clearOf, FORK, ONWARD, plan, SHELTER, shoot, type Plan } from
 import { AT_WINDOW, buildCounter, CLERK } from './counter';
 import { buildBirds, buildHeritage } from './heritage';
 import type { Kind, Place, RideEvent } from './journey';
-import { along, AT, buildLand, ground, ROADS, type RoadId } from './land';
+import { along, AT, CENTRE_RY, buildLand, ground, ROADS, type RoadId } from './land';
 import { faceTo, loadCast, shade, type Look, type Person } from './live/cast';
 import type { Explore } from './live/explore';
 import { walking } from './live/pad';
 import type { Vehicle } from './live/people';
 import { buildProps } from './live/props';
-import { BOOK, inside as inside_, loadPlaces, onPage, STAND } from './places';
+import { BOOK, fetchAll, inside as inside_, loadPlaces, onPage, STAND } from './places';
+import { closeUp, onLeaf, PAGE, SCREEN, spotFor } from './rooms';
 import { loadGrid, openVillage, type Village } from './live/village';
 import { buildMountain, buildPeaks, loadModel, medal, type Mountain } from './peaks';
 import { buildSummit } from './summit';
@@ -34,7 +35,9 @@ const LIGHT: Record<Mood, { top: string; low: string; glow: string; sun: string;
   morning: { top: '#6FA0E4', low: '#F4E3D4', glow: '#FFE3B8', sun: '#FFE0B4', power: 2.35, from: [0.3, 0.62, -0.86], sky: '#D6E0FB', land: '#B79E86', fill: 1.35, haze: '#E4DAD8', near: 80, far: 540 },
   dawn: { top: '#6F86CF', low: '#FBD3BD', glow: '#FFD9A6', sun: '#FFCFA3', power: 2.5, from: [0.72, 0.42, 0.5], sky: '#CBD0F6', land: '#B08F86', fill: 1.5, haze: '#EBCDCB', near: 70, far: 520 },
   golden: { top: '#7BA8E8', low: '#FCE3CC', glow: '#FFE3B0', sun: '#FFE0B5', power: 2.75, from: [-0.5, 0.7, 0.72], sky: '#D6DEFB', land: '#B99C80', fill: 1.55, haze: '#E6DCE6', near: 80, far: 540 },
-  gloom: { top: '#777B88', low: '#A9A6A6', glow: '#B5AEA8', sun: '#D6D6DC', power: 1.15, from: [0.5, 0.8, 0.4], sky: '#B9BECC', land: '#7E797A', fill: 1.75, haze: '#A5A3A5', near: 9, far: 74 },
+  // the opening: nothing but the first light; then a grey-blue mist with only the road in it
+  dark: { top: '#04050D', low: '#090C1A', glow: '#12142A', sun: '#8FA0D8', power: 0.04, from: [0.5, 0.8, 0.4], sky: '#2A3158', land: '#12121C', fill: 0.22, haze: '#070A16', near: 0.5, far: 15 },
+  gloom: { top: '#1F2539', low: '#3D4459', glow: '#4C4D5E', sun: '#B4BEE2', power: 0.75, from: [0.5, 0.8, 0.4], sky: '#8D98C4', land: '#45424F', fill: 1.35, haze: '#363D53', near: 7, far: 52 },
   library: { top: '#8FB6EC', low: '#F6E2CF', glow: '#FFE9C4', sun: '#FFDDAA', power: 2.2, from: [-0.34, 0.86, 0.42], sky: '#FFEBD0', land: '#B98A66', fill: 1.5, haze: '#E9DCD6', near: 60, far: 460 },
   night: { top: '#0B1030', low: '#39406F', glow: '#5A5C8C', sun: '#9DB2F2', power: 0.95, from: [0.4, 0.75, 0.5], sky: '#5B6BB0', land: '#2B2C4E', fill: 1.05, haze: '#2E3564', near: 60, far: 480 },
   alpine: { top: '#4F86DA', low: '#DDE8FB', glow: '#FFF6E2', sun: '#FFF0D8', power: 2.7, from: [-0.7, 0.72, 0.62], sky: '#CBDCFF', land: '#A9A3AE', fill: 1.5, haze: '#CBDCF4', near: 110, far: 600 },
@@ -94,7 +97,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   const lab = buildLab(), stars = buildStars(), mist = buildMist(PEAK.x, PEAK.y, PEAK.z);
   world.add(lab.group, stars.group, mist.mesh);
   const doors = DOORS.map((x) => {
-    const [cx, cz] = AT.centre, g = new Group(); g.position.set(cx, ground(cx, cz), cz); g.rotation.y = 0.32;
+    const [cx, cz] = AT.centre, g = new Group(); g.position.set(cx, ground(cx, cz), cz); g.rotation.y = CENTRE_RY;
     const two = [-1, 1].map((s) => { const h = new Group(), l = leaf().mesh(); if (s === 1) l.scale.x = -1; l.castShadow = false; h.add(l); h.position.set(x + s, 0.32, 2.05); g.add(h); return h; });
     world.add(g); return { two, open: 0 };
   });
@@ -110,7 +113,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   /** The driver: in his seat while the bus is out, else beside it, ready for questions. */
   const atWheel = (yes: boolean) => {
     const d = folk.driver; d.root.visible = true; if (yes === (d.pose === 'drive')) return;
-    if (yes) { bus.hull.add(d.root); d.pose = 'drive'; d.root.position.set(-0.71, 0.72, 2.72); d.root.rotation.y = 0; } else { d.pose = 'idle'; spot(d, -3.6, 17.5); d.root.rotation.y = 0.35; }
+    if (yes) { bus.hull.add(d.root); d.pose = 'drive'; d.root.position.set(-0.71, 0.72, 2.72); d.root.rotation.y = 0; } else { d.pose = 'idle'; spot(d, -3.6, 18.2); d.root.rotation.y = 0.35; }
   };
   /** The student of the sum at the tree, looking up. */
   const pupil = person('newar'); spot(pupil, BOOK.x, BOOK.z); pupil.root.visible = false;
@@ -119,11 +122,15 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   /** Everything under the open sky: not drawn while the student is inside the school. */
   const outdoors = world.children.filter((c) => c !== sun && c !== sun.target && c !== hemi && c !== sky && c !== school.group);
   let within = false; school.group.visible = false;
+  /** The rooms behind the hall are fetched when a student comes near the school, not before. If they fail the lessons still open, in the dark. */
+  let fitted = false;
+  function fitOut() { if (fitted) return; fitted = true; fetchAll(['training']).then((parts) => { if (!shut) { school.furnish(parts); wake(); } }, () => { fitted = false; }); }
   function go(isIn: boolean) { within = isIn; school.group.visible = isIn; for (const c of outdoors) c.visible = !isIn; if (mountain) mountain.group.visible = !isIn; stale = true; }
 
   /* ---------- what the current page needs ---------- */
   let now: Scene = { shot: 'home' }, mountain: Mountain | null = null, marks = '', wins = '';
   function dress(s: Scene) {
+    if (inside(s.shot) || s.shot === 'centre') fitOut();
     if (inside(s.shot)) { school.set(s); stale = true; }
     if (s.peaks) summit.hold(s.peaks);
     booth.set(s);
@@ -161,10 +168,10 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     else if (s.shot === 'fork') { stand(AT.fork[0] + (tall() ? 0.3 : 0.2), AT.fork[1] + 3.6, s.pick === undefined ? v.eye : s.pick ? { x: 0, z: -60 } : { x: -40, z: -40 }, s.pick === undefined ? 'wave' : 'idle'); folk.driver.root.visible = false; }
     else if (s.shot === 'gate') stand(1.2, -58.6, v.eye, 'wave');
     else if (s.shot === 'mountain') { g.root.position.copy(mountain!.on(Math.max(0, marks.split(',').indexOf('current')), 1)); g.pose = 'idle'; faceTo(g, v.eye); }
-    else if (s.shot === 'centre') { const d = DOORS[s.pick ?? 1]! + 1.7, c = Math.cos(0.32), n = Math.sin(0.32), [x, z] = AT.centre; g.root.position.set(x + d * c + 4.3 * n, ground(x, z) + 0.38, z - d * n + 4.3 * c); g.pose = 'wave'; faceTo(g, v.eye); }
+    else if (s.shot === 'centre') { const d = DOORS[s.pick ?? 1]! + 1.7, c = Math.cos(CENTRE_RY), n = Math.sin(CENTRE_RY), [x, z] = AT.centre; g.root.position.set(x + d * c + 4.3 * n, ground(x, z) + 0.38, z - d * n + 4.3 * c); g.pose = 'wave'; faceTo(g, v.eye); }
     else if (s.shot === 'board') { g.root.position.copy(summit.guide); g.pose = 'cheer'; faceTo(g, v.eye); }
     else if (s.shot === 'tea') stand(AT.tea[0] - 0.1, AT.tea[1] + 4.1, v.eye); else if (s.shot === 'medals') stand(AT.medals[0] + 1.6, AT.medals[1] + 3.1, v.eye); else if (s.shot === 'office') stand(AT.office[0] - 0.6, AT.office[1] + 5.3, v.eye); else if (s.shot === 'rest') stand(3.4, 1.8, v.eye, 'wave');
-    else stand(2.6, 17.2, { x: 1, z: 40 }, s.shot === 'home' ? 'wave' : 'idle');
+    else stand(2.6, 18, { x: 1, z: 40 }, s.shot === 'home' ? 'wave' : 'idle');
     if (walk) { const to = g.root.position.clone(), far = was.distanceTo(to); if (far > 0.4 && far < 20) { stroll = { to, pose: g.pose, turn: g.root.rotation.y }; g.root.position.copy(was); g.pose = 'idle'; } }
   }
   /** The bus drives on after it has let the student out. */
@@ -196,7 +203,8 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     if (v.at.y > DEEP / 2) eye.y = Math.max(eye.y, ground(eye.x, eye.z) + 1.7);
     return { eye, at: v.at, fov: v.fov, shift: v.shift, dim: 0 };
   }
-  const camGoal = (s: Scene): Cam => { if (s.shot === 'walk' && explorer) return { eye: explorer.eye, at: explorer.look, fov: tall() ? 64 : 52, shift: [0, 0], dim: 0 }; const v = viewOf(s, tall(), mountain), c = eyeOf(v); c.dim = s.dim ? 1 : 0; return c; };
+  let atBook = false;
+  const camGoal = (s: Scene): Cam => { if ((s.shot === 'videos' && s.near) || (s.shot === 'concepts' && s.book && atBook)) return { ...closeUp(s.shot === 'videos' ? 'screen' : 'page', W, Hh, DEEP), dim: 0 }; if (s.shot === 'walk' && explorer) return { eye: explorer.eye, at: explorer.look, fov: tall() ? 64 : 52, shift: [0, 0], dim: 0 }; const v = viewOf(s, tall(), mountain), c = eyeOf(v); c.dim = s.dim ? 1 : 0; return c; };
   const copy = (c: Cam): Cam => ({ eye: c.eye.clone(), at: c.at.clone(), fov: c.fov, shift: [...c.shift], dim: c.dim });
   let stale = true, first = true, placed = true;
   /** How far the light of a doorway hides the picture, and what happens behind it: the way in and out of the school. */
@@ -209,9 +217,10 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   function light(k: number) { // from the old hour to the new one
     const a = moodFrom, b = LIGHT[mood], c = (o: Color, x: string, y: string) => { o.set(x).lerp(tint.set(y), k); };
     c(U.top.value, a.top, b.top); c(U.low.value, a.low, b.low); c(U.glow.value, a.glow, b.glow); c(sun.color, a.sun, b.sun); c(hemi.color, a.sky, b.sky); c(hemi.groundColor, a.land, b.land); c(fog.color, a.haze, b.haze);
-    sun.intensity = lerp(a.power, b.power, k); hemi.intensity = lerp(a.fill, b.fill, k); fog.near = lerp(a.near, b.near, k); fog.far = lerp(a.far, b.far, k);
+    sun.intensity = lerp(a.power, b.power, k); hemi.intensity = lerp(a.fill, b.fill, k); fog.near = lerp(a.near, b.near, k); fog.far = a.far * (b.far / a.far) ** k; // mist draws back evenly to the eye, not in one leap
   }
   const tint = new Color();
+  const dawning = (k: number) => (moodFor > 5 ? smooth(0, 1, k) : easeOut(k)); // the story's hours come slowly, and from nothing
   /** Shadows are drawn once for the place the camera is going to, not on every frame. */
   function bake() {
     const [x, y, z, r] = lit, f = LIGHT[mood].from, s = sun.shadow.camera;
@@ -225,7 +234,8 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   function endTale() { tale?.story.close(); tale = null; }
   function tickTale(dt: number) {
     const q = tale!; q.t += dt; const was = stage.get().tale, { dawn, line } = q.story.tick(Math.min(q.t, BEAT.over), dt), c = storyAt(q.t, tall(), here.eye, here.at); here.fov = c.fov; here.shift = c.shift; here.dim = 0;
-    if (dawn && mood === 'gloom') { turnTo('dawn', 11); }
+    if (q.t > BEAT.wake && mood === 'dark') turnTo('gloom', 6);
+    if (dawn && mood === 'gloom') turnTo('dawn', 13);
     if (q.t > 33 && lit[3] !== 46) { lit = viewOf(now, tall(), mountain).lit; stale = true; }
     if (q.t >= BEAT.over) { endTale(); to = camGoal(now); Object.assign(here, copy(to)); stage.set({ tale: 'over' }); } else if (was !== 'over' && was?.line !== line) stage.set({ tale: { line } });
   }
@@ -239,7 +249,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   function show(s: Scene) {
     const was = now;
     dress(s); now = s;
-    if (s.tale && !tale && !reduced && stage.get().tale !== 'over') { const story = openStory(cast, places); world.add(story.group); tale = { story, t: 0 }; mood = 'gloom'; moodT = 1; light(1); lit = [46, -1, 44, 24]; stale = true; first = false; dur = 0; placed = true; place(s); tickTale(0); wake(); return; }
+    if (s.tale && !tale && !reduced && stage.get().tale !== 'over') { const story = openStory(cast, places); world.add(story.group); tale = { story, t: 0 }; mood = 'dark'; moodT = 1; light(1); lit = [46, -1, 44, 24]; stale = true; first = false; dur = 0; placed = true; place(s); tickTale(0); wake(); return; }
     if (s.tale && tale) return;
     if (tale) { endTale(); from = copy(here); to = camGoal(s); dur = s.shot === 'deck' ? 1.9 : 0; t0 = clock; placed = false; const v = viewOf(s, tall(), mountain); turnTo(v.mood, 1.4); lit = v.lit; stale = true; if (dur) { wake(); return; } }
     if (s.shot === 'walk') void setOut(); else if (explorer) comeIn();
@@ -247,6 +257,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
       if (!ride.plan || PLACE[s.shot] === ride.to || s.shot === was.shot) { if (guide && ride.hidden) guide.root.visible = false; return; } // the page ahead says what it looks like: the ride ends there
       ride = null;
     }
+    if (s.shot !== 'concepts') atBook = false;
     const v = viewOf(s, tall(), mountain), cut = first || reduced, crossing = within !== inside(s.shot); after = null; path = null;
     if (crossing && !cut) { // up to the door, through its light, and on from the other side
       const step = eyeOf(doorstep(s.pick ?? was.pick ?? 1)), near_ = !within && here.eye.distanceTo(step.eye) < 50; from = copy(here); to = near_ ? step : copy(here); if (within) to.eye.z += 1; dur = near_ ? 0.75 : 0.32; t0 = clock; veilTo = 0; placed = true;
@@ -257,9 +268,10 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     veilTo = 0;
     to = camGoal(s); from = copy(here);
     const far = from.eye.distanceTo(to.eye), same = was.shot === s.shot;
-    if (within && !cut) path = walkway(was.shot, s.shot, from.eye, to.eye);
+    const lesson = s.shot === 'videos' || s.shot === 'concepts', atDoor = lesson && here.eye.z > 0.2; // still on the way in when the page learns what is in the room: on by the door, not through the wall
+    if (within && !cut) path = walkway(atDoor ? 'hall' : was.shot, s.shot, from.eye, to.eye);
     const over = !cut && was.shot === 'deck' && s.shot === 'stop'; if (over) path = toCounter(from.eye, to.eye);
-    dur = cut ? 0 : over ? clamp(1.4 + far / 45, 2.2, 3.8) : s.shot === 'deck' && same ? (dur && here.eye.distanceTo(to.eye) > 1 && clock - t0 < dur ? dur - (clock - t0) : 0) : same ? 0.7 : within ? clamp(0.75 + far / 24, 0.9, 1.6) : clamp(0.75 + far / 95, 0.8, 2.3);
+    dur = cut ? 0 : over ? clamp(1.4 + far / 45, 2.2, 3.8) : s.shot === 'deck' && same ? (dur && here.eye.distanceTo(to.eye) > 1 && clock - t0 < dur ? dur - (clock - t0) : 0) : within && lesson && (atDoor || !same) ? (roomOf(was.shot) !== null ? 2.4 : s.shot === 'videos' ? 3.1 : 2.6) : same && lesson && from.eye.distanceTo(to.eye) > 1 ? (s.shot === 'videos' ? 2.1 : 1.4) : same ? 0.7 : within ? clamp(0.75 + far / 24, 0.9, 1.6) : clamp(0.75 + far / 95, 0.8, 2.3);
     if (!dur) Object.assign(here, copy(to));
     t0 = clock; if (v.mood !== mood) turnTo(v.mood, s.shot === 'deck' && same ? 1.7 : 0.9);
     if (v.lit.join() !== lit.join() || moodT === 0) { lit = v.lit; stale = true; }
@@ -404,11 +416,11 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     if (k === 'tree') return lab.label(n, now.angle ?? 20, o);
     if (k === 'star') { const s = stars.five[n]; return s ? o.copy(s).add(cam.position) : null; }
     if (k === 'room') return ROOMS[n] === undefined ? null : o.set(ROOMS[n]!, DEEP + 3.3, 0.5);
-    if (k === 'door') { const x = DOORS[n], [cx, cz] = AT.centre; return x === undefined ? null : o.set(cx + x * Math.cos(0.32) + 5.2 * Math.sin(0.32), ground(cx, cz) + 0.35, cz - x * Math.sin(0.32) + 5.2 * Math.cos(0.32)); } // on the steps, in front of the classroom
+    if (k === 'door') { const x = DOORS[n], [cx, cz] = AT.centre; return x === undefined ? null : o.set(cx + x * Math.cos(CENTRE_RY) + 5.2 * Math.sin(CENTRE_RY), ground(cx, cz) + 0.35, cz - x * Math.sin(CENTRE_RY) + 5.2 * Math.cos(CENTRE_RY)); } // on the steps, in front of the classroom
     if (k === 'medal') { const c = glint.children[n]; return c ? c.getWorldPosition(o) : null; }
     if (k === 'guide') return guide ? o.copy(guide.root.position).setY(guide.root.position.y + 2) : null;
     if (k === 'way') { const [x, z] = AT.fork, narrow = tall(); return o.set(x + (n ? 1 : -1) * (narrow ? 2.3 : 3.6), ground(x, z) + (n ? 3.1 : 4) + (narrow ? (n ? -0.5 : 0.7) : 0), z + 0.2); }
-    const at: Record<string, [number, number, number]> = { bus: [-3.4, 3.7, 14.4], tea: [AT.tea[0] + 1, 2.72, AT.tea[1] + 3.5], medals: [AT.medals[0] - 1.05, 3.66, AT.medals[1] + 3.65], office: [AT.office[0] + 0.45, 2.98, AT.office[1] + 4], board: [1.5, 2.25, 1.6], exit: [17.4, tall() ? 1.1 : 2.9, tall() ? 9.6 : 7.6] };
+    const at: Record<string, [number, number, number]> = { bus: [-3.4, 3.7, 14.4], tea: [AT.tea[0] + 1, 2.72, AT.tea[1] + 3.5], medals: [AT.medals[0] - 1.05, 3.66, AT.medals[1] + 3.65], office: [AT.office[0] + 0.45, 2.98, AT.office[1] + 4], board: [1.5, 2.25, 1.6], exit: tall() ? [15, 1.2, 12.6] : [25.4, 2.6, 11.5] };
     const a = at[k!]; return a ? o.set(a[0], a[1] + ground(a[0], a[2]) * 0.2, a[2]) : null;
   }
   /** The signs of the page, with their sizes: measured once for each screen size, as reading a size on every frame would stall it. */
@@ -419,16 +431,28 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     const p = now.at ?? 0, near_ = now.shot === 'deck' && p > 0.66 && p < 1.3 && !ride && !tale; if (near_ === el.hasAttribute('data-off')) el.toggleAttribute('data-off', !near_); if (!near_) return;
     let z = sizes.get(el); if (!z || z.on !== W) { z = { w: el.offsetWidth, h: el.offsetHeight, on: W }; if (z.w) sizes.set(el, z); }
     const left = z.w > z.h ? -BOOK.w : 0;
-    for (let i = 0; i < 4; i++) { const q = onPage(i % 2 ? BOOK.w : left, i < 2 ? BOOK.h / 2 : -BOOK.h / 2, 0.05, p3).project(cam), c = corner[i]!; if (q.z > 1) { el.toggleAttribute('data-off', true); return; } c.x = ((q.x + 1) / 2) * W; c.y = ((1 - q.y) / 2) * Hh; }
+    lay(el, z.w, z.h, (i) => onPage(i % 2 ? BOOK.w : left, i < 2 ? BOOK.h / 2 : -BOOK.h / 2, 0.05, p3));
+  }
+  /** The player on the screen, or the text on the open book. Their size on the page is the one they have from close by, so there they are sharp. */
+  function inRoom(kind: 'screen' | 'page', el: HTMLElement) {
+    const on = within && !ride && (kind === 'screen' ? now.shot === 'videos' && here.eye.z < 0 && Math.abs(here.eye.x - SCREEN.x) < 3 : now.shot === 'concepts' && school.ready);
+    if (on === el.hasAttribute('data-off')) el.toggleAttribute('data-off', !on); if (!on) return;
+    const s = spotFor(kind, W, Hh), w = Math.round(s.w), h = Math.round(s.h); if (el.style.width !== `${w}px` || el.style.height !== `${h}px`) { el.style.width = `${w}px`; el.style.height = `${h}px`; }
+    lay(el, w, h, (i) => { const r = i % 2 ? 1 : -1, t = i < 2 ? 1 : -1; if (kind === 'screen') p3.set(SCREEN.x + (r * SCREEN.w) / 2, SCREEN.y + (t * SCREEN.h) / 2, SCREEN.z + 0.03); else onLeaf(r > 0 ? PAGE.w : tall() ? 0 : -PAGE.w, (t * PAGE.h) / 2, 0.002, p3); p3.y += DEEP; return p3; });
+  }
+  /** An element, w by h, brought to four points of the world: top left, top right, and the two below. */
+  function lay(el: HTMLElement, w: number, h_: number, at: (i: number) => Vector3) {
+    for (let i = 0; i < 4; i++) { const q = at(i).project(cam), c = corner[i]!; if (q.z > 1) { el.toggleAttribute('data-off', true); return; } c.x = ((q.x + 1) / 2) * W; c.y = ((1 - q.y) / 2) * Hh; }
     const [a, b, d, c] = corner as [typeof corner[0], typeof corner[0], typeof corner[0], typeof corner[0]], x1 = b.x - c.x, x2 = d.x - c.x, x3 = a.x - b.x + c.x - d.x, y1 = b.y - c.y, y2 = d.y - c.y, y3 = a.y - b.y + c.y - d.y, det = x1 * y2 - x2 * y1, g = (x3 * y2 - x2 * y3) / det, h = (x1 * y3 - x3 * y1) / det;
     if (!Number.isFinite(g + h)) return;
-    el.style.transform = `matrix3d(${[(b.x - a.x + g * b.x) / z.w, (b.y - a.y + g * b.y) / z.w, 0, g / z.w, (d.x - a.x + h * d.x) / z.h, (d.y - a.y + h * d.y) / z.h, 0, h / z.h, 0, 0, 1, 0, a.x, a.y, 0, 1].map((n) => n.toFixed(7)).join()})`;
+    el.style.transform = `matrix3d(${[(b.x - a.x + g * b.x) / w, (b.y - a.y + g * b.y) / w, 0, g / w, (d.x - a.x + h * d.x) / h_, (d.y - a.y + h * d.y) / h_, 0, h / h_, 0, 0, 1, 0, a.x, a.y, 0, 1].map((n) => n.toFixed(7)).join()})`;
   }
   function pin() {
     placed_.length = 0;
     for (const [id, set] of anchors) {
       if (!set.size) continue;
       if (id === 'book') { set.forEach(onBook); continue; }
+      if (id === 'screen' || id === 'page') { set.forEach((el) => inRoom(id, el)); continue; }
       const p = point(id, p3); if (!p) continue;
       p.project(cam); const off = p.z > 1 || p.z < -1, px = ((p.x + 1) / 2) * W, y = ((1 - p.y) / 2) * Hh;
       for (const el of set) {
@@ -460,7 +484,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     // quiet moments run at half the rate: nobody sees it, and a phone stays cool
     if (!moving && gap < 30) { raf = requestAnimationFrame(frame); return; }
     const last0 = last, dt = Math.min(0.05, last ? gap / 1000 : 0.016); last = ms; clock += dt; restless = Math.max(0, restless - dt);
-    if (moodT < 1) { moodT = Math.min(1, reduced ? 1 : moodT + dt / moodFor); light(easeOut(moodT)); }
+    if (moodT < 1) { moodT = Math.min(1, reduced ? 1 : moodT + dt / moodFor); light(dawning(moodT)); }
     if (tale) tickTale(last0 ? Math.min(0.25, gap / 1000) : dt);
     else if (ride) tickRide(last0 ? Math.min(0.25, gap / 1000) : dt); // on a slow device the ride drops frames, it doesn't get longer
     else if (dur) {
@@ -476,7 +500,9 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     if (explorer) onFoot(explorer, dt);
     if (!ride) tickLife(Math.min(0.1, dt));
     doors.forEach((d, i) => { const goal = (now.shot === 'centre' || inside(now.shot)) && now.pick === i ? 1 : 0; if (Math.abs(goal - d.open) > 0.004) { d.open = reduced ? goal : d.open + (goal - d.open) * (1 - Math.exp(-dt * 6)); restless = Math.max(restless, 0.1); } d.two[0]!.rotation.y = -d.open * 1.9; d.two[1]!.rotation.y = d.open * 1.9; });
-    if (within && school.tick(dt, now, reduced)) { restless = Math.max(restless, 0.1); if (roomOf(now.shot) === null) stale = true; }
+    if (within && school.tick(dt, now, reduced, here.eye, clock)) {
+      if (now.shot === 'concepts' && school.near !== atBook && (atBook || clock - t0 > dur * 0.85)) { atBook = school.near; show(now); } // the camera waits in the room while a book is fetched, and comes to it as it lands
+ restless = Math.max(restless, 0.1); if (roomOf(now.shot) === null) stale = true; }
     if (now.shot === 'medals') glint.children.forEach((m, i) => { // the one looked at leans out of its niche and turns once
       const goal = now.pick === i ? 1 : 0, k = (m.userData.out as number | undefined) ?? 0;
       if (Math.abs(goal - k) > 0.004) { const o = reduced ? goal : k + (goal - k) * (1 - Math.exp(-dt * 5)); m.userData.out = o; m.position.z = -1.86 + o * 0.75; m.scale.setScalar(1 + o * 0.5); m.rotation.y = goal ? (1 - o) * Math.PI * 2 : 0; restless = Math.max(restless, 0.1); }
@@ -495,7 +521,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     // too slow on this device: draw fewer pixels, then stop the small movements, then hand over to the drawn pages
     if (gap < 400) { slow = lerp(slow, Math.min(gap, slow * 2 + 10), 0.08); /* one hitch, as when something is fetched, says little */ if (++count > 40 && slow > (moving ? 30 : 52)) { count = 0; if (dpr > 0.9) { dpr = Math.max(0.85, dpr * 0.78); size(); draw(); /* a new size empties the canvas: fill it in the same frame */ } else if (!calm) calm = true; else if (slow > 140 && !ride && worldPref() !== '3d') { markSlow(); giveUp(); return; } } }
     clean = false;
-    if (moving || now.shot === 'walk' || (!reduced && !calm && ALIVE.has(now.shot) && !now.dim)) raf = requestAnimationFrame(frame); else last = 0;
+    if (moving || now.shot === 'walk' || (!reduced && !calm && ALIVE.has(now.shot) && !now.dim && !now.near)) raf = requestAnimationFrame(frame); else last = 0;
   }
   const atCounter = (dt: number) => { if ((now.shot === 'stop' || tale || ride?.from === 'stop') && booth.tick(dt, cam, reduced, tall())) restless = Math.max(restless, 0.1); };
   /** The sum at the tree, the stars and the mist, each only where the deck shows it. */
@@ -527,7 +553,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   follow(); if (!tale) { moodT = 1; light(1); if (dur) dur = 0; Object.assign(here, copy(to)); } place(now); placed = true; draw();
   const off = stage.on(follow);
   /** For looking at a journey frame by frame (e2e/filmstrip.mjs): stops the clock, moves it on by `s` seconds, draws once. */
-  const step = (s: number) => { held = true; for (let i = 0; i < Math.round(s * 30); i++) { clock += 1 / 30; if (moodT < 1) { moodT = Math.min(1, moodT + 1 / 30 / moodFor); light(easeOut(moodT)); } if (tale) tickTale(1 / 30); else if (ride) tickRide(1 / 30); else { if (explorer) { dur = 0; onFoot(explorer, 1 / 30); } tickLife(1 / 30); } sights(1 / 30); atCounter(1 / 30); if (!ride) tickLife(1 / 30); guide?.tick(1 / 30, false); tickVillage(1 / 30, false); } wind.value = clock; birds.fly(clock); draw(); return ride ? ride.t : null; };
+  const step = (s: number) => { held = true; for (let i = 0; i < Math.round(s * 30); i++) { clock += 1 / 30; if (moodT < 1) { moodT = Math.min(1, moodT + 1 / 30 / moodFor); light(dawning(moodT)); } if (tale) tickTale(1 / 30); else if (ride) tickRide(1 / 30); else { if (explorer) { dur = 0; onFoot(explorer, 1 / 30); } tickLife(1 / 30); } sights(1 / 30); atCounter(1 / 30); if (!ride) tickLife(1 / 30); guide?.tick(1 / 30, false); tickVillage(1 / 30, false); } wind.value = clock; birds.fly(clock); draw(); return ride ? ride.t : null; };
 
   if (import.meta.env.DEV || localStorage.getItem('piverse:world') === '3d') Object.assign(window, { __world: { info: gl.info, here, cam, get dpr() { return dpr; }, get slow() { return slow; }, clean, M, bus: bus.root, step, settle() { dur = 0; ride = null; Object.assign(here, copy(to)); place(now); }, go: startRide, get ride() { return ride; }, get tale() { return tale; }, get village() { return village; }, get explorer() { return explorer; } } });
 

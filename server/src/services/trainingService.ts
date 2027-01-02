@@ -372,7 +372,7 @@ export function createTrainingService(deps: { pool: Pool }) {
       const next = at.after.find((c) => ready.has(c.id));
       return {
         ...summary(at.chapter, at.has, at.description, at.anyOrder, at.rows, at.seen, prepared.get(chapterId)), anyOrder: at.anyOrder,
-        subject: { id: at.subject.id, name: at.subject.name, nameNe: at.subject.name_ne }, grade: { level: at.grade.level, name: at.grade.name },
+        subject: { id: at.subject.id, name: at.subject.name, nameNe: at.subject.name_ne, appKey: at.subject.app_key }, grade: { level: at.grade.level, name: at.grade.name },
         next: next ? { id: next.id, code: next.code, title: next.title } : null,
         // the subject's mountain, when it is one this student climbs
         mountain: me && me.grade === at.grade.level && at.subject.app_key && me.subjects.includes(at.subject.app_key) ? at.subject.app_key : null,

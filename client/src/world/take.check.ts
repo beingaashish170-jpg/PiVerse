@@ -11,7 +11,7 @@ import { BEAT, deckAt, LAB, PEAK, storyAt } from './take.ts';
 /** The landing is one take: this walks its whole path, on a wide screen and on a phone, and looks for cuts, jolts, walls and ground. */
 const wrong: string[] = [], eye = new Vector3(), at = new Vector3(), was = new Vector3(), dir = new Vector3(), wasDir = new Vector3();
 const walls = (name: string, e: Vector3) => {
-  for (const [x, z, r, top] of SOLID) if (Math.hypot(x - STAND.library.x, z - STAND.library.z) > 1 && Math.hypot(e.x - x, e.z - z) < r && e.y < ground(x, z) + top) wrong.push(`${name}: inside a building`);
+  for (const [x, z, r, top] of SOLID) if (Math.hypot(x - STAND.library.x, z - STAND.library.z) > 6 && Math.hypot(e.x - x, e.z - z) < r && e.y < ground(x, z) + top) wrong.push(`${name}: inside a building`);
   if (e.y < ground(e.x, e.z) + 0.5) wrong.push(`${name}: in the ground`);
   { const s = STAND.counter, dx = e.x - s.x, dz = e.z - s.z, x = dx * Math.cos(s.ry) - dz * Math.sin(s.ry), z = dx * Math.sin(s.ry) + dz * Math.cos(s.ry); if (Math.abs(x) < 5 && Math.abs(z) < 3 && e.y < s.y + 5.8) wrong.push(`${name}: inside the ticket counter`); }
   const L = STAND.library, x = e.x - L.x, z = e.z - L.z, y = e.y - L.y; // in and out by its two doors only

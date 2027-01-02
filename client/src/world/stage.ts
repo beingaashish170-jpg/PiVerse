@@ -41,6 +41,11 @@ export type Scene = {
   choose?: GuideId | '';
   /** ticket counter: the ticket the clerk hands over */
   ticket?: Pass;
+  /** in the projector room: close to the screen, or back among the seats */
+  near?: boolean;
+  /** in the library: the subject whose book is out, and where it is open: [the chapter's order, spread] */
+  book?: { id: string; name: string; ne: string; cloth: string };
+  page?: [number, number];
   /** the lights go down while a video plays */
   dim?: boolean;
 };

@@ -42,7 +42,7 @@ export function bend(r: Road, s: number) {
 
 export type Drive = { time: number; /** metres done, and metres a second, after t seconds */ done: (t: number) => number; speed: (t: number) => number; /** when `u` of the way is done */ when: (u: number) => number };
 /** Limits of the drive: top speed, pull, brakes and how hard it takes a bend. The second trip on a road is fast forward. */
-const FEEL = { top: 21, pull: 5.2, brake: 5.4, grip: 13, ease: 0.7, most: 14 }, FAST = { top: 40, pull: 17, brake: 17, grip: 60, ease: 0.45, most: 6 };
+const FEEL = { top: 21, pull: 5.2, brake: 5.4, grip: 13, ease: 0.7, most: 14 }, FAST = { top: 40, pull: 17, brake: 17, grip: 60, ease: 0.45, most: 7.4 };
 export function drive(r: Road, start: number, end: number, quick: boolean): Drive {
   const { top, pull, brake, grip, ease, most } = quick ? FAST : FEEL, len = end - start, n = Math.max(8, Math.ceil(len / 0.5)), ds = len / n, v = new Float32Array(n + 1), clock = new Float32Array(n + 1);
   for (let i = 0; i <= n; i++) v[i] = Math.min(top, Math.sqrt(grip / Math.max(1e-4, Math.abs(bend(r, start + i * ds)))));
@@ -69,7 +69,7 @@ export function springs() {
     /** `push`: metres a second gained each second; `side`: the pull of the bend, plus to the bus's right; `s`: where it is, for the bumps. */
     tick(dt: number, speed: number, push: number, side: number, s: number) {
       const a = rough(s + NOSE), b = rough(s + NOSE - WHEELBASE), k = Math.min(1, speed / 5), hum = Math.sin(s * 9) * 0.002 * k + (speed < 0.3 ? 0.0015 : 0);
-      const goal = { heave: ((a + b) / 2) * k + hum, pitch: clamp(-push * 0.0055, -0.035, 0.035) + ((b - a) / WHEELBASE) * k, roll: clamp(side * 0.0052, -0.062, 0.062) };
+      const goal = { heave: ((a + b) / 2) * k + hum, pitch: clamp(-push * 0.0055, -0.035, 0.035) + ((b - a) / WHEELBASE) * k, roll: clamp(side * 0.0052, -0.054, 0.054) };
       for (let left = Math.min(dt, 0.25); left > 0; left -= 1 / 120) {
         const h = Math.min(left, 1 / 120);
         for (const [c, w, z] of [['heave', 11, 0.42], ['pitch', 8.2, 0.34], ['roll', 7.2, 0.38]] as const) { v[c] += ((goal[c] - now[c]) * w * w - 2 * z * w * v[c]) * h; now[c] += v[c] * h; }

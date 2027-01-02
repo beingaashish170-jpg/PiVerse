@@ -1,6 +1,6 @@
 import { Group, InstancedMesh, Matrix4, Quaternion, BufferAttribute, BufferGeometry, Euler, Vector3 } from 'three';
 import { board, C, lerp, M, Mold, reseed, ring, rnd } from './kit.ts';
-import { along, AT, BRIDGE, ground, reach, ROADS, SIGHTS, type RoadId } from './land.ts';
+import { along, AT, BRIDGE, ground, reach, ROADS, SIGHTS, type RoadId, CITY_S, KIRANA_S, nearRoad, PARK } from './land.ts';
 import { door, flags, house, stupa, struts, tiles, win } from './town.ts';
 
 /**
@@ -215,30 +215,29 @@ export function buildHeritage(clear: (x: number, y: number, z: number, s: number
   });
 
   quarter((put) => { // the old town and its gate, in the west
-    const s = reach(ROADS.ring, -22.2, 7), g = beside('ring', s, 0.001);
+    const s = CITY_S, g = beside('ring', s, 0.001);
     put(g.x, g.y - 0.1, g.z, g.along, cityGate);
-    for (const [d, off, o] of [[7.2, 21, { floors: 3, w: 5.2, d: 4.4, wall: C.brickLt, door: C.lali }]] as const) { const b = beside('training', s + d, off); put(b.x, ground(b.x, b.z), b.z, b.ry, (k, lit) => { house(k, lit, o); }); }
-    const k = beside('ring', reach(ROADS.ring, 33, 5.5), 9.5); put(k.x, ground(k.x, k.z), k.z, k.ry, kirana);
-    const t = beside('ring', s - 9, 8.4); put(t.x, ground(t.x, t.z), t.z, t.along + 0.15, tempo);
+    const k = beside('ring', KIRANA_S, 8.5); put(k.x, ground(k.x, k.z), k.z, k.ry, kirana);
+    const t = beside('ring', s - 12, 8.4); put(t.x, ground(t.x, t.z), t.z, t.along + 0.15, tempo);
   });
 
   // Every road has its own character, so a student knows where they are going by what goes by. `off`: metres from the middle, + is left
   type Thing = (m: Mold, lit: Mold, soft: Mold) => void;
   const along_ = (road: RoadId, things: [at: number, off: number, what: Thing, turn?: number][]) => quarter((put) => {
-    for (const [at, off, what, turn = 0] of things) { const b = beside(road, ROADS[road].len * at, off), y = ground(b.x, b.z); if (clear(b.x, y, b.z, 0.7)) put(b.x, y, b.z, b.ry + turn, what); }
+    for (const [at, off, what, turn = 0] of things) { const b = beside(road, ROADS[road].len * at, off), y = ground(b.x, b.z); if (clear(b.x, y, b.z, 0.7) && nearRoad(b.x, b.z).d > 4.4) put(b.x, y, b.z, b.ry + turn, what); }
   });
   const lamp: Thing = (m, lit) => batti(m, lit);
   // to school: children with their bags, a resting house, lamps, a milestone
-  along_('training', [[0.42, 5.4, roadSign(true)], [0.5, -5.6, milestone], [0.56, 6.8, pati], [0.62, -5.2, lamp], [0.74, -6.4, stack], [0.8, 5.2, lamp], [0.86, -5.6, milestone]]);
+  along_('training', [[0.46, -5.4, roadSign(true)], [0.5, -5.4, lamp], [0.6, 6.8, pati], [0.68, 5.4, milestone], [0.76, 5.2, lamp]]);
   // to the mountain: carved stones, white chortens, porters with their loads
-  along_('trek', [[0.55, 5.8, mani], [0.62, -5.4, chorten], [0.72, 6, chorten], [0.78, -5.8, mani], [0.88, -5.4, chorten]]);
+  along_('trek', [[0.56, 5.8, mani], [0.7, 5.6, chorten], [0.74, -5.6, lamp], [0.9, -8, chorten]]);
   // to the Hall of Achievers: past the stupa's prayer wheels, fruit sellers and terraces of rice
-  along_('board', [[0.36, -6, stall], [0.47, -6, wheels], [0.53, -5.2, lamp], [0.59, 6, wheels], [0.66, -5.6, roadSign(false)], [0.72, 6.2, stack], [0.75, 8.4, stack], [0.8, -5.6, chorten], [0.87, 5.6, lamp]]);
-  along_('ring', [[0.33, 6.6, stall], [0.44, -5.4, lamp], [0.55, 5.6, milestone]]);
+  along_('board', [[0.38, -6, stall], [0.49, -6, wheels], [0.53, -5.2, lamp], [0.62, -5.6, roadSign(false)], [0.66, 6.2, stack], [0.69, 7.6, stack], [0.73, -5.6, chorten], [0.84, -5.4, lamp]]);
+  along_('ring', [[0.36, 6.6, stall], [0.47, -5, lamp], [0.64, 5.4, milestone], [0.72, -5, lamp], [0.94, 5.2, lamp]]);
   along_('arrive', [[0.12, 5.6, chorten], [0.2, -5.6, milestone], [0.27, 6.2, stack], [0.9, -6.4, stall]]);
 
   quarter((put, m) => { // the garden inside the bus park: somewhere to wait
-    const [x, z] = [3.4, 22.4], y = ground(x, z);
+    const { x, z } = PARK, y = ground(x, z);
     m.post(2.7, 2.7, 0.3, C.stoneLt, x, y - 0.1, z, 14); m.post(2.4, 2.4, 0.2, C.grassDk, x, y + 0.12, z, 14); put(x, y + 0.15, z, 0, chorten);
     for (let i = 0; i < 20; i++) m.ball(0.2, i % 3 ? C.glow : '#F07B2E', x + Math.cos(i * 0.314) * 2, y + 0.4, z + Math.sin(i * 0.314) * 2, 0.8);
     for (const [dx, dz, ry] of [[-5.4, -0.4, 1.35], [5.6, 0.2, -1.35]] as const) put(x + dx, y, z + dz, ry, (k) => { k.box(2.2, 0.12, 0.55, C.woodLt, 0, 0.5, 0); k.box(2.2, 0.45, 0.1, C.woodLt, 0, 0.72, -0.26); for (const s of [-0.85, 0.85]) k.box(0.12, 0.5, 0.45, C.woodDk, s, 0, 0); });

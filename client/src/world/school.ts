@@ -1,5 +1,6 @@
 import { CanvasTexture, CatmullRomCurve3, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { board, C, drop, lerp, M, Mold, reseed, rnd } from './kit.ts';
+import { buildRooms, ROOMS } from './rooms.ts';
 import type { Scene, Shot } from './stage';
 
 /**
@@ -8,8 +9,8 @@ import type { Scene, Shot } from './stage';
  * under the valley (`DEEP`), and the valley is not drawn while someone is in here.
  */
 export const DEEP = -200;
-/** The middle of each doorway, and of the room behind it: videos, concepts, techniques. */
-export const ROOMS = [-7, 0, 7] as const;
+/** The middle of each doorway, and of the room behind it: videos, concepts, techniques. The third is kept shut, with nothing behind it. */
+export { ROOMS };
 const CLASS = -24, WALL = 5.6;
 export type RoomMark = 'done' | 'open' | 'shut' | 'soon';
 
@@ -23,7 +24,7 @@ export function walkway(a: Shot, b: Shot, from: Vector3, to: Vector3) {
   const p = [from.clone()], ra = roomOf(a), rb = roomOf(b), y = DEEP + 2.2;
   if (ra !== null) p.push(new Vector3(ROOMS[ra], y, 2));
   if (IN[a] === -2 && IN[b] !== -2) p.push(new Vector3(-12, y + 0.6, 9.5)); else if (IN[b] === -2 && IN[a] !== -2) p.push(new Vector3(-12, y + 0.6, 9.5));
-  if (rb !== null) p.push(new Vector3(ROOMS[rb], y, 2));
+  if (rb !== null) { if (from.z > 7) p.push(new Vector3(ROOMS[rb], y, 6)); p.push(new Vector3(ROOMS[rb], y, 2)); } // straight at the door, not along the wall
   p.push(to.clone());
   return p.length > 2 ? new CatmullRomCurve3(p, false, 'centripetal') : null;
 }
@@ -109,48 +110,6 @@ function hall(m: Mold, lit: Mold, add: (o: Mesh, x: number, y: number, z: number
   lamp(m, lit, -3.5, 3.4, 4.1, C.gold); lamp(m, lit, 3.5, 3.4, 4.1, C.gold);
 }
 
-/** The three rooms: each 6.7 wide, 8 deep, its own colours, its own work going on in it. */
-function rooms(m: Mold, lit: Mold, add: (o: Mesh, x: number, y: number, z: number) => void) {
-  const shell = (x: number, floor: string, back: string, side: string, skirt: string) => {
-    m.box(7, 0.2, 8.2, floor, x, -0.2, -4.2); m.box(7, WALL, 0.3, back, x, 0, -8.2); m.box(7, 0.9, 0.36, skirt, x, 0, -8.18);
-    for (const s of [-1, 1]) { m.box(0.16, WALL, 8, side, x + s * 3.42, 0, -4.2); m.box(0.2, 0.9, 8, skirt, x + s * 3.4, 0, -4.2); }
-    m.box(7, 0.3, 0.3, C.woodDk, x, WALL - 0.3, -7.9);
-  };
-  // the little cinema
-  let x: number = ROOMS[0]; shell(x, '#3A2430', '#251E46', '#2E2553', '#1B1636');
-  lit.box(4.9, 2.76, 0.05, '#2C3768', x, 1.34, -7.86); m.box(5.2, 3.06, 0.08, '#0D0F1A', x, 1.19, -7.94);
-  for (const [a, h, w, c] of [[-1.3, 1.1, 2, '#3D4A86'], [0.7, 1.5, 2.4, '#34407A'], [1.9, 0.9, 1.6, '#465494']] as const) lit.add(coneFlat, c, x + a * 0.8, 1.38 + h / 2, -7.82, w * 0.62, h, 0.01);
-  lit.orb(0.3, '#8A6A3A', x - 0.9, 3.3, -7.8, 1, 0.1);
-  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) m.post(0.14, 0.17, 4, i % 2 ? '#A41E28' : '#C22B33', x + s * (2.66 + i * 0.13), 0.75, -7.6 + (i % 2) * 0.1, 7);
-  for (let i = 0; i < 19; i++) m.post(0.19, 0.12, 0.62 + (i % 2) * 0.1, i % 2 ? '#A41E28' : '#C22B33', x - 3.2 + i * 0.355, 4.1 - (i % 2) * 0.1, -7.55, 7); m.box(6.8, 0.16, 0.3, C.gold, x, 4.7, -7.6);
-  m.box(6.6, 0.5, 1.1, '#4A2C22', x, 0, -7.3); for (let i = 0; i < 9; i++) lit.orb(0.07, '#FFD98A', x - 2.8 + i * 0.7, 0.42, -6.72);
-  for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) { const a = x - 2.25 + i * 1.5, z = -5.3 + r * 1.6; m.box(1.1, 0.16, 0.7, '#C22B33', a, 0.42, z); m.box(1.1, 0.75, 0.14, '#A41E28', a, 0.5, z + 0.36); m.box(1.24, 0.42, 0.6, '#2A1A1A', a, 0, z); }
-  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { m.box(0.05, 1.5, 1.05, C.gold, x + s * 3.32, 1.7, -5.6 + i * 2.2); m.box(0.06, 1.36, 0.92, [C.peach, '#8DB9F0', '#7FB069', C.glow][(s + 1) + i]!, x + s * 3.3, 1.77, -5.6 + i * 2.2); lit.orb(0.12, '#FFD98A', x + s * 3.2, 3.5, -5.6 + i * 2.2); }
-  // the library
-  x = ROOMS[1]; shell(x, '#9A6A45', '#F0DDB6', '#E6CC9C', '#8A5A3C');
-  shelves(m, x - 2.25, -7.7, 2.1, 5); shelves(m, x + 2.25, -7.7, 2.1, 5); window_(m, lit, x, 1.7, -8, 1.7, 2.2);
-  shelves(m, x - 2.95, -4.9, 4, 5, Math.PI / 2); shelves(m, x + 2.95, -4.9, 4, 5, -Math.PI / 2);
-  m.box(3.6, 0.03, 3, '#A92730', x, 0, -4.9); m.box(3.2, 0.035, 2.6, '#E2C07A', x, 0, -4.9); m.box(2.9, 0.04, 2.3, '#A92730', x, 0, -4.9);
-  m.box(2.5, 0.1, 1.1, C.woodLt, x, 0.86, -5); for (const s of [-1, 1]) for (const z of [-0.4, 0.4]) m.box(0.11, 0.86, 0.11, C.woodDk, x + s * 1.1, 0, -5 + z);
-  for (const s of [-1, 1]) m.box(0.44, 0.03, 0.56, C.white, x + s * 0.22, 0.97, -4.95, 0, 0, s * 0.12); for (let i = 0; i < 3; i++) m.box(0.5, 0.1, 0.36, SPINES[i + 1]!, x - 0.85, 0.96 + i * 0.1, -5.1, i * 0.2);
-  m.post(0.16, 0.16, 0.05, C.gold, x + 0.85, 0.96, -5.2); m.post(0.025, 0.025, 0.55, C.gold, x + 0.85, 0.96, -5.2, 5); m.post(0.13, 0.26, 0.24, '#2B7A4B', x + 0.85, 1.42, -5.2, 10); lit.orb(0.1, '#FFE7B0', x + 0.85, 1.42, -5.2);
-  for (const s of [-0.22, 0.22]) m.bar([x + 1.75 + s, 0, -6.3], [x + 1.75 + s, 4, -7.3], 0.05, C.woodLt); for (let i = 1; i < 8; i++) m.bar([x + 1.53, i * 0.5, -6.3 - i * 0.125], [x + 1.97, i * 0.5, -6.3 - i * 0.125], 0.035, C.woodLt);
-  lamp(m, lit, x, -4.2, 3.7, '#2B7A4B');
-  // the workshop
-  x = ROOMS[2]; shell(x, '#8F8A92', '#DCC79C', '#D2B985', '#6E7D5E');
-  m.box(4.6, 2.7, 0.1, C.woodDk, x, 1.45, -7.98); add(chalk(4.3, 2.4, (g, px) => {
-    const line = (...p: number[]) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i]! * px, p[i + 1]! * px); g.stroke(); };
-    line(0.4, 2, 1.9, 2, 1.9, 0.6, 0.4, 2); line(1.72, 2, 1.72, 1.82, 1.9, 1.82); g.font = `600 ${px * 0.24}px 'Space Grotesk Variable'`; g.fillText('a', 1.05 * px, 2.27 * px); g.fillText('b', 2 * px, 1.4 * px); g.fillText('c', 0.92 * px, 1.25 * px);
-    g.fillText('a² + b² = c²', 2.4 * px, 0.85 * px); g.strokeStyle = '#FFB534'; line(2.4, 1.02, 3.82, 1.02); g.strokeStyle = '#F3EFE2'; for (let i = 0; i < 3; i++) { g.strokeRect(2.42 * px, (1.27 + i * 0.32) * px, 0.18 * px, 0.18 * px); line(2.76, 1.37 + i * 0.32, 3.7 - i * 0.2, 1.37 + i * 0.32); } g.strokeStyle = '#8FE0B0'; line(2.45, 1.36, 2.5, 1.42, 2.62, 1.24);
-  }), x, 2.8, -7.91);
-  for (const s of [-1, 1]) { m.box(0.05, 2, 3.4, '#B98B58', x + s * 3.32, 1.7, -5.4); for (let i = 0; i < 4; i++) { const z = -6.7 + i * 0.85; m.box(0.05, 1.3, 0.14, [C.glow, C.white, '#C22B33', C.woodDk][i]!, x + s * 3.27, 2, z); m.box(0.06, 0.24, 0.4, [C.slate, C.gold, C.slate, C.gold][i]!, x + s * 3.26, 3.1 - (i % 2) * 0.9, z); } }
-  m.box(5, 0.16, 1.2, C.woodLt, x, 0.95, -6); for (const s of [-1, 1]) { m.box(0.3, 0.95, 1, C.wood, x + s * 2.2, 0, -6); } m.box(4.4, 0.08, 0.9, C.wood, x, 0.3, -6);
-  m.box(0.55, 0.55, 0.55, '#4C78C9', x - 1.7, 1.11, -6, 0.5); m.cone(0.4, 0.75, C.lali, x - 0.75, 1.11, -6.1, 4, 0.4); m.orb(0.3, C.glow, x + 0.05, 1.41, -5.9); m.post(0.24, 0.24, 0.62, '#2B7A4B', x + 0.85, 1.11, -6.1, 14);
-  m.box(1, 0.05, 0.7, C.white, x + 1.8, 1.11, -5.9, 0.2); m.box(0.9, 0.04, 0.09, C.glow, x + 1.75, 1.17, -5.75, 0.5); m.bar([x + 2, 1.18, -6.1], [x + 1.6, 1.18, -5.9], 0.025, C.lali);
-  m.box(1.5, 0.1, 0.08, C.wood, x - 1.7, 0.42, -5.2); for (const a of [-1.8, 0, 1.8]) { m.post(0.3, 0.3, 0.1, C.woodLt, x + a, 0.62, -4.6, 10); for (let k = 0; k < 3; k++) m.bar([x + a, 0.62, -4.6], [x + a + Math.cos(k * 2.1) * 0.3, 0, -4.6 + Math.sin(k * 2.1) * 0.3], 0.04, C.woodDk); }
-  lamp(m, lit, x - 1.5, -5.6, 3.9, '#C0702C'); lamp(m, lit, x + 1.5, -5.6, 3.9, '#C0702C');
-}
-
 const coneFlat = (() => { const t = new Mold(0); t.add(new PlaneGeometry(1, 1), '#fff', 0, 0, 0); const g = t.geometry(), p = g.attributes.position!; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setX(i, 0); return g; })(); // a flat triangle, for hills on paper and on the screen
 
 /** One leaf of a door in here, hinged at its left edge. */
@@ -164,12 +123,15 @@ export function buildSchool() {
   const group = new Group(), m = new Mold(0.04), lit = new Mold(0); group.position.y = DEEP;
   const add = (o: Mesh, x: number, y: number, z: number) => { o.position.set(x, y, z); group.add(o); };
   reseed(31);
-  classroom(m, lit, add); hall(m, lit, add); rooms(m, lit, add);
+  classroom(m, lit, add); hall(m, lit, add);
   const solid = m.mesh(), glow = lit.mesh(M.lit); group.add(solid, glow);
   // the boards of the ceiling let the light through, so the rooms are never dark
   const roof = new Mold(0.03); roof.box(49, 0.12, 21, '#7A5238', -11.5, WALL + 0.1, 2); const top = roof.mesh(); top.castShadow = false; group.add(top);
+  const rooms = buildRooms(group);
   const doors = ROOMS.map((x) => { const two = [-1, 1].map((s) => { const g = new Group(), l = leaf(); if (s === 1) l.scale.x = -1; g.add(l); g.position.set(x + s * 1.5, 0, 0.02); group.add(g); return g; }); return { two, at: 0 }; });
 
+  // the third room is closed, and says so
+  const closed = board([{ t: 'बन्द छ', size: 0.3, ne: true }, { t: 'Closed for now', size: 0.17, c: '#FFE3B0' }], { w: 1.7, h: 0.66, bg: '#8E2A1E', fg: '#FFFFFF', px: 150, edge: C.gold }); closed.position.set(ROOMS[2], 1.72, 0.34); closed.rotation.z = -0.035; closed.visible = false; group.add(closed);
   let written = '', shown = '', plate: Mesh | null = null, marks: Mesh[] = [], state: RoomMark[] = ['open', 'open', 'open'];
   /** What the page says: the class on the board, which rooms are open, finished or locked. */
   function set(s: Scene) {
@@ -180,7 +142,7 @@ export function buildSchool() {
     }
     const k = s.rooms?.join() ?? '';
     if (!k || k === shown) return level !== '';
-    shown = k; state = s.rooms!; marks.forEach((o) => { drop(o); o.removeFromParent(); });
+    shown = k; state = s.rooms!; closed.visible = state[2] === 'soon'; marks.forEach((o) => { drop(o); o.removeFromParent(); });
     const solid_ = new Mold(0.03), lamps = new Mold(0);
     state.forEach((r, i) => {
       const x = ROOMS[i]!;
@@ -193,9 +155,11 @@ export function buildSchool() {
     });
     marks = [solid_.mesh(), lamps.mesh(M.lit)]; marks.forEach((o) => group.add(o)); return true;
   }
+  let ready = false;
   /** Opens and closes the doors a little more on every frame. True while one is moving. */
-  function tick(dt: number, s: Scene, still: boolean) {
-    let busy = false; const here = roomOf(s.shot);
+  function tick(dt: number, s: Scene, still: boolean, eye: Vector3, clock: number) {
+    const book = rooms.books.tick(dt, s, still, eye); ready = book.ready;
+    let busy = rooms.cinema.tick(dt, s.shot === 'videos' && eye.z < 1, eye.z, clock, still) || book.busy; const here = roomOf(s.shot);
     doors.forEach((d, i) => {
       const locked = state[i] === 'shut' || state[i] === 'soon', goal = here === i ? 1.9 : locked ? 0 : s.room === i ? 1.5 : 0.62;
       if (Math.abs(goal - d.at) > 0.004) { d.at = still ? goal : lerp(d.at, goal, 1 - Math.exp(-dt * 5.5)); busy = true; }
@@ -203,14 +167,14 @@ export function buildSchool() {
     });
     return busy;
   }
-  return { group, set, tick, thaw: () => doors.forEach((d) => d.two.forEach((g) => g.traverse((o) => { o.matrixAutoUpdate = true; }))) };
+  return { group, set, tick, furnish: rooms.furnish, /** the subject's book has come to its stand */ get near() { return rooms.books.near; }, /** the book lies open and still */ get ready() { return ready; }, thaw: () => doors.forEach((d) => d.two.forEach((g) => g.traverse((o) => { o.matrixAutoUpdate = true; }))) };
 }
 const ringShape = (() => { const t = new Mold(0); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI, b = ((i + 1) / 8) * Math.PI; t.bar([Math.cos(a) * 0.16, Math.sin(a) * 0.2, 0], [Math.cos(b) * 0.16, Math.sin(b) * 0.2, 0], 0.045, '#fff'); } return t.geometry(); })();
 
 /** Where people stand in here. */
 export function standing(s: Scene, tall: boolean): [number, number] {
   const r = roomOf(s.shot);
-  if (r !== null) return [ROOMS[r] - 2.55, -6.5];
+  if (r !== null) return r ? [ROOMS[r] - 2.3, -3.3] : [ROOMS[r] - 2.65, -5.6];
   if (s.shot === 'map') return tall ? [CLASS - 4.6, 0.6] : [CLASS - 3.4, 0.6];
   if (s.shot === 'class') return tall ? [CLASS - 1.4, 1.2] : [CLASS - 3, 1.2];
   return [ROOMS[s.room ?? 1] + (tall ? 1.5 : 2.35), 1.7];

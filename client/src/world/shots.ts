@@ -1,9 +1,10 @@
 import { Vector3 } from 'three';
 import type { Scene, Shot } from './stage';
 import { clamp } from './kit';
-import { AT, ground } from './land';
+import { AT, CENTRE_RY, ground } from './land';
 import { DOORS } from './town';
 import type { Mountain } from './peaks';
+import { SCREEN } from './rooms';
 import { DEEP, ROOMS, roomOf } from './school';
 import { inside as within, STAND } from './places';
 import { SUMMIT } from './summit';
@@ -28,16 +29,16 @@ type Spec = Omit<View, 'at' | 'lit'> & { at: [number, number, number]; tall?: Pa
 const VILLAGE: [number, number, number, number] = [1, 0, -2, 36];
 const near = (k: keyof typeof AT, dx: number, dy: number, dz: number): [number, number, number] => [AT[k][0] + dx, ground(AT[k][0], AT[k][1]) + dy, AT[k][1] + dz];
 
-const HOME: Spec = { at: [0.6, 7.6, 2], yaw: 2, pitch: 9.5, far: 41, wide: 42, fov: 42, shift: [0, 0], mood: 'day', tall: { at: [0.2, 3.5, 4], fov: 46, wide: 30, pitch: 19, shift: [0, 0.02] } };
+const HOME: Spec = { at: [0.6, 7.6, 2], yaw: 2, pitch: 9.5, far: 49, wide: 55, fov: 42, shift: [0, 0], mood: 'day', tall: { at: [0.2, 3.5, 4], fov: 46, wide: 38, pitch: 19, shift: [0, 0.02] } };
 const SHOTS: Record<Exclude<Shot, 'deck' | 'camp' | 'level' | 'hall' | 'videos' | 'concepts' | 'techniques'>, Spec> = {
   home: HOME,
   walk: HOME, // until the student's own view takes over (live/explore.ts)
   stop: { at: within(STAND.counter, -0.75, 1.72, 0.9, new Vector3()).toArray(), eye: within(STAND.counter, 1.5, 2.15, 6.3, new Vector3()), yaw: 0, pitch: 0, far: 0, wide: 0, fov: 43, shift: [-0.22, 0.02], mood: 'morning', lit: [STAND.counter.x, 0, STAND.counter.z, 16], tall: { eye: within(STAND.counter, 0.6, 2.1, 6.6, new Vector3()), shift: [0, -0.3], fov: 62 } },
   // where the roads part: the school on its hill to the left, the mountain at the end of the right-hand road
-  fork: { at: near('fork', 0.6, 4.6, 0), yaw: 0, pitch: 3, far: 18.5, wide: 17, fov: 44, shift: [0, -0.02], mood: 'day', lit: [-27, 0, -14, 30], tall: { at: near('fork', 0.6, 4.2, 0), fov: 66, wide: 7.6, far: 12.5, shift: [0, 0.02] } },
+  fork: { at: near('fork', 0.6, 4.6, 0), yaw: 0, pitch: 3, far: 18.5, wide: 17, fov: 44, shift: [0, -0.02], mood: 'day', lit: [-27, 0, -24, 30], tall: { at: near('fork', 0.6, 4.2, 0), fov: 66, wide: 7.6, far: 12.5, shift: [0, 0.02] } },
   gate: { at: near('gate', 0, 5.4, 0), yaw: 0, pitch: 6, far: 26, wide: 17, fov: 38, shift: [0, -0.06], mood: 'alpine', lit: [3, 6, -64, 26], tall: { fov: 52, wide: 13, shift: [0, -0.16] } },
   mountain: { at: [1, 33.5, -140], yaw: -4, pitch: 5, far: 140, wide: 116, fov: 35, shift: [0.03, 0], mood: 'alpine', lit: [3, 30, -140, 66], tall: { at: [0.5, 29, -140], yaw: 0, fov: 50, wide: 100, shift: [0, 0.03] } },
-  centre: { at: near('centre', 1, 3, 3), yaw: 18, pitch: 6, far: 27, wide: 26, fov: 38, shift: [0, 0.03], mood: 'golden', lit: [-38, 8, -44, 24], tall: { fov: 54, wide: 20, pitch: 9, shift: [0, -0.03] } },
+  centre: { at: near('centre', 1, 3, 3), yaw: 34, pitch: 6, far: 27, wide: 26, fov: 38, shift: [0, 0.03], mood: 'golden', lit: [-52, 5, -50, 24], tall: { fov: 54, wide: 20, pitch: 9, shift: [0, -0.03] } },
   class: { at: [-23.2, DEEP + 2.6, -1.6], yaw: 5, pitch: 4, far: 12, wide: 15, fov: 42, shift: [0, -0.15], mood: 'indoors', lit: [-24, DEEP + 2, 2, 15], tall: { at: [-24, DEEP + 2.7, -1.6], fov: 58, wide: 6.6, far: 9, shift: [0, -0.14] } },
   map: { at: [-29.4, DEEP + 2.7, -1.8], yaw: 7, pitch: 3, far: 8.2, wide: 9, fov: 42, shift: [0, -0.24], mood: 'indoors', lit: [-24, DEEP + 2, 2, 15], tall: { fov: 56, wide: 5.2, far: 7, shift: [0, -0.3] } },
   board: { at: [SUMMIT.x, SUMMIT.y + 3.1, SUMMIT.z], yaw: SUMMIT.yaw, pitch: 3.5, far: 20, wide: 15, fov: 40, shift: [0.13, -0.03], mood: 'dawn', lit: [SUMMIT.x, SUMMIT.y, SUMMIT.z, 15], tall: { fov: 52, wide: 9.6, shift: [0, -0.13] } },
@@ -52,7 +53,7 @@ const build = (s: Spec, tall: boolean): View => {
   return { at: new Vector3(...(v.at ?? s.at)), eye: v.eye?.clone(), yaw: v.yaw, pitch: v.pitch, far: v.far, wide: v.wide, fov: v.fov, shift: v.shift, mood: v.mood, lit: s.lit ?? VILLAGE };
 };
 /** Inside one of the three rooms, looking at its far wall. */
-const room = (r: number, tall: boolean): View => ({ at: new Vector3(ROOMS[r]!, DEEP + (r ? 2.5 : 2.72), -7.8), yaw: 0, pitch: r ? 3 : 0.5, far: 5.9, wide: tall ? 3.4 : 6, fov: tall ? 56 : 44, shift: tall ? [0, -0.27] : r ? [0, -0.2] : [0, 0], mood: r ? 'indoors' : 'cinema', lit: [ROOMS[r]!, DEEP + 2, -4, 8] });
+const room = (r: number, tall: boolean): View => ({ at: new Vector3(ROOMS[r]!, DEEP + (r ? 1.9 : SCREEN.y), r ? -8 : SCREEN.z), yaw: 0, pitch: r ? 4 : -1, far: r ? 6.9 : 13.8, wide: 1, fov: tall ? (r ? 60 : 53) : 42, shift: r ? [0, 0] : tall ? [0, -0.24] : [-0.13, 0.03], mood: r ? 'indoors' : 'cinema', lit: [ROOMS[r]!, DEEP + 2, -4, 8] });
 
 /** The line of characters to choose from, before the ticket counter. */
 const LINE: Partial<View> = { at: within(STAND.counter, -1.5, 1.15, 3.6, new Vector3()), eye: within(STAND.counter, -1.5, 1.7, 12.3, new Vector3()), fov: 36, shift: [-0.27, 0.02] }, LINE_TALL: Partial<View> = { ...LINE, fov: 74, shift: [0, -0.3] };
@@ -81,9 +82,9 @@ export function viewOf(s: Scene, tall: boolean, m: Mountain | null): View {
 
 /** Just outside a classroom door, close enough for its light to fill the screen: where the way in and out is. */
 export function doorstep(pick: number): View {
-  const door = DOORS[clamp(pick, 0, 2)]!, c = Math.cos(0.32), n = Math.sin(0.32), [x, , z] = near('centre', 0, 0, 0);
-  return { at: new Vector3(x + door * c + 1.9 * n, ground(x, z) + 1.7, z - door * n + 1.9 * c), yaw: 18, pitch: 2, far: 2.6, wide: 1, fov: 46, shift: [0, 0], mood: 'golden', lit: [-38, 8, -44, 24] };
+  const door = DOORS[clamp(pick, 0, 2)]!, c = Math.cos(CENTRE_RY), n = Math.sin(CENTRE_RY), [x, , z] = near('centre', 0, 0, 0);
+  return { at: new Vector3(x + door * c + 1.9 * n, ground(x, z) + 1.7, z - door * n + 1.9 * c), yaw: 34, pitch: 2, far: 2.6, wide: 1, fov: 46, shift: [0, 0], mood: 'golden', lit: [-52, 5, -50, 24] };
 }
 
 /** Pages where the valley keeps breathing (flags, people, clouds). Elsewhere it is drawn once and rests, to leave the student and the battery in peace. */
-export const ALIVE = new Set<Shot>(['deck', 'stop', 'home', 'walk', 'fork', 'gate', 'mountain', 'centre', 'class', 'map', 'hall', 'board', 'tea', 'medals', 'office', 'rest', 'camp']);
+export const ALIVE = new Set<Shot>(['deck', 'stop', 'home', 'walk', 'fork', 'gate', 'mountain', 'centre', 'class', 'map', 'hall', 'videos', 'board', 'tea', 'medals', 'office', 'rest', 'camp']);

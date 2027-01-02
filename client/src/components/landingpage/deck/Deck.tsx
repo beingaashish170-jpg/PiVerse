@@ -13,6 +13,8 @@ import { LAST, SLIDES } from './scenes';
 const IDLE_RESUME = 7000;
 /** A press that starts on one of these never drags the deck. */
 const INTERACTIVE = 'a,button,input,select,textarea,label,summary,[role="slider"],[data-no-swipe]';
+/** How close the camera must be to a stop before its words come, in parts of a flight. The grades wait until it stands inside the library, before the book. */
+const NEAR: Record<number, number> = { 1: 0.07 };
 /** Spring for the camera: no overshoot, settles in about 0.6 s. */
 const SPRING = { k: 95, zeta: 0.92 };
 
@@ -111,6 +113,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
       const fly_ = (now: number) => {
         lost += Math.max(0, now - seen - 250); seen = now; // a tab that was away carries on where it was
         const t = Math.max(0, (now - t0 - lost) / 1000); [pos.current, vel.current] = way.at(t); apply(pos.current);
+        deck.current?.toggleAttribute('data-flying', Math.abs(pos.current - target) > (NEAR[target] ?? 0.28)); // the words come when the camera is there, however long it took
         if (t < way.over) raf.current = requestAnimationFrame(fly_);
       };
       raf.current = requestAnimationFrame(fly_); return;
@@ -239,7 +242,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
     keepFocus.current = !!deck.current?.contains(document.activeElement);
     activeRef.current = i;
     setActive(i);
-    if (world && !prefersReduced()) { const s = flightTime(pos.current, i); setLeg(s); deck.current?.style.setProperty('--enter', `${Math.round(s * 620)}ms`); } // the words come as the camera arrives
+    if (world && !prefersReduced()) { setLeg(flightTime(pos.current, i)); deck.current?.toggleAttribute('data-flying', Math.abs(pos.current - i) > (NEAR[i] ?? 0.28)); }
     setNav((n) => n + 1);
     if (prev !== i) turn(prev, i, opts.from);
     animateTo(i, opts.v);

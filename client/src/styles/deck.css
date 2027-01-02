@@ -244,6 +244,7 @@ html.dk-lock, html.dk-lock body { height: 100%; overflow: hidden; overscroll-beh
 .uni-g.is-open small::after { content: ' · Open'; }
 @media (hover: hover) and (pointer: fine) { .uni-g:hover .uni-peak { transform: translateY(-5px); } }
 .on .uni-peak { animation: uni-rise .8s var(--ease-out) backwards; animation-delay: calc(var(--d) + var(--enter, 0ms)); }
+.on .uni-g > :is(b, small) { animation: dk-in .7s var(--ease-out) backwards; animation-delay: calc(var(--d) + 150ms + var(--enter, 0ms)); }
 @keyframes uni-rise { from { transform: scaleY(0); } }
 /* the syllabus as an open book: left page the grade, right page its subjects. A new grade turns a page. */
 .bk { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: clamp(360px, 54dvh, 460px); perspective: 2400px; filter: drop-shadow(0 28px 30px rgba(13, 15, 26, .32)); }

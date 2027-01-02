@@ -47,12 +47,28 @@ const LAID = `#include <color_fragment>
 export const lamp = { value: new Vector4() };
 const SHINE = `#include <lights_fragment_end>
   if (lamp.w > 0.) { vec3 to_ = lamp.xyz - placed; reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .8, .5) * lamp.w / (1. + dot(to_, to_) * .035) * (.35 + .65 * max(dot(normal, normalize((viewMatrix * vec4(to_, 0.)).xyz)), 0.)); }`;
-const laid = (m: MeshLambertMaterial) => { m.onBeforeCompile = (s) => {
+const laid = (m: MeshLambertMaterial | MeshBasicMaterial) => { m.onBeforeCompile = (s) => {
   s.uniforms.lamp = lamp;
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 placed;').replace('#include <begin_vertex>', '#include <begin_vertex>\nplaced = (modelMatrix * vec4(position, 1.)).xyz;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 placed; uniform vec4 lamp;').replace('#include <color_fragment>', LAID).replace('#include <lights_fragment_end>', SHINE);
 }; m.customProgramCacheKey = () => 'laid'; };
 laid(M.flat); laid(M.soft); laid(M.thin);
+/** For a room whose light is already in its colours. */
+export const laidLit = () => { const m = new MeshBasicMaterial({ vertexColors: true }); laid(m); m.customProgramCacheKey = () => 'laid lit'; return m; };
+/** How high the gate has come out of the light, in the opening story: nothing above it is there yet. Far up: all of it. */
+export const risen = { value: 999 };
+/** The same material for a thing that forms from the ground up, its growing edge alight. */
+export function rising<T extends Material>(base: T): T {
+  const m = base.clone() as T;
+  m.onBeforeCompile = (s, gl) => {
+    base.onBeforeCompile(s, gl); s.uniforms.risen = risen;
+    if (!s.vertexShader.includes('varying vec3 placed')) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 placed;').replace('#include <begin_vertex>', '#include <begin_vertex>\nplaced = (modelMatrix * vec4(position, 1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 placed;'); }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float risen;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfloat edge_ = placed.y + sin(placed.x * 2.9 + placed.z * 2.3) * .34 + sin(placed.x * 8. + placed.y * 6.) * .13 - risen; if (edge_ > 0.) discard;')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb += vec3(1., .74, .36) * (pow(smoothstep(-1.5, 0., edge_), 2.) * 1.3 + .22 * smoothstep(-7., 0., edge_));');
+  };
+  m.customProgramCacheKey = () => `${base.customProgramCacheKey()} risen`; return m;
+}
 
 /** The one clock of everything the wind and the water move. */
 export const wind = { value: 0 };

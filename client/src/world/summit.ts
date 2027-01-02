@@ -1,6 +1,6 @@
 import { Group, type Mesh, Vector3 } from 'three';
 import { stupa, flags } from './town.ts';
-import { C, lerp, M, Mold, noise, reseed, ring, rnd } from './kit.ts';
+import { C, lerp, M, Mold, noise, reseed, ring } from './kit.ts';
 import { AT, face, ground } from './land.ts';
 
 /** The Hall of Achievers: a crag above the viewpoint, and on it the stone podium of the grade's three best climbers, with the real peaks behind them. */
@@ -17,15 +17,6 @@ function crag(m: Mold) {
     face(m, a, d, c, tone, SUMMIT.x, 0, SUMMIT.z); face(m, a, c, b, tone, SUMMIT.x, 0, SUMMIT.z);
   }
   for (let j = 0; j < seg; j++) face(m, [0, SUMMIT.y - 0.1, 0], at(levels.length - 1, (j + 1) % seg), at(levels.length - 1, j), j % 3 ? '#B9B1BE' : C.snow, SUMMIT.x, 0, SUMMIT.z);
-}
-
-/** One plinth, in the way of the old town's temples: stone foot, brick, a carved band, a stone lip. */
-function plinth(m: Mold, h: number, first: boolean) {
-  m.box(2.9, 0.26, 2.7, C.stoneDk, 0, 0, 0); m.box(2.72, 0.2, 2.54, C.stone, 0, 0.26, 0);
-  m.box(2.5, h - 0.75, 2.36, first ? C.brick : C.brickDk, 0, 0.46, 0); m.box(2.62, 0.13, 2.48, first ? C.gold : C.ochre, 0, h - 0.3, 0); m.box(2.84, 0.18, 2.66, C.stoneLt, 0, h - 0.17, 0);
-  for (let i = -5; i <= 5; i++) m.box(0.12, 0.1, 0.06, C.woodDk, i * 0.23, h - 0.4, 1.2);
-  if (!first) return;
-  for (let i = 0; i <= 14; i++) { const t = i / 14; m.ball(0.1, i % 2 ? C.glow : '#F07B2E', lerp(-1.36, 1.36, t), h - 0.1 - Math.sin(t * Math.PI) * 0.18, 1.38); }
 }
 
 /** Someone who made it: down jacket, woollen hat, both arms up. The figure stands for the climber; it is nobody's likeness. */
@@ -46,9 +37,6 @@ export function buildSummit() {
   const group = new Group(), m = new Mold(0.04), soft = new Mold(0.02), p = onTop(0, 0, 0), who: Mesh[] = [], home: Vector3[] = [];
   crag(m);
   m.at(p.x, p.y, p.z, TURN, () => {
-    for (let i = -4; i <= 4; i++) for (let j = -2; j <= 2; j++) if (rnd() < 0.9) m.box(1.42, 0.1, 1.42, rnd() < 0.5 ? '#CFC4C9' : '#BDB2BC', i * 1.5, -0.1, j * 1.5 + 0.7);
-    for (const [i, x] of SIDE.entries()) m.at(x, 0, 0, 0, () => plinth(m, TALL[i]!, i === 0));
-    for (const s of [-1, 1]) { m.post(0.1, 0.07, 6.4, C.woodDk, s * 5.6, -0.2, -1.6, 7); m.ball(0.17, C.gold, s * 5.6, 6.3, -1.6); for (let i = 0; i < 4; i++) m.ball(0.5 - i * 0.09, i % 2 ? C.stoneLt : C.stone, s * 6.5, 0.12 + i * 0.33, 1.9, 0.55); }
     m.at(-7.6, -0.1, -2.2, 0.5, () => soft.at(p.x, p.y, p.z, TURN, () => soft.at(-7.6, -0.1, -2.2, 0.5, () => stupa(m, soft, 0.42))));
   });
   group.add(m.mesh(), soft.mesh(M.soft));

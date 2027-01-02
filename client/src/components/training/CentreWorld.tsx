@@ -1,3 +1,5 @@
+import { Cover } from './Book';
+import { coverOf } from './covers';
 import { Flags } from '../illustrations/Landmarks';
 import { WOOD, WOOD_DK, WOOD_LT, ROOF, ROOF_DK, ROOF_LT, PLASTER, PLASTER_DK, STONE_DK } from '../town/palette';
 import { Bush, Crown } from '../town/Trees';
@@ -11,11 +13,12 @@ import { doorOf } from '../../pages/training/place';
  * In the 3D valley it is the camera that moves instead: up to the school, in through a classroom door, along the hall.
  * `dim` turns the lights down while a video plays.
  */
-export default function CentreWorld({ shot, grade, rooms, room, dim = false }: Pick<Scene, 'rooms' | 'room' | 'dim'> & { shot: Scene['shot']; /** the grade whose classroom door stands open */ grade?: number }) {
+export default function CentreWorld({ shot, grade, rooms, room, near, subject, page, dim = false }: Pick<Scene, 'rooms' | 'room' | 'near' | 'page' | 'dim'> & { shot: Scene['shot']; /** the library: whose book is out */ subject?: { id: string; name: string; nameNe: string; appKey?: string | null }; /** the grade whose classroom door stands open */ grade?: number }) {
   const { user } = useAuth();
   const valley = useWorld();
-  useScene(user ? { shot, guide: user.profile.guide, pick: grade === undefined ? undefined : doorOf(grade), level: grade, rooms, room, dim } : null);
-  if (valley) return null;
+  const book = subject && { id: subject.id, name: subject.name, ne: subject.nameNe, cloth: coverOf(subject).cloth };
+  useScene(user ? { shot, guide: user.profile.guide, pick: grade === undefined ? undefined : doorOf(grade), level: grade, rooms, room, near, book, page, dim } : null);
+  if (valley) return subject ? <span id="book-art" hidden><Cover s={subject} /></span> : null; // the world prints this picture on the book's cloth
   return (
     <div className="lw tw" data-dim={dim || undefined} aria-hidden="true">
       <svg className="tw-hills" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" focusable="false">

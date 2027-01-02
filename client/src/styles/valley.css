@@ -210,6 +210,8 @@ main:focus { outline: none; } /* focused by code after a ride, never by Tab */
 .dk.in-valley, .in-valley .dk-slide { background: none; }
 .in-valley .dk-slide::before, .in-valley .dk-slide::after { display: none; }
 .in-valley .dk-slide[data-fly] { box-shadow: none; }
+/* still flying: every entrance waits at its first frame, and plays when the camera is there (Deck.tsx, NEAR) */
+.in-valley[data-flying] .dk-slide.is-active::before, .in-valley[data-flying] .dk-slide.is-active .on, .in-valley[data-flying] .dk-slide.is-active .on *, .in-valley[data-flying] .dk-slide.is-active .on *::after { animation-play-state: paused !important; }
 /* No cards: the words stand in the scene. Behind them the air is a little thicker on their side, as haze is, and that is all. */
 .in-valley .dk-slide::before { content: ''; display: block; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--air, none); animation: none; }
 .in-valley .dk-slide.is-active::before { animation: dk-fade .7s ease var(--enter, 0ms) backwards; }
@@ -298,7 +300,7 @@ main:focus { outline: none; } /* focused by code after a ride, never by Tab */
 }
 
 /* ---------- the opening story ---------- */
-.is-tale .world { background: linear-gradient(#777B88, #A5A3A5 60%); } .is-tale .world canvas { transition-duration: 1.2s; }
+.is-tale .world { background: linear-gradient(#04050D, #0B0E1E 60%); } .is-tale .world canvas { transition-duration: 1.2s; }
 .is-tale .world-wait { background: none; color: var(--snow); }
 .dk.in-valley { transition: opacity .6s ease; } .is-tale .dk.in-valley { opacity: 0; visibility: hidden; }
 .tale { position: fixed; inset: 0; z-index: 20; }

@@ -10,22 +10,24 @@ import { C, clamp, coneShape, leafy, lerp, M, Mold, noise, reseed, rnd, smooth, 
  * east, and the stone gate at the foot of the mountain, straight ahead.
  */
 export const AT = {
-  bus: [0, 14], tea: [-9.8, 3.4], medals: [10, 3.4], office: [-7.4, -11.4], temple: [7.8, -12.6], chautari: [0.4, -2.4],
-  centre: [-38, -46], view: [41, -47], gate: [3, -64], stop: [44.84, 52.08], mountain: [3, -158],
-  boudha: [57, 3], summit: [45, -76], durbar: [17, -37], hill: [-68, -26], fork: [-25.6, -15], library: [8, 68], pipal: [-30, -76],
+  bus: [0, 14], tea: [-17, 3], medals: [17.5, 3], office: [-16, -11.5], temple: [16, -12.2], chautari: [0.4, -3.5],
+  centre: [-54, -54], view: [43.5, -47], gate: [3, -64], stop: [44.84, 52.08], mountain: [3, -158],
+  boudha: [57, 3], summit: [45, -76], durbar: [16.4, -39], hill: [-68, -26], fork: [-25.2, -26.4], library: [8, 68], pipal: [-30, -76],
 } as const;
+
+/** Which way the school looks, in radians from south. */
+export const CENTRE_RY = 0.6;
 
 /** The brick houses round the bazaar: where, which way they face (turn), and how they are built (town.ts). */
 export type House = { floors?: number; w?: number; d?: number; wall?: string; band?: string; roof?: string; dk?: string; door?: string };
 export const NEIGHBOURS: [x: number, z: number, turn: number, o: House][] = [
-  [19.2, -8.8, -0.5, { floors: 3, w: 5 }], [18.4, 0.4, -0.62, { floors: 2, wall: C.lime, w: 5, door: C.leafDk }], [-15, -4.6, 0.7, { floors: 2, w: 4.6, wall: C.brickDk }],
-  [-0.2, -18.4, 0.05, { floors: 3, w: 6, wall: C.brick, door: C.lali }], [15.8, -18, -0.3, { floors: 2, wall: C.ochre, w: 5 }], [-17.8, 1.6, 0.55, { floors: 3, w: 4.4, d: 4, wall: C.brickLt, door: C.dusk }],
+  [26.6, -5.6, -1.2, { floors: 3, w: 5 }], [-40, 3.5, 1.35, { floors: 2, wall: C.lime, w: 5, door: C.leafDk }], [26.4, -14.6, -0.75, { floors: 2, w: 4.6, wall: C.brickDk }],
+  [-3.6, -15.2, 0.04, { floors: 3, w: 6, wall: C.brick, door: C.lali }], [3.4, -15.3, -0.05, { floors: 2, wall: C.ochre, w: 5 }], [-40.5, -8, 1.5, { floors: 3, w: 4.4, d: 4, wall: C.brickLt, door: C.dusk }],
 ];
 
 type Pad = { x: number; z: number; r: number; fall: number; y: number };
 const PADS: Pad[] = [
-  { x: AT.centre[0], z: AT.centre[1], r: 15, fall: 20, y: 6.4 },
-  { x: AT.view[0], z: AT.view[1], r: 9, fall: 24, y: 10 },
+  { x: AT.view[0], z: AT.view[1], r: 14, fall: 26, y: 4.6 },
   { x: AT.gate[0], z: AT.gate[1] - 6, r: 17, fall: 20, y: 5 },
   { x: AT.stop[0], z: AT.stop[1], r: 9, fall: 16, y: -1.5 },
   { x: AT.library[0], z: AT.library[1], r: 15, fall: 12, y: -2.2 },
@@ -33,13 +35,14 @@ const PADS: Pad[] = [
   { x: AT.boudha[0], z: AT.boudha[1], r: 15, fall: 14, y: 1.4 },
   { x: AT.durbar[0], z: AT.durbar[1], r: 11, fall: 8, y: 0.9 },
   { x: AT.hill[0], z: AT.hill[1], r: 8, fall: 26, y: 15 },
+  { x: AT.centre[0], z: AT.centre[1], r: 19, fall: 12, y: 3.6 }, // after the hill, which would stand in front of the school
   { x: 3, z: -150, r: 62, fall: 16, y: 5 }, // level land under the mountain and its base camp: the model's edge runs into it (peaks.ts)
 ];
 
 /** The hills before any road is cut into them. */
 function hills(x: number, z: number) {
   const r = Math.hypot(x * 0.86, (z + 5) * 1.12);
-  const out = smooth(33, 120, r);
+  const out = smooth(39, 122, r);
   let y = out * (13 + 11 * noise(x * 0.018, z * 0.018) + 5 * noise(x * 0.05, z * 0.05, 3));
   y *= z > 0 ? lerp(1, 0.35, smooth(10, 60, z)) : 1; // the valley opens to the south, so nothing stands in front of the camera
   y -= smooth(36, 90, z) * 9;
@@ -51,39 +54,65 @@ function hills(x: number, z: number) {
   return y;
 }
 
-const line = (...p: [number, number][]) => new CatmullRomCurve3(p.map(([x, z]) => new Vector3(x, 0, z)), false, 'centripetal');
 type Way = [number, number][];
-const WEST: Way = [[0, 14], [-9, 14], [-19, 11.5], [-24.5, 2], [-23, -13]], EAST: Way = [[6, -26.5], [23, -26], [32.5, -25.5], [38, -19], [37, -4], [31, 9], [21, 14.5], [10, 14.2], [0, 14]];
-/** The bus park south of the stop: a long loop round a garden. A bus that has to go back the way it came turns here, instead of driving round the valley. */
-const PARK_OUT: Way = [[9, 14.1], [0, 14], [-5, 14.2], [-11, 16.7], [-13.5, 22.7], [-11, 28.7], [-5, 31.2], [3, 31], [11.5, 28.4], [18.4, 22.6], [24.6, 15.8], [31, 8.4]];
-const PARK_IN: Way = [[-24.5, 2], [-20.8, 10], [-15.8, 16.6], [-11, 23.6], [-5, 29], [2, 31.1], [9, 31.2], [15, 28.7], [17.5, 22.7], [15, 16.7], [9, 14.2], [0, 14], [-9, 14]];
-/** The way back from the north: round behind the office and down the west side. */
-const WEST_IN: Way = [[-17.4, -40.2], [-12, -40.2], [-5.8, -37.6], [-3.2, -31.4], [-5.7, -25.2], [-11.8, -22.4], [-18.6, -18.6], [-22.8, -11.6], [-24.6, -5], ...PARK_IN];
+const line = (...p: Way) => new CatmullRomCurve3(p.map(([x, z]) => new Vector3(x, 0, z)), false, 'centripetal');
+const TAU = Math.PI * 2;
+/** Part of a circle, from one angle to another (0 south, a quarter east, half north), a mark every two metres. */
+const arc = (cx: number, cz: number, r: number, from: number, to: number): Way => { const n = Math.max(2, Math.ceil(Math.abs(to - from) * r / 2)); return Array.from({ length: n + 1 }, (_, i) => { const a = lerp(from, to, i / n); return [cx + Math.sin(a) * r, cz + Math.cos(a) * r]; }); };
+/** Straight streets with round corners: [x, z, radius of the corner]. */
+function street(...p: [x: number, z: number, r?: number][]): Way {
+  const o: Way = [];
+  p.forEach(([x, z, r = 0], i) => {
+    const a = p[i - 1], b = p[i + 1]; if (!a || !b || !r) { o.push([x, z]); return; }
+    const la = Math.hypot(a[0] - x, a[1] - z), lb = Math.hypot(b[0] - x, b[1] - z), ux = (a[0] - x) / la, uz = (a[1] - z) / la, vx = (b[0] - x) / lb, vz = (b[1] - z) / lb;
+    const half = Math.acos(clamp(ux * vx + uz * vz, -1, 1)) / 2, d = r / Math.tan(half), m = Math.hypot(ux + vx, uz + vz), far = r / Math.sin(half), cx = x + (ux + vx) / m * far, cz = z + (uz + vz) / m * far;
+    const from = Math.atan2(x + ux * d - cx, z + uz * d - cz), to = Math.atan2(x + vx * d - cx, z + vz * d - cz); o.push(...arc(cx, cz, r, from, from + Math.atan2(Math.sin(to - from), Math.cos(to - from))));
+  });
+  return o;
+}
+/** A road's end: a turning circle round (x, z), come to from `p` and left the same way. `hand` 1 goes round with the door to the inside, -1 with the door to the kerb. `to` is how much of it is driven, for the way out. */
+function circle(p: readonly [number, number], [x, z]: readonly [number, number], r: number, hand: 1 | -1, to = 1, soft = 10): Way {
+  const l = Math.hypot(x - p[0], z - p[1]), ux = (x - p[0]) / l, uz = (z - p[1]) / l, h = Math.sqrt(r * r + 2 * r * soft);
+  const way = (s: number): Way => { // from the road's middle on to the circle, on side s
+    const fx = x - ux * h - uz * soft * s, fz = z - uz * h + ux * soft * s, tx = x + (fx - x) * r / (r + soft), tz = z + (fz - z) * r / (r + soft), a = Math.atan2(uz * s, -ux * s), b = Math.atan2(tx - fx, tz - fz);
+    return arc(fx, fz, soft, a, a + Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+  };
+  const on = way(hand), off = way(-hand).reverse(), [ax, az] = on.at(-1)!, [bx, bz] = off[0]!, a = Math.atan2(ax - x, az - z), b = Math.atan2(bx - x, bz - z), turn = ((b - a) * hand % TAU + TAU) % TAU * hand;
+  const round = arc(x, z, r, a, a + turn * to).slice(1); return to < 1 ? [...on, ...round] : [...on, ...round.slice(0, -1), ...off, [p[0], p[1]]];
+}
+/** The round garden south of the bus stop, and the corners of the ring. */
+export const PARK = { x: 0, z: 26, r: 12 }, RING = { w: -30, e: 34, n: -22, s: 14 };
+const { w, e, n, s } = RING, HALF = Math.PI;
+const IN: Way = [...street([w, -14], [w, s, 9], [-PARK.r, s, 8.5], [-PARK.r, PARK.z - 2]), ...arc(PARK.x, PARK.z, PARK.r, -HALF / 2, HALF), [-4.5, s], [-9, s]];
+const OUT_EAST: Way = [[9, s], [4.5, s], ...arc(PARK.x, PARK.z, PARK.r, -HALF, HALF / 2), ...street([PARK.r, PARK.z - 2], [PARK.r, s, 8.5], [e, s, 9], [e, 2])], OUT_WEST: [number, number, number?][] = [[9, s], [0, s], [w, s, 10]];
+/** Where the three branches turn round: before the school, before the mountain's gate, and round the viewpoint. */
+export const ENDS = { training: [w, -40], trek: [-2, -45.2], board: AT.view } as const;
+const UP = [-2, n - 8.4] as const, EAST = [e, -2] as const;
+const trek = (to: number): Way => circle(UP, ENDS.trek, 8, -1, to, 8), training = (to: number): Way => circle([w, -20], ENDS.training, 8.5, -1, to), board = (to: number): Way => circle(EAST, ENDS.board, 10.5, 1, to);
 /**
- * The bus's roads: a ring round the village, roads to the school, the mountain and the viewpoint, and the bus park where
- * a bus can turn. Every trip is the shortest one a bus can really drive (drive.check.ts): west through the city gate to the school
- * and the mountain, east past the great stupa to the viewpoint, and back the same side. A road that ends somewhere comes
- * back to the network in a loop, so the bus never turns on the spot. `arrive` is the road down from the pass, where every
- * student first comes in.
+ * The bus's roads, as a town planner would draw them: one ring round the village, a round garden at the bus stop where a
+ * bus can turn, and three branches that each go straight to one place and end in a turning circle. The west road leads on to
+ * the school, the north street to the mountain, the east road to the viewpoint. `arrive` is the road down from the pass,
+ * where every student first comes in. The ways back are the same roads, driven the other way.
  */
 const PATHS = {
-  ring: line(...WEST, [-12, -24.5], ...EAST),
-  training: line([9, 14.1], [0, 14], [-9, 14], [-19, 11.5], [-25, 3], [-28, -9], [-31, -21], [-29, -29], [-23, -36]),
-  trek: line([9, 14.1], [0, 14], [-9, 14], [-19, 11.5], [-24.5, 2], [-23, -13], [-14, -24], [-5, -32], [-4, -41], [-9, -50], [-14.5, -56]),
-  board: line(...PARK_OUT, [37, -4], [38, -19], [43.5, -27.5], [51.5, -32.5], [55, -39.5], [51.5, -46.6], [44.5, -51.5]),
-  trainingBack: line([-25, 3], [-28, -9], [-31, -21], [-29, -29], [-23.6, -36.4], ...WEST_IN),
-  trekBack: line([-14, -24], [-5, -32], [-4, -41], [-9, -50], [-14.5, -56], [-19.4, -59.6], [-25, -57.6], [-27.4, -52], [-25.6, -46.2], [-21.8, -41.8], ...WEST_IN),
-  boardBack: line([38, -19], [43.5, -27.5], [51.5, -32.5], [55, -39.5], [51.5, -46.6], [44.5, -51.8], [38, -53.2], [32.4, -50.4], [30.4, -44.4], [32, -37], [36, -28.5], [38, -19], [37, -4], [31, 9], [21, 14.5], [10, 14.2], [0, 14], [-9, 14]),
-  arrive: line([94, 75], [84, 71], [73, 65], [62, 58], [50, 48], [40, 38], [31, 27], [22, 17.5], [10, 14.2], [0, 14]),
+  ring: line(...street([0, s], [w, s, 10], [w, n, 10], [e, n, 11], [e, s, 10], [0, s])),
+  training: line(...street(...OUT_WEST, [w, -14], [w, -20]), ...training(0.62)),
+  trek: line(...street(...OUT_WEST, [w, n, 10], [UP[0], n, 8.2], [UP[0], UP[1] - 0.8]).slice(0, -1), ...trek(0.72)),
+  board: line(...OUT_EAST, EAST as unknown as [number, number], ...board(0.6)),
+  trainingBack: line([w, -10], [w, -20], ...training(1), ...IN),
+  trekBack: line(...street([-14, n], [UP[0], n, 8.2], [UP[0], UP[1] - 0.8]).slice(0, -1), ...trek(1).slice(0, -1), ...street([UP[0], UP[1] - 0.8], [UP[0], n, 8.2], [w, n, 10], [w, -12]), ...IN.slice(1)),
+  boardBack: line([e, 3], EAST as unknown as [number, number], ...board(1), ...street([e, 1], [e, s, 10], [-9, s])),
+  arrive: line([94, 75], [84, 71], [73, 65], [62, 58], [50, 48], [41, 40.5], [31, 35.6], ...street([22, 33.4], [PARK.r, 31.4, 7], [PARK.r, PARK.z]).slice(1), ...arc(PARK.x, PARK.z, PARK.r, HALF / 2, HALF).slice(1)),
 };
 /** The river that comes down from the eastern hills, under the bridge the bus crosses, and away along the south. */
 const RIVER = line([98, 2], [84, 15], [66, 22], [50, 24.5], [36, 32.5], [24, 42], [4, 47], [-24, 45], [-52, 52], [-90, 50]);
 /** Footpaths: from the bus to the gate and over the meadow to the first step of the trail, up to the school, and from the road in to the library. */
-const WALKS = [line([-7, -49], [0, -54], [3, -60], [3, -70], [-4, -79], [-13, -88], [-18.5, -95.5]), line([-27, -33], [-31, -36], [-36, -37]), line([55.5, 53], [51, 58], [43, 66], [33, 76], [22, 85], [13, 87], [8.4, 84.5], [8, 81.5])];
+const WALKS = [line([0, -53], [2, -56], [3, -60], [3, -70], [-4, -79], [-13, -88], [-18.5, -95.5]), line([-40, -42], [-43.5, -43.4], [-47, -45]), line([55.5, 53], [51, 58], [43, 66], [33, 76], [22, 85], [13, 87], [8.4, 84.5], [8, 81.5])];
 export type RoadId = keyof typeof PATHS;
 
 /** A road as points a third of a metre or so apart, each at its own smoothed height, with how far along it is. */
-export type Road = { p: Vector3[]; len: number; /** the points where it is a road of its own, not one already laid */ own: boolean[] };
+export type Road = { p: Vector3[]; len: number; /** the points where it is a road of its own, not one already laid */ own: boolean[]; /** and where another road comes in: no line is painted there */ meets?: boolean[] };
 function survey(c: CatmullRomCurve3, laid: Road[] = []): Road {
   const len = c.getLength(), n = Math.round(len / 0.7), p = c.getSpacedPoints(n);
   const y = p.map((q) => hills(q.x, q.z));
@@ -104,14 +133,20 @@ export function reach(r: Road, x: number, z: number) {
   r.p.forEach((p, i) => { const e = Math.hypot(p.x - x, p.z - z); if (e < d) { d = e; best = i; } });
   return (best / (r.p.length - 1)) * r.len;
 }
-export const ROADS = (() => { const laid: Road[] = []; return Object.fromEntries(Object.entries(PATHS).map(([k, c]) => { const r = survey(c, laid); laid.push(r); return [k, r]; })) as Record<RoadId, Road>; })();
+export const ROADS = (() => { const laid: Road[] = []; for (const c of Object.values(PATHS)) laid.push(survey(c, laid));
+  for (const r of laid) r.meets = r.p.map((q) => laid.some((o) => { let d = 99; for (const p of o.p) d = Math.min(d, Math.hypot(p.x - q.x, p.z - q.z)); return o !== r && d > 0.55 && d < 5; }));
+  return Object.fromEntries(Object.keys(PATHS).map((k, i) => [k, laid[i]!])) as Record<RoadId, Road>;
+})();
 
 export const LANES = WALKS.map((w) => survey(w));
 const WATER = survey(RIVER);
 export const toWater = (x: number, z: number) => { let d = 99; for (const p of WATER.p) { const e = Math.abs(p.x - x) > 9 ? 99 : Math.hypot(p.x - x, p.z - z); if (e < d) d = e; } return d; };
 /** Where the road crosses the river. */
 export const BRIDGE = (() => { let at = 0, d = Infinity; ROADS.arrive.p.forEach((p, i) => { const e = toWater(p.x, p.z); if (e < d) { d = e; at = i; } }); return (at / (ROADS.arrive.p.length - 1)) * ROADS.arrive.len; })();
-const GATE_AT = along(ROADS.ring, reach(ROADS.ring, -22.2, 7), new Vector3());
+/** How far along the ring the corner shop is, and the old city's gate that stands across it. */
+export const KIRANA_S = reach(ROADS.ring, RING.e, -11);
+export const CITY_S = reach(ROADS.ring, RING.w, 3.5);
+const GATE_AT = along(ROADS.ring, CITY_S, new Vector3());
 /** The great things on the way, for the camera to look at. */
 export const SIGHTS: Record<'boudha' | 'square' | 'gate', [number, number, number]> = { boudha: [AT.boudha[0], 9, AT.boudha[1]], square: [AT.durbar[0] + 4, 7, AT.durbar[1] - 1], gate: [GATE_AT.x, GATE_AT.y + 4, GATE_AT.z] };
 const every = [...Object.values(ROADS), ...LANES].flatMap((r) => r.p.filter((_, i) => i % 2 === 0));
@@ -121,7 +156,7 @@ for (const p of every) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j+
   const k = `${Math.floor(p.x / 8) + i}|${Math.floor(p.z / 8) + j}`;
   cells.set(k, [...(cells.get(k) ?? []), p]);
 }
-function nearRoad(x: number, z: number) {
+export function nearRoad(x: number, z: number) {
   let d = 99, y = 0;
   for (const p of cells.get(`${Math.floor(x / 8)}|${Math.floor(z / 8)}`) ?? []) { const e = Math.hypot(p.x - x, p.z - z); if (e < d) { d = e; y = p.y; } }
   return { d, y };
@@ -182,7 +217,7 @@ function strip(r: Road, half: number, lift: number, color: string, dash = 0) { /
     const p = r.p[i]!; return [p.x - t.z * half * s, p.y + lift, p.z + t.x * half * s];
   };
   for (let i = 0; i < r.p.length - 1; i++) {
-    if ((dash && i % (dash * 2) >= dash) || !(dash ? r.own[i] && r.own[Math.max(0, i - 4)] && r.own[Math.min(r.p.length - 1, i + 4)] : [-3, 0, 3].some((k) => r.own[Math.min(r.p.length - 1, Math.max(0, i + k))]))) continue;
+    if ((dash && (i % (dash * 2) >= dash || r.meets?.[i] || r.meets?.[i + 1])) || !(dash ? r.own[i] && r.own[Math.max(0, i - 4)] && r.own[Math.min(r.p.length - 1, i + 4)] : [-3, 0, 3].some((k) => r.own[Math.min(r.p.length - 1, Math.max(0, i + k))]))) continue;
     const a = edge(i, -1), b = edge(i, 1), d = edge(i + 1, -1), e = edge(i + 1, 1);
     pos.push(...a, ...b, ...e, ...a, ...e, ...d);
     const k = 1 + noise(i * 0.4, half) * 0.05; for (let j = 0; j < 6; j++) col.push(c.r * k, c.g * k, c.b * k);
@@ -197,6 +232,7 @@ function roads() {
       const s = strip(r, w, l + k * 0.004, c, d); pos.push(...s.pos); col.push(...s.col);
     }
   });
+  for (const s of [-1, 1]) for (let i = 0; i < 10; i++) { const at = (k: number) => [s * 11.9 + Math.cos((k / 10) * TAU) * 1.7, ground(s * 11.9, 17) + 0.37, 17 + Math.sin((k / 10) * TAU) * 1.7], c = new Color(C.road); pos.push(s * 11.9, ground(s * 11.9, 17) + 0.37, 17, ...at(i + 1), ...at(i)); for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b); } // where three roads meet at the garden there is no island, just road
   for (const r of LANES) { const s = strip(r, 0.95, 0.03, C.path); pos.push(...s.pos); col.push(...s.col); }
   const wet: { pos: number[]; col: number[] } = { pos: [], col: [] };
   for (const [w, l, c] of [[3.4, -1.2, '#6FA9DE'], [1.5, -1.16, '#8CC0EC'], [0.4, -1.13, '#C3E0F7']] as const) { const s = strip(WATER, w, l, c); wet.pos.push(...s.pos); wet.col.push(...s.col); }
@@ -267,7 +303,7 @@ export const treeShape = () => {
 };
 
 /** Is this spot free: off the roads and clear of everything built? */
-const BUILT: [number, number, number][] = [[0, -2, 31], [-38, -46, 21], [41, -47, 14], [3, -64, 14], [43, 49, 20], [8, 68, 17], [-27, -86, 12], [3, -52, 9], [-28, -28, 11], [57, 3, 20], [17, -38, 16], [-18, -47, 10], [-30, 9, 9], [-68, -26, 14], [-26, -12, 9], [3, -150, 64]];
+const BUILT: [number, number, number][] = [[2, -3, 34], [-54, -54, 20], [43.5, -47, 17], [3, -64, 14], [43, 49, 20], [8, 68, 17], [-27, -86, 12], [3, -52, 9], [-26, -29, 9], [57, 3, 20], [16.4, -40, 16], [-2, -45, 13], [-30, -40, 13], [-40, 3, 15], [-68, -26, 14], [-46, -43, 9], [42.5, -14, 6], [3, -150, 64]];
 const free = (x: number, z: number, room = 0) => nearRoad(x, z).d > 4 + room && toWater(x, z) > 4.5 && BUILT.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + room);
 
 function woods(many_: number, clear: (x: number, y: number, z: number, s: number) => boolean) {

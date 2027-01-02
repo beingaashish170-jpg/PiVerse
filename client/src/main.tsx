@@ -21,6 +21,7 @@ import './styles/quiz.css';
 import './styles/trail.css';
 import './styles/world.css';
 import './styles/training.css';
+import './styles/rooms.css';
 import './styles/leaderboard.css';
 import './styles/valley.css';
 import App from './App';

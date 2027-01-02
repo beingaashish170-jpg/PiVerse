@@ -23,10 +23,12 @@ The Nepali lines are subtitles. For a recorded voice, put the files in `client/p
 |---|---|---|
 | 1 Where it all clicks | wide shot over the gate to the mountain | end of the story |
 | 2 Your syllabus | library south of the river, before the open book | down to the porch, in through the front door, up the nave |
-| 3 Every chapter is a mountain | the Blender mountain | over the book, out through the garden door, across the village |
+| 3 Every chapter is a mountain | the Blender mountain | low over the book and under the ceiling, out through the garden door, across the village |
 | 4 Ratne haina, bujhne | pipal tree on the meadow below the mountain | down to the meadow |
 | 5 One star at a time | the night sky above the tree | the camera tilts up; the stars come out |
 | 6 Top of the world | the highest peak above the mist | through the sky to sunrise |
+
+A stop's words wait until the camera is there, however long the flight takes (`NEAR` in `Deck.tsx`, `data-flying` in `valley.css`). Whatever a slide shows needs an entrance animation for that; something without one is visible during the flight.
 
 ## Sign-in
 
