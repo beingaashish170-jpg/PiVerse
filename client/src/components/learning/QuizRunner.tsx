@@ -4,7 +4,9 @@ import type { Answer, Attempt, Checked, Completed, FullQuestion, QuestionBlock }
 import { reaction } from '../../features/learning/guideTalk';
 import { answered } from '../../features/learning/levelParts';
 import Icon from '../app/Icon';
+import { prefersReduced } from '../landingpage/motion';
 import { CountUp } from '../landingpage/ui';
+import { sound } from '../../features/sound/sound';
 import RichText from './RichText';
 import { GuideFigure, type Mood } from './Trail';
 
@@ -65,7 +67,7 @@ export default function QuizRunner({ guide, line, questions, mode, passMark, att
     // clear the sticky top bar and switcher
     const cover = document.querySelector('.lx-trail')?.getBoundingClientRect().bottom ?? document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
     const top = el.getBoundingClientRect().top;
-    if (top < cover + 8) window.scrollTo({ top: window.scrollY + top - cover - 16, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    if (top < cover + 8) window.scrollTo({ top: window.scrollY + top - cover - 16, behavior: prefersReduced() ? 'instant' : 'smooth' });
   }, [at, started, done]);
 
   const go = (i: number) => { setDir(i >= at ? 1 : -1); setAt(Math.max(0, Math.min(n, i))); setError(null); setSaid(null); };
@@ -86,7 +88,7 @@ export default function QuizRunner({ guide, line, questions, mode, passMark, att
     try {
       const r = await check(id, answers[id] ?? '');
       setResults((s) => ({ ...s, [id]: r }));
-      if (r.correct !== null) setSaid({ id, right: r.correct });
+      if (r.correct !== null) { setSaid({ id, right: r.correct }); sound.play(r.correct ? 'right' : 'wrong', 0.6); }
     }
     catch (e) { fail(e, 'That answer couldn’t be checked. Please try again.'); }
     setBusy(false);

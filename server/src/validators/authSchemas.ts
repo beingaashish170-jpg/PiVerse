@@ -26,9 +26,8 @@ export const password = z
 const phone = z
   .string()
   .max(30)
-  .optional()
   .transform((v, ctx) => {
-    if (!v?.trim()) return null;
+    if (!v.trim()) return null;
     const n = normalizeNepalPhone(v);
     if (n) return n;
     ctx.addIssue({ code: 'custom', message: 'Use a Nepali mobile number, like 98XXXXXXXX.' });
@@ -47,9 +46,12 @@ const examDate = z
     return t >= Date.now() - 2 * day && t <= Date.now() + 3 * 366 * day;
   }, 'Pick a date between today and 3 years from now.');
 
+const guide = z.enum(['gurung', 'bahun', 'newar', 'madhesi']);
+const name = z.string().trim().min(2, 'Enter at least 2 characters.').max(40, 'Keep it under 40 characters.');
+
 const profile = z
   .strictObject({
-    guide: z.enum(['gurung', 'bahun', 'newar', 'madhesi']),
+    guide,
     grade: z.number().int().min(6).max(12),
     stream: z.enum(['science', 'management']).optional(),
     subjects: z.array(z.enum(SUBJECT_IDS)).max(16).transform((s) => [...new Set(s)]),
@@ -64,9 +66,9 @@ const profile = z
 
 export const signupSchema = z
   .strictObject({
-    name: z.string().trim().min(2, 'Enter at least 2 characters.').max(40, 'Keep it under 40 characters.'),
+    name,
     email,
-    phone,
+    phone: phone.optional().transform((v) => v ?? null),
     password,
     profile,
   })
@@ -82,4 +84,27 @@ export const resetPasswordSchema = z.strictObject({
   password,
 });
 
+const level = z.number().min(0).max(1);
+/** What a student chose in the office (client/src/features/settings/prefs.ts). Anything left out stays as it was. */
+const settings = z.strictObject({
+  outfit: z.enum(['own', 'school', 'trek']),
+  motion: z.enum(['auto', 'less']),
+  lens: z.boolean(),
+  text: z.enum(['normal', 'large']),
+  speed: z.literal([0.75, 1, 1.25, 1.5]),
+  stats: z.boolean(),
+  /** false: classmates don't see this student on the board */
+  board: z.boolean(),
+  sound: z.strictObject({ music: z.boolean(), effects: z.boolean(), musicVolume: level, effectsVolume: level }),
+}).partial();
+
+export const updateMeSchema = z
+  .strictObject({ name, phone, guide, examDate, settings })
+  .partial()
+  .refine((b) => Object.keys(b).length > 0, 'Nothing to change.');
+export const changePasswordSchema = z.strictObject({ current: z.string().min(1, 'Enter your current password.').max(128), password });
+export const passwordOnlySchema = z.strictObject({ password: z.string().min(1, 'Enter your password.').max(128) });
+export const endSessionSchema = z.strictObject({ id: z.uuid().optional() });
+
 export type SignupInput = z.output<typeof signupSchema>;
+export type UpdateMe = z.output<typeof updateMeSchema>;

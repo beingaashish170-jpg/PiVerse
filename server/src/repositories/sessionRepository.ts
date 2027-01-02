@@ -8,6 +8,7 @@ export type SessionRow = {
   expired: boolean;
 };
 
+export type DeviceRow = { id: string; userAgent: string | null; lastUsed: Date; since: Date; current: boolean };
 export type SessionMeta = { userAgent: string | null; ip: string | null };
 
 /** The two session tables share one shape: students' (sessions) and staff's (staff_sessions). */
@@ -58,6 +59,26 @@ export function sessionsIn(t: SessionTable) {
     await db.query(`UPDATE ${t} SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [userId]);
   }
 
+  /** Signs out everywhere but here; with `family`, only that device. */
+  async function revokeOthers(db: Db, userId: string, keepId: string, family: string | null = null): Promise<void> {
+    await db.query(
+      `UPDATE ${t} SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL AND ($3::uuid IS NULL OR family_id = $3)
+         AND family_id <> (SELECT family_id FROM ${t} WHERE id = $2)`,
+      [userId, keepId, family],
+    );
+  }
+
+  /** The devices signed in now, one line each (a login keeps its family through every refresh), last used first. */
+  async function listActive(db: Db, userId: string, currentId: string): Promise<DeviceRow[]> {
+    const { rows } = await db.query<DeviceRow>(
+      `SELECT s.family_id AS id, s.user_agent AS "userAgent", s.created_at AS "lastUsed", s.id = $2 AS current,
+         (SELECT min(f.created_at) FROM ${t} f WHERE f.family_id = s.family_id) AS since
+       FROM ${t} s WHERE s.user_id = $1 AND s.revoked_at IS NULL AND s.expires_at > now() ORDER BY current DESC, s.created_at DESC LIMIT 50`,
+      [userId, currentId],
+    );
+    return rows;
+  }
+
   /** True if this session belongs to the student and is neither revoked nor expired. */
   async function isActive(db: Db, id: string, userId: string): Promise<boolean> {
     const { rowCount } = await db.query(
@@ -67,10 +88,10 @@ export function sessionsIn(t: SessionTable) {
     return rowCount === 1;
   }
 
-  return { insertSession, lockByTokenHash, markReplaced, revokeSession, revokeByTokenHash, revokeFamily, revokeAllForUser, isActive };
+  return { insertSession, lockByTokenHash, markReplaced, revokeSession, revokeByTokenHash, revokeFamily, revokeAllForUser, revokeOthers, listActive, isActive };
 }
 
 export type SessionRepository = ReturnType<typeof sessionsIn>;
 
 // Students' sessions, as before.
-export const { insertSession, lockByTokenHash, markReplaced, revokeSession, revokeByTokenHash, revokeFamily, revokeAllForUser, isActive } = sessionsIn('sessions');
+export const { insertSession, lockByTokenHash, markReplaced, revokeSession, revokeByTokenHash, revokeFamily, revokeAllForUser, revokeOthers, listActive, isActive } = sessionsIn('sessions');

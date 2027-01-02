@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { GuideId } from '../../features/auth/types';
 import type { Block } from '../../features/learning/content';
 import { columnOf, spreads } from '../../features/learning/pages';
+import { sound } from '../../features/sound/sound';
 import { anchor } from '../../world/stage';
 import Icon from '../app/Icon';
 import LevelContent from '../learning/LevelContent';
@@ -30,7 +31,7 @@ export default function OpenBook({ title, blocks, media, guide, end, at, onTurn 
     return () => { ro.disconnect(); grew.disconnect(); f.removeEventListener('load', measure, true); };
   }, [blocks, fit.column]);
   const here = Math.min(at, fit.n - 1), step = (fit.column + fit.gap) * (fit.two ? 2 : 1);
-  const turn = useCallback((n: number) => { if (n < 0 || n >= fit.n || n === here) return; page.current?.toggleAttribute('data-off', true); onTurn(n); }, [fit.n, here, onTurn]); // hidden at once; the world shows it again when the leaf is down
+  const turn = useCallback((n: number) => { if (n < 0 || n >= fit.n || n === here) return; page.current?.toggleAttribute('data-off', true); sound.play('page', 0.8); onTurn(n); }, [fit.n, here, onTurn]); // hidden at once; the world shows it again when the leaf is down
   const find = (el: Element | null) => { if (!el || !fit.column) return; const x = (el as HTMLElement).offsetLeft; turn(Math.floor(columnOf(x, fit.column, fit.gap) / (fit.two ? 2 : 1))); };
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest('select, input, textarea, .lv-table')) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') turn(here + 1); else if (e.key === 'ArrowLeft' || e.key === 'PageUp') turn(here - 1); else return; e.preventDefault(); };

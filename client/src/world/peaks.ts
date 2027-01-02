@@ -3,16 +3,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CampMark } from './stage';
 import { board, C, clamp, drop, lerp, M, Mold, smooth, stream } from './kit';
-import { AT, peak } from './land';
-
-/** The three peaks across the valley from the viewpoint, first place first. They stand behind the leaders' podium (summit.ts). */
-const PEAKS = [{ x: 88, z: -176, r: 50, h: 92, s: 3 }, { x: 47, z: -190, r: 42, h: 73, s: 12 }, { x: 124, z: -150, r: 40, h: 62, s: 27 }];
-export function buildPeaks() {
-  const m = new Mold(0.03);
-  for (const p of PEAKS) peak(m, p.x, p.z, -6, p.r, p.h, p.s, '#7F88AC', 0.48);
-  const g = m.mesh(); g.receiveShadow = false; g.castShadow = false;
-  return g;
-}
+import { AT } from './land';
 
 const [MX, MZ] = AT.mountain;
 

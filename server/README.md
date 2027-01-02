@@ -113,6 +113,11 @@ Every non-GET request needs the `X-CSRF-Token` header (from `GET /auth/csrf`) an
 | POST | `/auth/refresh` | | 200 `{user}` + new cookies | 401 `unauthorized` (cookies cleared) |
 | POST | `/auth/logout` | | 204, cookies cleared | |
 | GET | `/auth/me` | | 200 `{user}` | 401 `unauthorized` |
+| PUT | `/auth/me` | any of `name`, `phone` (`""` removes it), `guide`, `examDate`, `settings` | 200 `{user}` | 400 `validation`, 401, 403 `csrf` |
+| POST | `/auth/me/password` | `current`, `password` | 204, other devices signed out | 400 `invalid_credentials` or `validation`, 401, 429 |
+| GET | `/auth/me/devices` | | 200 `{devices}` | 401 |
+| POST | `/auth/me/devices/end` | `id?` (without it, every device but this one) | 204 | 400, 401 |
+| POST | `/auth/me/delete` | `password` | 204, account and everything on it removed | 400 `invalid_credentials`, 401, 429 |
 | PUT | `/auth/me/photo` | raw `image/jpeg` body, at most 64 KB (the app sends a 256 × 256 crop) | 200 `{user}` | 401, 400 `validation` (not a JPEG), 413 too large, 403 `csrf` |
 | POST | `/auth/forgot-password` | `{email}` | 204 (always) | |
 | POST | `/auth/verify-reset-code` | `{email, code}` | 200 `{resetToken}` | 400 `invalid_code` |
@@ -120,7 +125,7 @@ Every non-GET request needs the `X-CSRF-Token` header (from `GET /auth/csrf`) an
 
 Any route can also return 403 `csrf` or 429 `rate_limited` (with a `RateLimit` header).
 
-`user`: `{ id, name, email, emailVerified, phone, photo, profile: { guide, grade, stream?, subjects, dailyMinutes, examDate, examDateExact, goal }, xp, createdAt }`. `guide` is `gurung | bahun | newar | madhesi`; `examDate` is `YYYY-MM-DD` (or `null` for accounts made before migration 002), `examDateExact` false when the student picked "about N months"; `photo` is a `data:image/jpeg;base64,…` URL or `null`. Never contains hashes or session data. `phone` is `+9779XXXXXXXX` or `null`.
+`user`: `{ id, name, email, emailVerified, phone, photo, profile: { guide, grade, stream?, subjects, dailyMinutes, examDate, examDateExact, goal }, xp, settings, createdAt }`. `settings` holds only what the student changed in the office (`validators/authSchemas.ts`). `guide` is `gurung | bahun | newar | madhesi`; `examDate` is `YYYY-MM-DD` (or `null` for accounts made before migration 002), `examDateExact` false when the student picked "about N months"; `photo` is a `data:image/jpeg;base64,…` URL or `null`. Never contains hashes or session data. `phone` is `+9779XXXXXXXX` or `null`.
 
 ## How authentication works
 

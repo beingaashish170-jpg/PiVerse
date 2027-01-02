@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Matrix4, Quaternion, BufferAttribute, BufferGeometry, Euler, Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import { board, C, lerp, M, Mold, reseed, ring, rnd } from './kit.ts';
 import { along, AT, BRIDGE, ground, reach, ROADS, SIGHTS, type RoadId, CITY_S, KIRANA_S, nearRoad, PARK } from './land.ts';
 import { door, flags, house, stupa, struts, tiles, win } from './town.ts';
@@ -159,26 +159,6 @@ const roadSign = (kids: boolean) => (m: Mold) => { m.post(0.05, 0.05, 2.1, C.sto
 const milestone = (m: Mold) => { m.box(0.5, 0.62, 0.3, C.white, 0, -0.1, 0); m.post(0.25, 0.25, 0.3, C.glow, 0, 0.52, 0, 10, Math.PI / 2); m.box(0.3, 0.05, 0.02, C.night, 0, 0.3, 0.16); };
 const stack = (m: Mold) => { m.post(0.12, 0.1, 2.7, C.woodDk, 0, -0.2, 0, 5); m.cone(1.15, 2.1, '#D9B65B', 0, 0.35, 0, 9); m.cone(0.6, 0.8, '#C9A34B', 0, 2, 0, 8); }; // rice straw, drying round a pole
 const stall = (m: Mold) => { for (const x of [-1.1, 1.1]) for (const z of [-0.6, 0.6]) m.post(0.05, 0.05, 2.2, C.woodDk, x, -0.1, z, 5); m.box(2.5, 0.1, 1.3, C.woodLt, 0, 0.75, 0); m.at(0, 2.05, 0, 0, () => { for (let i = 0; i < 6; i++) m.box(0.5, 0.06, 1.9, i % 2 ? C.white : C.leafDk, -1.25 + i * 0.5, 0, 0); }, 1, 0.16); for (let i = 0; i < 3; i++) { const x = -0.8 + i * 0.8; m.box(0.68, 0.2, 0.95, C.wood, x, 0.85, 0.05); for (let k = 0; k < 7; k++) m.ball(0.14, [C.glow, C.lali, C.leaf][i]!, x - 0.2 + (k % 3) * 0.2, 1.1, -0.25 + Math.floor(k / 3) * 0.27); } };
-
-/** Birds that circle over the stupa: one draw for all of them. */
-const FLOCK = 15;
-export function buildBirds() {
-  const g = new BufferGeometry(); // two wings from one spine
-  g.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0.34, 0, 0, -0.3, 0.95, 0.42, -0.12, 0, 0, -0.3, 0, 0, 0.34, -0.95, 0.42, -0.12]), 3)); g.computeVertexNormals();
-  g.setAttribute('color', new BufferAttribute(new Float32Array(18).fill(0.09), 3));
-  const mesh = new InstancedMesh(g, M.thin, FLOCK), at = new Matrix4(), q = new Quaternion(), e = new Euler(), p = new Vector3(), s = new Vector3();
-  mesh.frustumCulled = false; const [x, z] = AT.boudha, y = ground(x, z) + 19;
-  const fly = (t: number) => {
-    for (let i = 0; i < FLOCK; i++) {
-      const a = t * (0.24 + (i % 4) * 0.012) + i * 0.33 + (i % 3), r = 13 + (i % 5) * 2.6 + Math.sin(t * 0.3 + i) * 1.5;
-      p.set(x - 6 + Math.cos(a) * r, y + (i % 4) * 1.1 + Math.sin(t * 0.5 + i * 2) * 0.9, z + Math.sin(a) * r);
-      mesh.setMatrixAt(i, at.compose(p, q.setFromEuler(e.set(0, -a, 0.3, 'YXZ')), s.set(0.62, 0.62 * Math.sin(t * 8 + i * 1.7), 0.62)));
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-  };
-  fly(0);
-  return { mesh, fly };
-}
 
 /** The spot beside a road, `off` metres to its left (+) or right (-), and the turn that faces the road. */
 function beside(road: RoadId, s: number, off: number) {

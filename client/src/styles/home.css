@@ -16,6 +16,9 @@
 .tb-logo .wordmark { font-size: 1.4rem; }
 .tb-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .tb-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; background: #fff; font: 700 .95rem var(--display); box-shadow: inset 0 0 0 1.5px var(--line); }
+.snd { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: var(--night); cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .16s var(--ease-out); }
+.snd:active { transform: scale(.94); }
+.snd[aria-pressed="false"] { color: var(--quiet); }
 .tb-chip.streak .ico { color: #E0603C; }
 .tb-chip.xp .ico { color: #C98200; fill: var(--glow); }
 .flame.lit, .tb-chip.streak .flame { transform-origin: 50% 90%; animation: flicker 2.4s ease-in-out infinite; }
@@ -267,3 +270,7 @@ a.park-tile { transition: transform .2s var(--ease-out), box-shadow .2s; }
 
 /* the narrowest phones: the logo, XP and profile need the width */
 @media (max-width: 359px) { .tb-chip.streak { display: none; } }
+
+/* phones: streak, XP, sound and profile all stay in reach beside the way back */
+@media (max-width: 430px) { .tb-right { gap: 6px; } .tb-chip { padding: 0 9px; } .tb-back .ico:nth-child(2) { display: none; } }
+@media (max-width: 345px) { .tb-chip.xp { display: none; } }

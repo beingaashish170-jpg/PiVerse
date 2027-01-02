@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Logo } from '../landingpage/Logo';
 import { useAuth } from '../../features/auth';
 import { useProgress } from '../../features/learning/progress';
+import { usePrefs } from '../../features/settings/prefs';
+import SoundButton from '../../features/sound/SoundButton';
 import Icon from './Icon';
 
 /** Profile button with a small menu: Settings, About, Log out. Closes on Escape or an outside click. */
@@ -43,11 +45,20 @@ export type Place = { id: string; en: string; ne: string };
 /**
  * Student layout: a top bar (logo, streak, XP, profile). Inside a place (`place` set) the bar leads with
  * "Back to PiVerse", which zooms back out to the square from that place. `fill` makes the page exactly one
- * screen tall with no scroll and no top bar; `bar` puts the bar back, floating over the scene. Pages that have fresher XP
- * than the bar's own pass it.
+ * screen tall with no scroll and no top bar; `chips` puts streak, XP, music and profile in the corner of the scene, without a bar.
+ * Pages that have fresher XP than the bar's own pass it.
  */
-export default function AppShell({ xp, place, fill = false, bar = !fill, children }: { xp?: number; place?: Place; fill?: boolean; bar?: boolean; children: ReactNode }) {
-  const mine = useProgress(bar).data;
+export default function AppShell({ xp, place, fill = false, chips = false, children }: { xp?: number; place?: Place; fill?: boolean; chips?: boolean; children: ReactNode }) {
+  const { stats } = usePrefs();
+  const bar = !fill, mine = useProgress(bar || chips).data;
+  const mineNow = (
+    <div className="tb-right">
+      {stats && <><span className="tb-chip streak" title="Streak"><Icon name="flame" size={18} className="flame" /><b className="num">{mine?.streak.now ?? '–'}</b><span className="sr-only">day streak</span></span>
+      <span className="tb-chip xp" title="Total XP"><Icon name="xp" size={18} /><b className="num">{xp ?? mine?.xp ?? '–'}</b><span className="sr-only">XP</span></span></>}
+      <SoundButton />
+      <ProfileMenu />
+    </div>
+  );
   return (
     <div className={`app${fill ? ' app-fill' : ''}`}>
       {bar && <a className="skiplink" href="#app-main">Skip to content</a>}
@@ -57,13 +68,10 @@ export default function AppShell({ xp, place, fill = false, bar = !fill, childre
             ? <Link className="tb-back" to="/piverse" state={{ back: place.id }}><Icon name="chevron" size={18} className="flip" /><Icon name="bus" size={20} />PiVerse</Link>
             : <span className="tb-logo"><Logo to="/piverse" /></span>}
           {place && <p className="tb-place"><b>{place.en}</b><span lang="ne">{place.ne}</span></p>}
-          <div className="tb-right">
-            <span className="tb-chip streak" title="Streak"><Icon name="flame" size={18} className="flame" /><b className="num">{mine?.streak.now ?? '–'}</b><span className="sr-only">day streak</span></span>
-            <span className="tb-chip xp" title="Total XP"><Icon name="xp" size={18} /><b className="num">{xp ?? mine?.xp ?? '–'}</b><span className="sr-only">XP</span></span>
-            <ProfileMenu />
-          </div>
+          {mineNow}
         </div>
       </header>}
+      {chips && <div className="app-chips">{mineNow}</div>}
       <main id="app-main" className={`app-main${place ? ' place-page' : ''}`}>{children}</main>
     </div>
   );

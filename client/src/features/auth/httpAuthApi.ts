@@ -1,6 +1,6 @@
 import type { AuthApi } from './authApi';
 import { refreshInSequence } from './session';
-import { ApiError, type ApiErrorCode, type User } from './types';
+import { ApiError, type ApiErrorCode, type Device, type User } from './types';
 
 const OFFLINE = 'Could not reach PIVERSE. Check your connection and try again.';
 const FALLBACK = 'Something went wrong. Please try again.';
@@ -82,6 +82,14 @@ export function createHttpAuthApi(baseUrl: string): AuthApi {
       }
     },
     setPhoto: async (jpeg) => (await request<{ user: User }>('/auth/me/photo', { method: 'PUT', body: jpeg })).user,
+    updateMe: async (p) => (await request<{ user: User }>('/auth/me', { method: 'PUT', body: JSON.stringify(p) })).user,
+    changePassword: (current, password) => post<void>('/auth/me/password', { current, password }),
+    devices: async () => (await request<{ devices: Device[] }>('/auth/me/devices')).devices,
+    endDevices: (id) => post<void>('/auth/me/devices/end', { id }),
+    deleteAccount: async (password) => {
+      await post<void>('/auth/me/delete', { password });
+      csrf = null;
+    },
     forgotPassword: (email) => post<void>('/auth/forgot-password', { email }),
     verifyResetCode: async (email, code) => (await post<{ resetToken: string }>('/auth/verify-reset-code', { email, code })).resetToken,
     resetPassword: (resetToken, password) => post<void>('/auth/reset-password', { resetToken, password }),

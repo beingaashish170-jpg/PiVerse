@@ -1,17 +1,15 @@
 import { Link, useParams } from 'react-router-dom';
 import AppShell from '../../components/app/AppShell';
 import Icon from '../../components/app/Icon';
-import { Cover } from '../../components/training/Book';
 import CentreWorld from '../../components/training/CentreWorld';
-import { coverOf } from '../../components/training/covers';
 import Guide from '../../components/training/Guide';
-import TrailMap from '../../components/training/TrailMap';
+import Textbook from '../../components/training/Textbook';
 import { useAuth } from '../../features/auth';
 import { training } from '../../features/learning/training';
 import { useLoad } from '../../features/learning/useLoad';
 import { TRAINING_PLACE } from './place';
 
-/** A subject's chapters, as the trail map pinned up in its classroom: what each holds, and how far the student has prepared. */
+/** A subject's textbook, taken down from the classroom's shelf: one chooses a chapter in it and goes on to the Pathshala. */
 export default function SubjectPage() {
   const { subjectId = '' } = useParams();
   const { user } = useAuth();
@@ -28,20 +26,11 @@ export default function SubjectPage() {
         {status === 'error' && <p className="lp-err" role="alert">{error} <button type="button" className="btn btn-line sm" onClick={reload}>Try again</button></p>}
         {data && user && (
           <>
-            <Guide id={user.profile.guide} mood={ready.length > 0 && !next ? 'cheer' : 'wave'} say={!chapters.length ? 'This map is still empty. Come back soon.'
-              : !next ? (ready.length ? <><b>You walked the whole trail!</b> Every open chapter is prepared.</> : 'We are still marking this trail. The first stop opens soon.')
+            <Textbook outline={data} next={next} key={data.subject.id} />
+            <Guide id={user.profile.guide} mood={ready.length > 0 && !next ? 'cheer' : 'wave'} say={!chapters.length ? 'This book is still empty. Come back soon.'
+              : !next ? (ready.length ? <><b>You finished the whole book!</b> Every open chapter is prepared.</> : 'These chapters are still being written. The first one opens soon.')
               : next.status === 'started' ? <><b>We’re at {next.title}.</b> {next.percent ? `You’re ${next.percent}% through it.` : 'You’ve looked inside already.'} Shall we carry on?</>
-              : done ? <><b>{done} of {ready.length} prepared.</b> {next.title} is our next stop.</> : <><b>This is our trail.</b> We start at {next.title} and follow the path.</>} />
-            <div className="map">
-              <header className="map-head">
-                <span className="map-book" style={{ background: coverOf(data.subject).cloth }}><Cover s={data.subject} /></span>
-                <div>
-                  <h1 className="tr-h1">{data.subject.name}{data.subject.nameNe && <> <span lang="ne">{data.subject.nameNe}</span></>}</h1>
-                  <p className="tr-sub">{data.grade.name}{ready.length > 0 && ` · ${done} of ${ready.length} ${ready.length === 1 ? 'chapter' : 'chapters'} prepared`}</p>
-                </div>
-              </header>
-              {chapters.length === 0 ? <p className="lp-wait">This subject has no chapters yet. Check back soon.</p> : <TrailMap units={data.units} guide={user.profile.guide} next={next?.id} />}
-            </div>
+              : done ? <><b>{done} of {ready.length} prepared.</b> {next.title} comes next, or pick any chapter.</> : <><b>Pick any chapter.</b> {next.title} is a good place to start.</>} />
           </>
         )}
       </div>

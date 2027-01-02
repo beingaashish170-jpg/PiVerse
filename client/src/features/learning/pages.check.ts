@@ -1,9 +1,9 @@
-/** node src/features/learning/pages.check.ts: the book's pages, the way its leaves turn, and a room that is kept shut. */
+/** node src/features/learning/pages.check.ts: the book's pages, the way its leaves turn, and the subject's textbook. */
 import assert from 'node:assert/strict';
-import { withShut } from './closed.ts';
+import { bookOf, openingOf, pagesAt } from './textbook.ts';
 import { columnOf, orderOf, spreads } from './pages.ts';
 import { leaves } from '../../world/rooms.ts';
-import type { ChapterSummary, SessionState } from './training';
+import type { ChapterSummary } from './training';
 
 const col = 300, gap = 60;
 assert.equal(spreads(300, col, gap, true), 1); // one column
@@ -16,11 +16,12 @@ assert.equal(leaves([1001, 0], [1001, 1]), 1);
 assert.equal(leaves([1001, 2], [1001, 0]), -2);
 assert.equal(leaves([1001, 4], [1003, 0]), 5); // a later chapter: a run of leaves, forward
 assert.equal(leaves([2001, 0], [1003, 0]), -5);
-// with the third room shut, a chapter is prepared when the other two are done, and nobody is let in there
-const room = (session: SessionState['session'], completedAt: string | null, after: SessionState['after'] = null): SessionState => ({ session, ready: true, count: 2, watched: 1, completedAt, after });
-const chapter = (...sessions: SessionState[]) => withShut({ sessions, percent: 0, preparedAt: null, status: 'started' } as unknown as ChapterSummary);
-const both = chapter(room('videos', '2026-01-01'), room('concepts', '2026-01-02'), room('techniques', null, 'concepts'));
-assert.deepEqual([both.status, both.percent, both.preparedAt, both.sessions[2]!.ready, both.sessions[2]!.after], ['prepared', 100, '2026-01-02', false, 'concepts']);
-assert.equal(chapter(room('videos', null), room('concepts', '2026-01-02'), room('techniques', '2026-01-03')).percent, 75); // half the videos, all of the reading
-assert.equal(chapter(room('techniques', null)).status, 'soon');
+// the textbook: a chapter starts on the left, its number in the contents is its page, and no unit's name is left alone at the foot of a page
+const units = [1, 2, 3].map((u) => ({ id: `u${u}`, title: `Unit ${u}`, titleNe: '', chapters: Array.from({ length: u * 4 }, (_, i) => ({ id: `${u}.${i + 1}`, code: `${u}.${i + 1}` }) as ChapterSummary) }));
+for (const two of [true, false]) for (const some of [units, units.slice(0, 1), []]) {
+  const book = bookOf(some, two), rows = book.flatMap((p) => (p.kind === 'contents' ? p.rows : []));
+  assert.equal(rows.filter((e) => 'page' in e).length, some.flatMap((u) => u.chapters).length);
+  for (const p of book) if (p.kind === 'contents') assert.ok(p.rows.length <= 7 && !(p.rows.length && 'unit' in p.rows.at(-1)!));
+  for (const e of rows) if ('page' in e) { const p = book[e.page]!; assert.ok(p.kind === 'chapter' && p.chapter.id === e.chapter.id); assert.equal(pagesAt(book, openingOf(e.page, two), two)[two ? 0 : 1], p); }
+}
 console.log('pages ok');

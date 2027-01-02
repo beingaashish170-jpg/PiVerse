@@ -3,15 +3,15 @@ import type { Pool } from 'pg';
 import { tx } from '../database/pool.js';
 import type { Mailer } from '../emails/mailer.js';
 import { resetPasswordMessage, verifyEmailMessage } from '../emails/templates.js';
-import type { SessionMeta } from '../repositories/sessionRepository.js';
-import { revokeAllForUser } from '../repositories/sessionRepository.js';
+import type { DeviceRow, SessionMeta } from '../repositories/sessionRepository.js';
+import { listActive, revokeAllForUser, revokeOthers } from '../repositories/sessionRepository.js';
 import * as users from '../repositories/userRepository.js';
 import { type PublicUser, toPublicUser, type UserRow } from '../repositories/userRepository.js';
 import { dummyHash, hashPassword, verifyPassword } from '../utils/crypto.js';
 import { AppError, invalidCode, unauthorized } from '../utils/errors.js';
-import type { SignupInput } from '../validators/authSchemas.js';
+import type { SignupInput, UpdateMe } from '../validators/authSchemas.js';
 import type { CodeService } from './codeService.js';
-import type { Tokens, TokenService } from './tokenService.js';
+import type { AccessClaims, Tokens, TokenService } from './tokenService.js';
 
 type Deps = { pool: Pool; mailer: Mailer; log: Logger; codes: CodeService; tokens: TokenService };
 export type Session = { user: PublicUser; tokens: Tokens };
@@ -24,6 +24,14 @@ export function createAuthService({ pool, mailer, log, codes, tokens }: Deps) {
     mailer.send({ to: user.email, ...build(user.name) }).catch((err: unknown) => {
       log.error({ err, userId: user.id }, 'email send failed');
     });
+  }
+
+  /** Asks for the password again before something that can't be taken back. */
+  async function prove(userId: string, password: string, field: string): Promise<UserRow> {
+    const user = await users.findUserById(pool, userId);
+    if (!user) throw unauthorized();
+    if (!(await verifyPassword(user.password_hash, password))) throw new AppError(400, 'invalid_credentials', 'That isn’t your current password.', field);
+    return user;
   }
 
   return {
@@ -95,6 +103,35 @@ export function createAuthService({ pool, mailer, log, codes, tokens }: Deps) {
       const user = await users.findUserById(pool, userId);
       if (!user) throw unauthorized();
       return toPublicUser(user);
+    },
+
+    async update(userId: string, patch: UpdateMe): Promise<PublicUser> {
+      const user = await users.updateUser(pool, userId, patch);
+      if (!user) throw unauthorized();
+      return toPublicUser(user);
+    },
+
+    /** Needs the current password. Every other device is signed out; this one stays. */
+    async changePassword({ userId, sessionId }: AccessClaims, current: string, password: string): Promise<void> {
+      const user = await prove(userId, current, 'current');
+      if (password.toLowerCase() === user.email) throw new AppError(400, 'validation', 'Your password can’t be your email.', 'password');
+      if (password === current) throw new AppError(400, 'validation', 'That is the password you already have.', 'password');
+      const passwordHash = await hashPassword(password);
+      await tx(pool, async (c) => {
+        await users.updatePassword(c, userId, passwordHash);
+        await revokeOthers(c, userId, sessionId);
+      });
+    },
+
+    devices: ({ userId, sessionId }: AccessClaims): Promise<DeviceRow[]> => listActive(pool, userId, sessionId),
+
+    /** Signs out one other device, or all of them. */
+    endDevices: ({ userId, sessionId }: AccessClaims, id?: string): Promise<void> => revokeOthers(pool, userId, sessionId, id ?? null),
+
+    async deleteAccount(userId: string, password: string): Promise<void> {
+      await prove(userId, password, 'password');
+      await users.deleteUser(pool, userId);
+      log.info({ userId }, 'account deleted by its owner');
     },
 
     /** Stores the student's photo. Only a JPEG (checked by its first and last bytes); size is capped by the route. */

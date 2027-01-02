@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { GuideId } from '../features/auth/types';
+import type { Outfit } from '../features/settings/settle';
 import { journey, type Kind, type Place, type RideEvent } from './journey';
 
 /**
@@ -13,6 +14,8 @@ export type CampMark = 'done' | 'current' | 'open' | 'locked' | 'soon';
 export type Scene = {
   shot: Shot;
   guide?: GuideId;
+  /** clothes tried on in the office; otherwise the ones they chose */
+  outfit?: Outfit;
   /** the subject whose mountain stands at the end of the valley */
   subject?: string;
   /** its camps, in order, with this student's progress */
@@ -94,6 +97,16 @@ export const stage = {
   get: () => state,
   set(patch: Partial<State>) { state = { ...state, ...patch }; subs.forEach((f) => f()); },
   on(f: () => void) { subs.add(f); return () => { subs.delete(f); }; },
+};
+
+/** Moments one can hear: what happens in the world, and whether a video has the word. `t`: how far into the opening story it is. */
+const ears = new Set<(name: string) => void>(), heard = new Set<() => void>();
+export const cues = {
+  t: 0, playing: false,
+  say(name: string) { ears.forEach((f) => f(name)); },
+  hear(f: (name: string) => void) { ears.add(f); return () => { ears.delete(f); }; },
+  on(f: () => void) { heard.add(f); return () => { heard.delete(f); }; },
+  setPlaying(p: boolean) { if (cues.playing !== p) { cues.playing = p; heard.forEach((f) => f()); } },
 };
 
 /** Elements that follow a spot in the world: the world moves them itself, so React never re-renders for the camera. */

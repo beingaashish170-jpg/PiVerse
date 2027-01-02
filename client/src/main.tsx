@@ -8,7 +8,6 @@ import '@fontsource/mukta/700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/intro.css';
-import './styles/header.css';
 import './styles/hero.css';
 import './styles/route.css';
 import './styles/sections.css';

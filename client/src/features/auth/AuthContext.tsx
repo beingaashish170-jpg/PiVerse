@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react
 import { Navigate, useLocation } from 'react-router-dom';
 import { authApi } from './client';
 import { broadcast, onAuthMessage } from './session';
-import type { LoginPayload, SignupPayload, User } from './types';
+import type { LoginPayload, SignupPayload, UpdateMe, User } from './types';
 
 import { Ctx, type Status, useAuth } from './useAuth';
 
@@ -60,7 +60,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser((u) => (u ? { ...u, photo } : u));
   }, []);
 
-  const value = useMemo(() => ({ user, status, signup, verifyEmail, login, logout, addXp, setPhoto }), [user, status, signup, verifyEmail, login, logout, addXp, setPhoto]);
+  const updateMe = useCallback(async (p: UpdateMe) => { setUser(withBetaXp(await authApi.updateMe(p))); }, []);
+  const deleteAccount = useCallback(async (password: string) => {
+    await authApi.deleteAccount(password);
+    setUser(null); setStatus('signed-out'); broadcast({ type: 'signed-out' });
+  }, []);
+
+  const value = useMemo(() => ({ user, status, signup, verifyEmail, login, logout, addXp, setPhoto, updateMe, deleteAccount }), [user, status, signup, verifyEmail, login, logout, addXp, setPhoto, updateMe, deleteAccount]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

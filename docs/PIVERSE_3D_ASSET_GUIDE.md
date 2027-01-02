@@ -32,12 +32,17 @@ scene.add(m.mesh(M.flat));        // one mesh, one draw call
 | Blender source | Run with | Gives | Used by |
 |---|---|---|---|
 | `blender/places/town.py` (`town.blend`) | `blender -b -P blender/places/town.py` | `town.glb`, and `town_lite.glb` for phones: tea shop, medal shop, office, temple, Training Centre, trail gate | `places.ts` |
-| `blender/places/training.py` (`training.blend`) | `blender -b -P blender/places/training.py` | `training.glb`: the projector room and the library, their light baked into the vertex colours | `rooms.ts` |
+| `blender/places/training.py` (`training.blend`) | `blender -b -P blender/places/training.py` | `training.glb`: the projector room, the library and the practice room, their light baked into the vertex colours | `rooms.ts` |
+| `blender/environment/nature.py` (`nature.blend`) | `blender -b -P blender/environment/nature.py` | `nature.glb`, `nature_lite.glb`: trees, bushes, rocks, flowers, drawn as instances | `nature.ts` |
+| `blender/environment/land.py` (`land.blend`) | `blender -b -P blender/environment/land.py` | `land.glb`, `land_lite.glb`: the far range and the larger landforms | `land.ts` |
+| `blender/characters/people.py` | `blender -b -P blender/characters/people.py` | `people.glb`; `outfits.glb` (the four students in school and trekking clothes, same skeleton, no clips); the twelve portraits in `public/images/characters/` | `live/cast.ts`, the office |
 
 - `training.glb` is fetched only when somebody goes to the Training Centre.
 - `SCREEN`, `LENS`, `STAND` and `SLOTS` in `training.py` and the numbers at the top of `rooms.ts` say where the screen, the lens, the lectern and the shelf places are. Change both or neither.
 - The video is the page's own player, laid on the screen; the book's pages are the page's own text, laid on the paper (`inRoom` in `valley.ts`). Nothing is a picture of a player or of a page.
-- `CLOSED` in `features/learning/closed.ts` names the rooms that are shut. Take `techniques` out of it to open the Technique Room.
+- All three rooms of the Pathshala are open.
+- `outfits.glb` is fetched only for a student who wears one, or tries one on in the office. A new outfit needs its look in `people.py` (beside `school()` and `trek()`), `Outfit` in `settle.ts` and the server's `settings` schema.
+- `land.py` and `nature.py` read `survey.json`, the heights and places of the coded valley. After changing `ground()`, write it afresh with `blender/environment/survey.ts`.
 - After moving anything solid, run `npm run walkmap`, and add it to `SOLID` in `film.ts` if the camera passes near.
 
 ## Budgets

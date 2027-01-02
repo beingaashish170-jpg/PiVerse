@@ -1,6 +1,8 @@
-/** Whether the visitor asked for less motion. Read at call time, so it follows the setting live. */
+import { prefs } from '../../features/settings/prefs';
+
+/** Whether the visitor asked for less motion, on their device or in the office. Read at call time, so it follows the setting live. */
 export const prefersReduced = () =>
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  prefs.get().motion === 'less' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const INTRO_KEY = 'piverse:intro-done';
 /** Whether the landing intro already played in this tab. */

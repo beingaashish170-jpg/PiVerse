@@ -6,6 +6,7 @@ import {
 } from './pamphlet';
 import { stage as valley, useScene, useWorld } from '../../../world/stage';
 import { flight, flightTime } from './flight';
+import SoundButton from '../../../features/sound/SoundButton';
 import Stage, { type StageHandle } from './Stage';
 import { LAST, SLIDES } from './scenes';
 
@@ -455,6 +456,7 @@ export default function Deck({ ready, slides }: { ready: boolean; slides: SlideR
           <button type="button" className="dk-arrow" onClick={() => aim() < LAST && go(aim() + 1, { manual: true })} aria-disabled={active === LAST} aria-label="Next stop">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
           </button>
+          <SoundButton className="dk-play" />
         </div>
 
         <div className="dk-cta">

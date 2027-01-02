@@ -1,4 +1,4 @@
-"""Makes everybody who lives in the valley: blender -b -P people.py  ->  people.blend and client/public/models/people.glb
+"""Makes everybody who lives in the valley: blender -b -P people.py  ->  people.blend and client/public/models/people.glb, outfits.glb
 Each look is clothes, hair and things on one body; the looks below are all there is to edit to dress somebody differently."""
 import bpy, math, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
@@ -112,8 +112,8 @@ class Body(Shape):
             if kind == 'long': B(0, .05, .84, (.1, .07, .05))
             s.loft([(V(0, -.05, 1.62), .125 * q, .09 * q), (V(0, -.068, 1.5), .132, .078), (V(0, -.095, 1.37), .135, .05), (V(0, -.118, 1.22), .11, .03), (V(0, -.125, 1.12), .06, .014)], top, back, 12, axis=(0, 0, 1))
             if kind == 'veil': B(0, -.024, .7, (.143, .149, .118), c2, 14, 9); s.strap([H(math.sin(a) * .143, .0 + math.cos(a) * .105, .72 + .3 * (math.cos(a) - .2)) for a in (-1.5, -1, -.5, 0, .5, 1, 1.5)], .018, .006, c3 or C['glow'], W)
-        if kind == 'braids':
-            B(0, .05, .84, (.1, .07, .05))
+        if kind in ('braids', 'plaits'): # plaits: only what hangs out from under a hat
+            if kind == 'braids': B(0, .05, .84, (.1, .07, .05))
             for x in (-1, 1):
                 w = lambda r, i, p: {'head': max(.0, min(1, (p[2] - 1.34) / .2)), 'chest': 1 - max(.0, min(1, (p[2] - 1.34) / .2))}
                 s.loft([(H(x * .11, -.05, .5), .028, .028), (H(x * .14, -.035, .25), .03, .03), (V(x * .132, .03, 1.39), .024, .024), (V(x * .125, .085, 1.28), .024, .022), (V(x * .122, .1, 1.2), .008, .008)], c, w, 8)
@@ -210,6 +210,29 @@ def _(b): # a doko, the basket every hill path knows, carried from the forehead
     for x, f, z, r, c in ((-.08, -.34, 1.48, .12, C['leaf']), (.1, -.3, 1.49, .11, C['leafDk']), (.01, -.42, 1.5, .1, '#7FAE62'), (.02, -.28, 1.53, .08, C['glow'])): b.ball(V(x, f, z), (r, r, r * .8), c, W, 8, 5)
     for x in (-1, 1): b.strap([b.h(x * .02, .145, .74), b.h(x * .11, .06, .72), b.h(x * .15, -.06, .6), V(x * .17, -.24, 1.35)], .035, .008, C['cream'], lambda r, i, p: {'head': 1} if p[2] > 1.55 else {'chest': 1})
 
+# What the four may wear instead of their own people's clothes, chosen in the office: <who>_school and <who>_trek. They go into
+# outfits.glb, fetched only by a student who wears one. Faces, skin and build stay theirs.
+WHO = { # skin, wide, head, girl, face, hair at school, hair on the trail, jacket, trim
+    'gurung': ('#D09A6C', .9, 1.02, True, dict(tika=C['lali'], lash=True), ('braids', dict(c2=C['lali'])), ('beanie', dict(c2='#8E2A4A', c3=C['glow'])), '#B8324A', '#7A1E3A'),
+    'bahun': ('#C68A5A', 1.0, 1.0, False, dict(tika=C['lali']), ('topi', dict(c2='#3A2440', c3=C['lali'])), ('beanie', dict(c2='#2F3550', c3='#F2C14E')), '#2F5BB7', '#2F3550'),
+    'newar': ('#B97A4E', .9, 1.02, True, dict(tika=C['lali'], lash=True), ('pony', dict(c2=C['lali'])), ('bun', dict(c2=C['glow'])), '#2F7D8C', '#1F4F5A'),
+    'madhesi': ('#946038', 1.0, 1.0, False, dict(mustache=C['hair']), ('side', {}), ('cap', dict(c2='#E8743B', c3='#3A3F55')), '#E8A33B', '#3A3F55')}
+def school(b, girl, face, hair, jacket, trim): # the sky-blue shirt and navy of the village's own school
+    b.shirt('#BFD4F2', .94 if girl else .9, .003)
+    if girl:
+        b.skirt('#2E3A63', hem=.46, out=.23, n=20, folds=.008)
+        for n, q in (('L', 1), ('R', -1)): b.shins(n, q, .5); b.loft([(V(q * .09, 0, .08), .042, .042), (V(q * .09, 0, .3), .054, .054), (V(q * .09, 0, .4), .055, .055)], '#F4F3FC', lambda r, i, p, n=n: leg_w(n, p[2]), 8, axis=(0, 0, 1))
+    else: b.legs('#2E3A63'); b.belt('#2B211E', tall=.03, r=.007)
+    b.arms('#BFD4F2', .2, .01); b.throat(); b.collar('#BFD4F2'); b.strap([V(0, .078, 1.39), V(0, .124, 1.28), V(0, .118, 1.07)], .042, .01, '#7A1E2C', trunk, across=(0, -1, 0))
+    b.shoes('#1E1A1E'); b.face(**face); b.hair(hair[0], **hair[1]); b.pack(jacket, trim)
+def trek(b, girl, face, hair, jacket, trim): # a warm jacket, walking trousers and boots, and a bigger pack
+    b.shirt(jacket, .84, .014, bust=.01 if girl else 0.0); b.legs('#6F6A55' if not girl else '#4A4F63', wide=.002, tight=.0); b.arms(jacket, loose=.006, cuff=trim); b.throat(); b.scarf(C['cream'], False); b.belt(trim, .95, .05, .018)
+    b.strap([V(0, .085, 1.36), V(0, .142, 1.26), V(0, .136, .97)], .016, .006, C['cream'], trunk, across=(0, -1, 0))
+    b.shoes('#7A4A2E', '#E9DCC4'); b.face(**face); [b.hair('plaits', c2=C['glow']) for _ in range(girl and hair[0] == 'beanie')]; b.hair(hair[0], **hair[1]); b.pack(trim, C['glow'], 1.2); b.loft([(V(-.16, -.2, 1.0), .045, .045), (V(.16, -.2, 1.0), .045, .045)], '#8FA05A', {'chest': .5, 'spine': .5}, 10)
+for who, (skin, wide, hs, girl, face, at_school, on_trail, jacket, trim) in WHO.items():
+    for kind, dress, hair in (('school', school, at_school), ('trek', trek, on_trail)):
+        wear(f'{who}_{kind}', skin, wide, hs)(lambda b, d=dress, a=(girl, face, hair, jacket, trim): d(b, *a))
+
 def cloth_or_trunk(r, i, p): return cloth_w(r, i, p) if p[2] < .95 else spine_w(p[2])
 
 def build():
@@ -220,6 +243,19 @@ def build():
         for k in (me, low): a = k.modifiers.new('Folk', 'ARMATURE'); a.object = o
     rig.animate(o); return o, out
 
+def portraits():
+    """The four in each of their clothes, standing as they do in the valley: client/public/images/characters/<who>_<clothes>.webp, for the office."""
+    sc = bpy.context.scene; cam = bpy.data.objects.new('CAM', bpy.data.cameras.new('CAM')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'; cam.data.ortho_scale = 2.0; cam.location = V(0, 6, .93); cam.rotation_euler = (math.pi / 2, 0, math.pi if V(0, 1, 0).y > 0 else 0)
+    o = next(x for x in bpy.data.objects if x.type == 'ARMATURE'); turned = o.rotation_euler.z; o.rotation_euler.z += .3; sc.frame_set(12); folk = [m for m in bpy.data.objects if m.type == 'MESH']; before = {m: m.hide_render for m in folk}
+    sc.render.engine = 'BLENDER_WORKBENCH'; sc.display.shading.light = 'STUDIO'; sc.display.shading.color_type = 'VERTEX'; sc.display.shading.show_specular_highlight = False; sc.view_settings.view_transform = 'Standard'; sc.view_settings.exposure = .55; sc.render.film_transparent = True
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 260, 440, 100; sc.render.image_settings.file_format = 'WEBP'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.image_settings.quality = 82
+    for who in WHO:
+        for kind in ('own', 'school', 'trek'):
+            for m in folk: m.hide_render = m.name != (who if kind == 'own' else f'{who}_{kind}')
+            sc.render.filepath = os.path.join(HERE, '..', '..', 'client', 'public', 'images', 'characters', f'{who}_{kind}.webp'); bpy.ops.render.render(write_still=True)
+    for m, h in before.items(): m.hide_render = h
+    o.rotation_euler.z = turned; bpy.data.objects.remove(cam)
+
 if __name__ == '__main__':
     o, out = build()
     for m in out: m.data.calc_loop_triangles()
@@ -228,4 +264,6 @@ if __name__ == '__main__':
     for m in out: m.hide_render = m.name.endswith('_far')
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'people.blend'))
     for m in out: m.hide_render = False
-    common.export(os.path.join(HERE, '..', '..', 'client', 'public', 'models', 'people.glb'), [o, *out], True)
+    common.export(os.path.join(HERE, '..', '..', 'client', 'public', 'models', 'people.glb'), [o, *(m for m in out if '_' not in m.name.removesuffix('_far'))], True)
+    common.export(os.path.join(HERE, '..', '..', 'client', 'public', 'models', 'outfits.glb'), [o, *(m for m in out if '_' in m.name.removesuffix('_far'))], True, clips=False)
+    portraits()

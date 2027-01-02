@@ -3,8 +3,8 @@ import { clamp, drop, easeIO, laidLit, lerp, rnd } from './kit.ts';
 import type { Scene } from './stage';
 
 /**
- * The two rooms one learns in, behind the hall's doors (modelled and lit in blender/places/training.py): the projector room and
- * the library. The page's own player is laid on the screen and the page's own text on the open book, so what moves in 3D is the real
+ * The three rooms of the Pathshala, behind the hall's doors (modelled and lit in blender/places/training.py): the lecture hall, the
+ * library and the workshop. The page's own player is laid on the screen and the page's own text on the open book, so what moves in 3D is the real
  * lesson and not a picture of it. Numbers as in training.py; everything is in the school's own frame.
  */
 export const ROOMS = [-7, 0, 7] as const;
@@ -113,7 +113,7 @@ export function buildCinema(parent: Group, walls: MeshBasicMaterial) {
   const sheet = (a: Vector3, b: Vector3) => { pos.push(...LENS.toArray(), ...a.toArray(), ...b.toArray()); far.push(0, 1, 1); }, mid = (a: Vector3, b: Vector3) => a.clone().lerp(b, 0.5);
   c.forEach((p, i) => { sheet(p, c[(i + 1) % 4]!); }); sheet(mid(c[0]!, c[3]!), mid(c[1]!, c[2]!)); sheet(mid(c[0]!, c[1]!), mid(c[2]!, c[3]!));
   const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('far', new BufferAttribute(new Float32Array(far), 1));
-  const on = { value: 0 }, beam = new Mesh(geo, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { on }, vertexShader: 'attribute float far; varying float f; void main() { f = far; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float on; varying float f; void main() { gl_FragColor = vec4(vec3(.72, .8, 1.) * on * (.26 * pow(1. - f, 2.) + .055 * (1. - f)), 1.); }' }));
+  const on = { value: 0 }, beam = new Mesh(geo, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { on }, vertexShader: 'attribute float far; varying float f; void main() { f = far; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float on; varying float f; void main() { gl_FragColor = vec4(vec3(.72, .8, 1.) * on * (.26 * pow(1. - f, 2.) + .055 * (1. - f)), 1.); gl_FragColor.rgb = sRGBTransferEOTF(gl_FragColor).rgb;\n#include <colorspace_fragment>\n}' }));
   const dust = new BufferGeometry(), at = new Float32Array(150 * 3), p = new Vector3(); for (let i = 0; i < 150; i++) { const k = 0.06 + rnd() * 0.9; p.set(SCREEN.x + (rnd() - 0.5) * SCREEN.w, SCREEN.y + (rnd() - 0.5) * SCREEN.h, SCREEN.z).sub(LENS).multiplyScalar(k).add(LENS).toArray(at, i * 3); }
   dust.setAttribute('position', new BufferAttribute(at, 3)); const motes = new Points(dust, new PointsMaterial({ color: '#CBD8FF', size: 0.018, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending }));
   const white = new MeshBasicMaterial({ color: '#07070D' }), sheet_ = new Mesh(new PlaneGeometry(SCREEN.w, SCREEN.h), white); sheet_.position.set(SCREEN.x, SCREEN.y, SCREEN.z + 0.02); beam.frustumCulled = motes.frustumCulled = false; parent.add(sheet_, beam, motes);
@@ -130,11 +130,11 @@ export function buildCinema(parent: Group, walls: MeshBasicMaterial) {
   };
 }
 
-/** Both rooms, dark and empty until their models have come. */
+/** The rooms, dark and empty until their models have come. */
 export function buildRooms(parent: Group) {
   const walls = laidLit(), warm = laidLit(), cinema = buildCinema(parent, walls), books = buildBooks(parent);
   return {
     cinema, books,
-    furnish(parts: Map<string, BufferGeometry>) { for (const [n, i] of [['cinema', 0], ['cinema_lit', 0], ['reading', 1], ['reading_lit', 1]] as const) { const g = parts.get(n); if (!g) throw new Error(`training.glb has no ${n}`); const m = new Mesh(g, n === 'cinema' ? walls : warm); m.position.x = ROOMS[i]; m.matrixAutoUpdate = false; m.updateMatrix(); parent.add(m); } },
+    furnish(parts: Map<string, BufferGeometry>) { for (const [n, i] of [['cinema', 0], ['cinema_lit', 0], ['reading', 1], ['reading_lit', 1], ['practice', 2], ['practice_lit', 2]] as const) { const g = parts.get(n); if (!g) throw new Error(`training.glb has no ${n}`); const m = new Mesh(g, n === 'cinema' ? walls : warm); m.position.x = ROOMS[i]; m.matrixAutoUpdate = false; m.updateMatrix(); parent.add(m); } },
   };
 }

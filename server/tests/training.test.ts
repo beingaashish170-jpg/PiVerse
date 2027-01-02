@@ -204,7 +204,7 @@ describe('migration 006', () => {
       const user = got((await pool.query<{ id: string }>("INSERT INTO users (email, password_hash, name, guide, grade, goal, xp) VALUES ('a@b.co', 'x', 'Pema', 'gurung', 10, 'keep-up', 120) RETURNING id")).rows[0]).id;
       await pool.query('INSERT INTO level_progress (user_id, node_id, percent, stars, passed) VALUES ($1, $2, 80, 2, true)', [user, t1.id]);
 
-      expect(await migrate(pool)).toEqual(['006_training_centre.sql']);
+      expect(await migrate(pool)).toEqual(['006_training_centre.sql', '007_settings.sql']);
 
       const level = async (id: string) => got((await pool.query<{ draft: object; published: object | null }>('SELECT draft, published FROM level_content WHERE node_id = $1', [id])).rows[0]);
       expect(await level(t1.id)).toEqual({ draft: { blocks: [q] }, published: { blocks: [q] } });

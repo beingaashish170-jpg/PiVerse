@@ -2,10 +2,11 @@ import { AnimationMixer, Bone, CanvasTexture, Group, LoopOnce, LoopRepeat, Matri
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { GuideId } from '../../features/auth/types';
+import type { Outfit } from '../../features/settings/settle';
 import { clamp, M } from '../kit.ts';
 
 /** Everybody in the valley, modelled and animated in Blender (blender/characters). One skeleton, one material: a person is one draw call. */
-export type Look = GuideId | 'driver' | 'chiya' | 'uncle' | 'medal' | 'didi' | 'schoolboy' | 'schoolgirl' | 'monk' | 'grandma' | 'trekker' | 'office' | 'hoodie' | 'sari' | 'porter' | 'clerk';
+export type Look = GuideId | `${GuideId}_${Exclude<Outfit, 'own'>}` | 'driver' | 'chiya' | 'uncle' | 'medal' | 'didi' | 'schoolboy' | 'schoolgirl' | 'monk' | 'grandma' | 'trekker' | 'office' | 'hoodie' | 'sari' | 'porter' | 'clerk';
 export type Pose = 'idle' | 'look' | 'walk' | 'turn' | 'talk' | 'wave' | 'cheer' | 'reach' | 'pray' | 'sit' | 'sitdown' | 'standup' | 'drink' | 'read' | 'drive' | 'weary' | 'ponder' | 'despair' | 'behold' | 'offer';
 export type Person = {
   root: Group; pose: Pose;
@@ -16,7 +17,9 @@ export type Person = {
   /** puts a flat thing (paper, ticket; its front to +z, upright) in the right hand, `side` metres toward the body's middle */
   give: (o: Object3D, side: number) => void;
 };
-export type Cast = { person: (w: Look) => Person };
+/** What a student looks like in the clothes they chose. */
+export const lookOf = (g: GuideId, o: Outfit): Look => (o === 'own' ? g : `${g}_${o}`);
+export type Cast = { person: (w: Look) => Person; has: (w: Look) => boolean; /** fetches the school and trail clothes, once */ outfits: () => Promise<void> };
 
 /** How tall they are beside each other, and who has something in the right hand. */
 const TALL: Partial<Record<Look, number>> = { gurung: 0.95, newar: 0.94, medal: 0.94, didi: 0.96, sari: 0.95, grandma: 0.89, schoolboy: 0.84, schoolgirl: 0.82, hoodie: 0.97, uncle: 0.97, monk: 0.98, porter: 0.97 };
@@ -30,6 +33,7 @@ export async function loadCast(): Promise<Cast> {
   try {
     const { scene, animations } = await new GLTFLoader().setDRACOLoader(unpack).loadAsync('/models/people.glb');
     const shapes = new Map<string, { geometry: BufferGeometry; bind: Matrix4 }>(); let bones: string[] = [], inverses: Matrix4[] = [], pace = { walk: 1.25, run: 3.7, weary: 0.78 };
+    const take = (from: Object3D) => { const skins: SkinnedMesh[] = []; from.traverse((o) => { if (o instanceof SkinnedMesh) skins.push(o); }); for (const s of skins) { shapes.set(s.name, { geometry: s.geometry, bind: s.bindMatrix }); s.removeFromParent(); } };
     const skins: SkinnedMesh[] = []; scene.traverse((o) => { if (o instanceof SkinnedMesh) skins.push(o); if (o.userData.walk) pace = o.userData as typeof pace; });
     for (const s of skins) { shapes.set(s.name, { geometry: s.geometry, bind: s.bindMatrix }); bones = s.skeleton.bones.map((b) => b.name); inverses = s.skeleton.boneInverses; s.removeFromParent(); }
     const clips = new Map(animations.map((c) => [c.name, c])), carry = clips.get('carry');
@@ -41,7 +45,7 @@ export async function loadCast(): Promise<Cast> {
     function person(w: Look): Person {
       const near = shapes.get(w)!, far = shapes.get(`${w}_far`) ?? near, root = new Group(), rig = scene.clone(true), by = new Map<string, Object3D>(); rig.traverse((o) => by.set(o.name, o));
       const mesh = new SkinnedMesh(near.geometry, M.soft); mesh.bind(new Skeleton(bones.map((n) => by.get(n) as Bone), inverses), near.bind); mesh.boundingSphere = ROUND; mesh.castShadow = false;
-      root.add(rig, mesh, shade(0.42)); root.userData.tall = TALL[w] ?? 1; root.scale.setScalar(TALL[w] ?? 1);
+      root.add(rig, mesh, shade(0.42)); root.userData.tall = TALL[w.split('_')[0] as Look] ?? 1; root.scale.setScalar(root.userData.tall as number);
       const mixer = new AnimationMixer(rig), acts = new Map<string, AnimationAction>(), head = by.get('head')!;
       const act = (n: string) => { let a = acts.get(n); if (!a) { a = mixer.clipAction((HOLDS.has(w) && held.get(n)) || clips.get(n)!); acts.set(n, a); } return a; };
       let on = '', now: AnimationAction | null = null, turned = 0;
@@ -68,7 +72,11 @@ export async function loadCast(): Promise<Cast> {
       };
       p.tick(0, true); return p;
     }
-    return { person };
+    let more: Promise<void> | null = null;
+    return {
+      person, has: (w) => shapes.has(w),
+      outfits: () => (more ??= (async () => { const open = new DRACOLoader(); try { take((await new GLTFLoader().setDRACOLoader(open).loadAsync('/models/outfits.glb')).scene); } finally { open.dispose(); } })().catch((e: unknown) => { more = null; throw e; })),
+    };
   } finally { unpack.dispose(); }
 }
 

@@ -17,6 +17,11 @@ export function authRoutes(c: Controller, csrfIssue: RequestHandler, requireAuth
   r.post('/refresh', c.refresh);
   r.post('/logout', c.logout);
   r.get('/me', requireAuth, c.me);
+  r.put('/me', requireAuth, c.updateMe);
+  r.post('/me/password', limited(), requireAuth, c.changePassword);
+  r.get('/me/devices', requireAuth, c.devices);
+  r.post('/me/devices/end', requireAuth, c.endDevices);
+  r.post('/me/delete', limited(), requireAuth, c.deleteAccount);
   r.put('/me/photo', requireAuth, express.raw({ type: 'image/jpeg', limit: '64kb' }), c.setPhoto);
   r.post('/forgot-password', limited(), c.forgotPassword);
   r.post('/verify-reset-code', limited(), c.verifyResetCode);

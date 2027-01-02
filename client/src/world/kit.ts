@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, IcosahedronGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Euler, IcosahedronGeometry,
   Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, Vector4, type Material,
 } from 'three';
 
@@ -45,7 +45,7 @@ const LAID = `#include <color_fragment>
 #endif`;
 /** One light more, for a moment of the opening story: where it is, and how strong. Here and not a lamp of three's, which would cost every material a light all day. */
 export const lamp = { value: new Vector4() };
-const SHINE = `#include <lights_fragment_end>
+export const SHINE = `#include <lights_fragment_end>
   if (lamp.w > 0.) { vec3 to_ = lamp.xyz - placed; reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .8, .5) * lamp.w / (1. + dot(to_, to_) * .035) * (.35 + .65 * max(dot(normal, normalize((viewMatrix * vec4(to_, 0.)).xyz)), 0.)); }`;
 const laid = (m: MeshLambertMaterial | MeshBasicMaterial) => { m.onBeforeCompile = (s) => {
   s.uniforms.lamp = lamp;
@@ -72,13 +72,6 @@ export function rising<T extends Material>(base: T): T {
 
 /** The one clock of everything the wind and the water move. */
 export const wind = { value: 0 };
-/** Leaves: the higher up the tree, the further it bends. Each one sways in its own time. */
-export const leafy = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
-leafy.onBeforeCompile = (s) => {
-  s.uniforms.wind = wind;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph = instanceMatrix[3].x * .21 + instanceMatrix[3].z * .17, up = max(position.y - .5, 0.); transformed.xz += up * up * .012 * vec2(sin(wind * 1.1 + ph) + .4 * sin(wind * 2.7 + ph * 3.), cos(wind * .9 + ph));\n#endif');
-};
 /** Water: bands of light that run down it. */
 export const stream = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
 stream.onBeforeCompile = (s) => {
@@ -220,7 +213,6 @@ export function board(lines: { t: string; size: number; c?: string; ne?: boolean
 }
 
 export const ring = (r: number, w: number, seg = 24, arc = Math.PI * 2) => new TorusGeometry(r, w, 6, seg, arc);
-export const coneShape = (r: number, h: number, seg: number) => new ConeGeometry(r, h, seg);
 
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

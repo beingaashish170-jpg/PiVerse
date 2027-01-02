@@ -9,7 +9,9 @@ const RAD = Math.PI / 180, TURN = SUMMIT.yaw * RAD, SIDE = [0, -2.95, 2.95], TAL
 /** A point given in the podium's own directions: x along it, z toward the student who looks at it. */
 const onTop = (x: number, y: number, z: number, o = new Vector3()) => o.set(SUMMIT.x + x * Math.cos(TURN) + z * Math.sin(TURN), SUMMIT.y + y, SUMMIT.z - x * Math.sin(TURN) + z * Math.cos(TURN));
 
-function crag(m: Mold) {
+/** The crag in few faces, for the walk map; the one that is drawn is made in Blender (land.py, tor). */
+export function crag() {
+  const m = new Mold(0.04);
   const seg = 15, low = ground(SUMMIT.x, SUMMIT.z) - 6, levels = [0, 0.16, 0.34, 0.55, 0.74, 0.9, 1], wide = [30, 23, 18, 14.6, 12, 10.6, 8.8];
   const at = (i: number, j: number): [number, number, number] => { const a = (j / seg) * Math.PI * 2, last = i === levels.length - 1, r = wide[i]! * (1 + 0.2 * noise(Math.cos(a) * 1.7 + 3, Math.sin(a) * 1.7 + 3) + (last ? 0.03 : 0.09) * noise(j * 1.7, i * 1.3, 5)); const back = 1 - levels[i]!; /* its foot runs out to the north-east, away from the viewpoint */ return [Math.cos(a) * r + 9 * back, lerp(low, SUMMIT.y - 0.12, levels[i]!) + (last || !i ? 0 : 1.6 * noise(j, i, 9)), Math.sin(a) * r - 12 * back]; };
   for (let i = 0; i < levels.length - 1; i++) for (let j = 0; j < seg; j++) {
@@ -17,6 +19,7 @@ function crag(m: Mold) {
     face(m, a, d, c, tone, SUMMIT.x, 0, SUMMIT.z); face(m, a, c, b, tone, SUMMIT.x, 0, SUMMIT.z);
   }
   for (let j = 0; j < seg; j++) face(m, [0, SUMMIT.y - 0.1, 0], at(levels.length - 1, (j + 1) % seg), at(levels.length - 1, j), j % 3 ? '#B9B1BE' : C.snow, SUMMIT.x, 0, SUMMIT.z);
+  return m.mesh();
 }
 
 /** Someone who made it: down jacket, woollen hat, both arms up. The figure stands for the climber; it is nobody's likeness. */
@@ -35,7 +38,6 @@ function climber(jacket: string, dark: string, hat: string, i: number) {
 export function buildSummit() {
   reseed(41);
   const group = new Group(), m = new Mold(0.04), soft = new Mold(0.02), p = onTop(0, 0, 0), who: Mesh[] = [], home: Vector3[] = [];
-  crag(m);
   m.at(p.x, p.y, p.z, TURN, () => {
     m.at(-7.6, -0.1, -2.2, 0.5, () => soft.at(p.x, p.y, p.z, TURN, () => soft.at(-7.6, -0.1, -2.2, 0.5, () => stupa(m, soft, 0.42))));
   });

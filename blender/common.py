@@ -91,10 +91,10 @@ def material(name, **k):
 def fresh():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
-def export(path, objects, animated=False):
+def export(path, objects, animated=False, clips=True):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objects: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=not animated, export_yup=True, export_texcoords=False, export_tangents=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False,
-        export_materials='EXPORT', export_extras=True, export_animations=animated, export_cameras=False, export_lights=False,
+        export_materials='EXPORT', export_extras=True, export_animations=animated and clips, export_cameras=False, export_lights=False,
         export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7, export_draco_position_quantization=13, export_draco_normal_quantization=9, export_draco_color_quantization=9, export_draco_generic_quantization=10,
         **(dict(export_animation_mode='ACTIONS', export_force_sampling=True, export_frame_step=1, export_optimize_animation_size=True, export_skins=True, export_influence_nb=4, export_anim_slide_to_zero=True, export_reset_pose_bones=True) if animated else {}))

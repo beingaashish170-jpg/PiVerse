@@ -9,7 +9,7 @@ import type { Scene, Shot } from './stage';
  * under the valley (`DEEP`), and the valley is not drawn while someone is in here.
  */
 export const DEEP = -200;
-/** The middle of each doorway, and of the room behind it: videos, concepts, techniques. The third is kept shut, with nothing behind it. */
+/** The middle of each doorway, and of the room behind it: videos, concepts, techniques. गुरु कक्ष, स्वाध्याय कक्ष, अभ्यास कक्ष. */
 export { ROOMS };
 const CLASS = -24, WALL = 5.6;
 export type RoomMark = 'done' | 'open' | 'shut' | 'soon';
@@ -127,11 +127,12 @@ export function buildSchool() {
   const solid = m.mesh(), glow = lit.mesh(M.lit); group.add(solid, glow);
   // the boards of the ceiling let the light through, so the rooms are never dark
   const roof = new Mold(0.03); roof.box(49, 0.12, 21, '#7A5238', -11.5, WALL + 0.1, 2); const top = roof.mesh(); top.castShadow = false; group.add(top);
+  // the Pathshala's own signs: its name over the hall, and each room's over its door
+  const sign = (o: Mesh, x: number, y: number, z: number, tilt = 0) => { o.rotation.x = tilt; add(o, x, y, z); };
+  (['गुरु कक्ष', 'स्वाध्याय कक्ष', 'अभ्यास कक्ष'] as const).forEach((t, i) => sign(board([{ t, size: 0.36, ne: true }], { w: 2.3, h: 0.48, bg: ['#2A2A66', '#24603F', '#A8581D'][i]!, fg: '#FFFFFF', px: 130, edge: C.gold }), ROOMS[i]!, 3.58, 0.5));
   const rooms = buildRooms(group);
   const doors = ROOMS.map((x) => { const two = [-1, 1].map((s) => { const g = new Group(), l = leaf(); if (s === 1) l.scale.x = -1; g.add(l); g.position.set(x + s * 1.5, 0, 0.02); group.add(g); return g; }); return { two, at: 0 }; });
 
-  // the third room is closed, and says so
-  const closed = board([{ t: 'बन्द छ', size: 0.3, ne: true }, { t: 'Closed for now', size: 0.17, c: '#FFE3B0' }], { w: 1.7, h: 0.66, bg: '#8E2A1E', fg: '#FFFFFF', px: 150, edge: C.gold }); closed.position.set(ROOMS[2], 1.72, 0.34); closed.rotation.z = -0.035; closed.visible = false; group.add(closed);
   let written = '', shown = '', plate: Mesh | null = null, marks: Mesh[] = [], state: RoomMark[] = ['open', 'open', 'open'];
   /** What the page says: the class on the board, which rooms are open, finished or locked. */
   function set(s: Scene) {
@@ -142,7 +143,7 @@ export function buildSchool() {
     }
     const k = s.rooms?.join() ?? '';
     if (!k || k === shown) return level !== '';
-    shown = k; state = s.rooms!; closed.visible = state[2] === 'soon'; marks.forEach((o) => { drop(o); o.removeFromParent(); });
+    shown = k; state = s.rooms!; marks.forEach((o) => { drop(o); o.removeFromParent(); });
     const solid_ = new Mold(0.03), lamps = new Mold(0);
     state.forEach((r, i) => {
       const x = ROOMS[i]!;
@@ -174,7 +175,7 @@ const ringShape = (() => { const t = new Mold(0); for (let i = 0; i < 8; i++) { 
 /** Where people stand in here. */
 export function standing(s: Scene, tall: boolean): [number, number] {
   const r = roomOf(s.shot);
-  if (r !== null) return r ? [ROOMS[r] - 2.3, -3.3] : [ROOMS[r] - 2.65, -5.6];
+  if (r !== null) return r === 2 ? [ROOMS[r] - 1.5, -3.6] : r ? [ROOMS[r] - 2.3, -3.3] : [ROOMS[r] - 2.65, -5.6];
   if (s.shot === 'map') return tall ? [CLASS - 4.6, 0.6] : [CLASS - 3.4, 0.6];
   if (s.shot === 'class') return tall ? [CLASS - 1.4, 1.2] : [CLASS - 3, 1.2];
   return [ROOMS[s.room ?? 1] + (tall ? 1.5 : 2.35), 1.7];

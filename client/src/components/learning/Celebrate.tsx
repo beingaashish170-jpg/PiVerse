@@ -5,6 +5,7 @@ import Icon from '../app/Icon';
 import { Flags } from '../illustrations/Landmarks';
 import { CountUp } from '../landingpage/ui';
 import { GuideFigure } from './Trail';
+import { sound } from '../../features/sound/sound';
 
 /**
  * Reaching the top of a level: prayer flags swing across, the stars land one by one, the guide jumps, and the gate to
@@ -23,11 +24,12 @@ export default function Celebrate({ guide, done, final, camp, next, actions, onC
   useEffect(() => {
     const d = box.current;
     if (!d) return;
+    if (!d.open) sound.play(big ? 'win' : 'done', 0.7);
     if (d.open) return; // StrictMode runs this twice; closing on cleanup would fire onClose and end the celebration
     if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); // very old browsers: shown in place
     // the first choice (usually the next level) gets focus, not the close button
     requestAnimationFrame(() => d.querySelector<HTMLElement>('.cb-acts .btn')?.focus());
-  }, []);
+  }, [big]);
   return (
     <dialog ref={box} className={`cb${big ? ' is-big' : ''}`} aria-labelledby="cb-h" onCancel={(e) => { e.preventDefault(); onClose(); }} onClose={onClose}>
       {big && (

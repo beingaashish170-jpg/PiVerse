@@ -2,9 +2,9 @@
    open book, both put there by the world with a matrix; the rest of the page stands at the edges and leaves them the middle.
    The sizes here go with spotFor() in rooms.ts. Without 3D, and for a book on a low screen, none of this applies. */
 .has-world .lp.tr.is-room { position: fixed; inset: 65px 0 0; width: auto; min-height: 0; margin: 0; padding: 0; overflow: visible; }
-.is-room > .lp-back { position: absolute; left: 24px; top: 10px; z-index: 4; max-width: 230px; } .is-room > .lp-back { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.is-room > .lx-trail { position: absolute; left: 50%; top: 4px; z-index: 4; width: 390px; margin: 0; padding: 0; translate: -50% 0; } .has-world .lp.tr.is-room > .lx-trail { margin: 0; }
-.is-room .lx-tab { min-height: 46px; padding: 2px 6px; font-size: .95rem; } .is-room .lx-tab small { margin-top: 1px; }
+.is-room > .lp-back { position: absolute; left: 24px; top: 10px; z-index: 4; max-width: 230px; } .is-room > .lp-back span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .is-room .lx-tab { white-space: nowrap; } .is-room :is(.lx-tab-i:not(:has(.lx-tick)), .lx-tab-t small) { display: none; } /* one line each: the room itself is the picture */
+.is-room > .lx-trail { position: absolute; left: 50%; top: 4px; z-index: 4; width: 430px; margin: 0; padding: 0; translate: -50% 0; } .has-world .lp.tr.is-room > .lx-trail { margin: 0; }
+.is-room .lx-tab { min-height: 46px; padding: 2px 6px; font-size: .9rem; }
 .is-room > :is(.lp-wait, .lp-err, .tr-hold) { position: absolute; z-index: 4; left: 50%; top: 42%; translate: -50% 0; margin: 0; padding: 16px 22px; border-radius: 14px; background: #FFFDF5; color: var(--night); }
 .lx-screen[data-off], .rb[data-off] { visibility: hidden; }
 
@@ -48,10 +48,11 @@
 .is-room.is-near > :is(.lp-back, .lx-trail) { visibility: hidden; }
 @media (min-aspect-ratio: 85 / 100) { .is-near .is-cine > :is(.sw, .vr-side), .is-near .is-cine .vr-text, .is-near .is-cine .vr-cap { visibility: hidden; } .is-near .lx-watch.is-cine { overflow: hidden; } }
 
-@media (max-width: 1060px) { .in-concepts.is-room > .lx-trail { display: none; } .in-concepts.is-room > .sw { width: min(520px, 60vw); } .in-videos.is-room > .lx-trail { left: 250px; translate: none; width: 320px; } .has-world .lx-watch.is-cine { width: 290px; } }
+@media (max-width: 1120px) { .in-concepts.is-room > .lx-trail { display: none; } }
+@media (max-width: 1060px) { .in-concepts.is-room > .sw { width: min(520px, 60vw); } .in-videos.is-room > .lx-trail { left: 250px; translate: none; width: 380px; gap: 6px; } .has-world .lx-watch.is-cine { width: 290px; } }
 /* a screen that stands up: the picture above, everything else in a sheet below */
 @media (max-aspect-ratio: 85 / 100) {
-  .lp.lv.tr.is-room > .lp-back { left: 12px; width: 44px; padding: 0 12px; font-size: 0; } .in-videos.is-room > .lx-trail { left: 66px; right: 12px; width: auto; } .is-room .lx-tab { min-height: 44px; font-size: .88rem; } .is-room .lx-tab-i { display: none; }
+  .lp.lv.tr.is-room > .lp-back { left: 12px; width: 44px; padding: 0 12px; font-size: 0; } .in-videos.is-room > .lx-trail { left: 66px; right: 12px; width: auto; } .is-room .lx-tab { min-height: 44px; padding: 3px 4px; font-size: .84rem; white-space: normal; text-align: center; } .is-room .lx-tab-i { display: none; }
   .has-world .lx-watch.is-cine { inset: calc(52svh - 65px) 0 0; width: auto; padding: 14px 14px 24px; background: #17132F; }
   .is-near .lx-watch.is-cine { top: calc(56.25vw + 63px); } .vr-bar-near { top: calc(56.25vw + 64px); bottom: auto; min-height: 62px; grid-template-columns: auto auto; justify-content: space-between; gap: 10px; padding: 6px 12px; } .vr-bar-near p { display: none; } .vr-bar-near .btn { padding-inline: 14px; }
   .in-concepts.is-room > .sw { left: 64px; right: 10px; width: auto; }

@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Bus } from '../bus';
+import { cues } from '../stage';
 import { C, clamp, lerp, M, Mold } from '../kit';
 import type { Person } from './cast';
 import { driver } from './driver';
@@ -19,7 +20,7 @@ export async function openExplore(v: Village, bus: Bus, props: Props, from: { x:
   const made = new Mold(0); made.ball(0.13, C.snow, 0, 0, 0); for (let i = 0; i < 6; i++) { const t = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]][i]!; made.ball(0.055, C.night, t[0]! * 0.09, t[1]! * 0.09, t[2]! * 0.09); }
   const ball = made.mesh(M.soft); ball.matrixAutoUpdate = true; ball.castShadow = false; v.group.add(ball);
   const held = new Set<string>(), eye = new Vector3(), look = new Vector3(), a = new Vector3(), q0 = new Quaternion(), q1 = new Quaternion(), me = ph.walker;
-  let yaw = from.yaw + Math.PI, tilt = 0.24, far = touch ? 5.4 : 4.7, left = 0, calm = 0, seat: { s: Spot; t: number; up: number; x: number; z: number; from: number } | null = null, wave = 0;
+  let yaw = from.yaw + Math.PI, tilt = 0.24, far = touch ? 5.4 : 4.7, left = 0, calm = 0, seat: { s: Spot; t: number; up: number; x: number; z: number; from: number } | null = null, wave = 0, gone = 0;
   let was = { x: me.x, y: me.y, z: me.z, yaw: me.yaw }, old: BusPose = ph.bus(), nu = old; let y = me.y;
   const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   const down = (e: KeyboardEvent) => { if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; if (KEYS[e.code]) { held.add(e.code); e.preventDefault(); } else if (e.code.startsWith('Shift')) held.add('run'); };
@@ -40,7 +41,7 @@ export async function openExplore(v: Village, bus: Bus, props: Props, from: { x:
   const sideOf = (s: Spot) => { let best = s.yaw, room = 0; for (const o of [0.7, -0.7, 0.2, 1.4, -1.4, 2.2, -2.2, 3.1]) { const w = s.yaw + o, k = ph.clear(s.x, v.floor(s.x, s.z) + 1.15, s.z, Math.sin(w) * 0.95, 0.3, Math.cos(w) * 0.95, 3.2); if (k > room + 0.3) { room = k; best = w; } } return best; };
   walking.act = () => {
     const n = walking.get().near;
-    if (n === 'bell') { props.ring(); wave = 1.2; } else if (n === 'wheels') { for (let i = 0; i < 6; i++) if (Math.abs(me.z - wheelZ(i)) < 1) props.spin(i, 9); wave = 0.9; }
+    if (n === 'bell') { props.ring(); cues.say('bell'); wave = 1.2; } else if (n === 'wheels') { for (let i = 0; i < 6; i++) if (Math.abs(me.z - wheelZ(i)) < 1) props.spin(i, 9); cues.say('wheel'); wave = 0.9; }
     else if (n === 'sit' || n === 'chiya') { const s = v.spotNear(me.x, me.z); if (s) { seat = { s, t: 0, up: 0, x: me.x, z: me.z, from: sideOf(s) }; calm = 0; tilt = Math.max(tilt, 0.3); } } else if (n === 'stand' && seat) seat.up = 1e-3;
   };
   const others = () => { const l = v.people.souls.filter((s) => !s.away && s.doing !== 'boarding' && s.doing !== 'getting off').map((s) => ({ x: s.x, z: s.z, vx: Math.sin(s.yaw) * s.speed, vz: Math.cos(s.yaw) * s.speed })); l.push({ x: me.x, z: me.z, vx: Math.sin(me.yaw) * me.speed, vz: Math.cos(me.yaw) * me.speed }); return l; };
@@ -63,6 +64,7 @@ export async function openExplore(v: Village, bus: Bus, props: Props, from: { x:
         left -= STEP; was = { x: me.x, y: me.y, z: me.z, yaw: me.yaw }; old = nu;
         if (!seat) ph.walk(gx, gz, run); man.step(STEP, others(), v.people.souls.some((s) => s.doing === 'boarding' || s.doing === 'getting off')); ph.people(v.people.souls); ph.step(); nu = ph.bus();
       }
+      if (!seat && (gone += me.speed * dt) > 0.8) { gone = 0; cues.say('step'); }
       const k = left / STEP, o = body.root; bus.from({ ...nu, x: lerp(old.x, nu.x, k), y: lerp(old.y, nu.y, k), z: lerp(old.z, nu.z, k), q: q0.set(...old.q).slerp(q1.set(...nu.q), k).toArray() as BusPose['q'] }); bus.root.updateMatrixWorld(); bus.doors(man.doors); bus.signal({ ...man.lights, head: nu.speed > 0.5 }, clock);
       if (seat) { // down onto the bench, or a glass of tea, and up again
         const s = seat.s, back = seat.up > 0; if (back) seat.up += dt; seat.t += dt; const e = clamp(back ? 1 - seat.up : seat.t), g = e * e * (3 - 2 * e);

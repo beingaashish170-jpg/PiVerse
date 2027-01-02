@@ -11,6 +11,7 @@ import WalkPad from '../../components/town/WalkPad';
 import { useAuth } from '../../features/auth';
 import { lastPlace, useProgress } from '../../features/learning/progress';
 import { boardExam, daysUntil } from '../../features/onboarding/flow';
+import { useVoice } from '../../features/sound/sound';
 import { walking, type Near } from '../../world/live/pad';
 import { anchor, useScene, useTravelling, useWorldStatus } from '../../world/stage';
 import { DESTINATIONS, GATE, PLACES, placeOf, type Destination, type PlaceId } from './placeList';
@@ -49,6 +50,8 @@ export default function VillagePage() {
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  const talk = useRef<HTMLDivElement>(null); // what is said to the student; a sign's name, read out under the pointer, stays silent
+  useVoice(talk, !travelling && (tour !== null || news || exit !== null || counter));
   const guide = user?.profile.guide;
   const way = picked ?? look;
   useScene(guide ? { shot: counter ? 'fork' : onFoot && !travelling ? 'walk' : 'home', pick: counter && way ? (way === 'trek' ? 1 : 0) : undefined, guide, subject: user.profile.subjects[0] } : null);
@@ -136,7 +139,7 @@ export default function VillagePage() {
   const heads = (id: PlaceId | 'gate') => ({ onPointerEnter: () => setPoint(id), onPointerLeave: () => setPoint(null), onFocus: () => setPoint(id), onBlur: () => setPoint(null) });
 
   return (
-    <AppShell fill bar={!counter}>
+    <AppShell fill chips={!counter}>
       <div className={`vl${counter ? ' is-counter' : ''}${onFoot ? ' is-walk' : ''}${live ? '' : ' is-list'}`}>
         <h1 className="sr-only">PiVerse village</h1>
         <nav className="vl-signs" aria-label="Places in the village" inert={busy || onFoot}>
@@ -153,7 +156,7 @@ export default function VillagePage() {
         {!counter && !onFoot && (
           <div className="vl-talk">
             <button type="button" className="vl-face" aria-label="Show me round the village" onClick={() => { setExit(null); setLoud(true); setTour(tour === null ? 0 : null); }}><GuideHead id={helperOf(user.profile.guide).id} /></button>
-            {(loud || tour !== null || exit || shown || news) && <div className="pv-say" role="status" aria-live="polite" key={key}>
+            {(loud || tour !== null || exit || shown || news) && <div ref={talk} className="pv-say" role="status" aria-live="polite" key={key}>
               {key === 'hello' && <button type="button" className="mt-say-x" aria-label="Close" onClick={() => setLoud(false)}>×</button>}
               {say}
             </div>}
@@ -162,7 +165,7 @@ export default function VillagePage() {
         {counter && (
           <div className="counter is-fork" role="dialog" aria-label="The driver: where would you like to go today?">
             <Destinations live={live} picked={picked} onPick={pick} onLook={setLook} />
-            <div className="fk-talk">
+            <div ref={talk} className="fk-talk">
               <GuideHead id={helperOf(user.profile.guide).id} />
               <p className="counter-say" role="status">{picked ? <><b>{DESTINATIONS[picked].en} it is!</b> {picked === 'trek' ? 'Hop on, the road gets steep.' : 'Good thinking. Hop on, we’ll be there soon.'}</> : look ? DESTINATIONS[look].ask : <><b>Where would you like to go today?</b> Left to learn first, right to start climbing.</>}</p>
             </div>

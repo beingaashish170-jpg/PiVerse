@@ -143,6 +143,18 @@ describe('leaderboard', () => {
     expect(retakeFor([level(10, false), level(80)], { average: 46, levels: 9 })).toMatchObject({ target: 83 }); // a closed level is never suggested; equal is not enough with fewer levels
   });
 
+  it('leaves out a student who chose so, for everyone but themself', async () => {
+    const friend = await add('Sita');
+    await finish(friend, levels.maths?.[0], 90); await finish(myId, levels.maths?.[0], 50);
+    await ctx.pool.query('UPDATE users SET photo = $1', [Buffer.from([0xff, 0xd8, 0xff, 0, 0xff, 0xd9])]);
+    await ctx.pool.query(`UPDATE users SET settings = '{"board": false}' WHERE id = $1`, [friend]);
+    expect((await get()).entries.map((e) => e.id)).toEqual([myId]);
+    await me.get(`/learn/leaderboard/photos/${friend}`).expect(404);
+    await ctx.pool.query(`UPDATE users SET settings = '{"board": false}' WHERE id = $1`, [myId]);
+    expect((await get()).me?.id).toBe(myId);
+    await me.get(`/learn/leaderboard/photos/${myId}`).expect(200);
+  });
+
   it('shows nothing private, and photos only within the grade', async () => {
     const friend = await add('Friend'), outsider = await add('Outsider', 11);
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 0xff, 0xd9]);

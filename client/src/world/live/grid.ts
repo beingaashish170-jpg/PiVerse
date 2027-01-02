@@ -49,7 +49,7 @@ export async function buildGrid(height: (x: number, z: number) => number, things
     for (let c = 0; c < N; c++) if (one[c]! < 99) { const d = one[c]!, w = (1 - d / 4.7) ** 2 / (d * d + 0.05); sum[c]! += w * high[c]!; heavy[c]! += w; road[c] = Math.min(road[c]!, d); if (r === ROADS.ring && d < 1.9) lane[c] = 1; }
   }
   for (let c = 0; c < N; c++) if (heavy[c]) floor[c] = lerp(sum[c]! / heavy[c]! + 0.07, floor[c]!, smooth(2.6, 3.7, road[c]!));
-  for (const r of LANES) lay(r.p, 1.1, (c, _, y) => { floor[c] = Math.max(floor[c]!, y + 0.03); walk[c] = PATH; });
+  for (const r of LANES) lay(r.p, 1.1, (c, _, y) => { floor[c] = Math.max(floor[c]!, y + 0.05); walk[c] = PATH; });
   await rest();
 
   const meshes: Mesh[] = [], base = floor.slice();

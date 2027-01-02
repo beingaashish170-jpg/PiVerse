@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { stage, useTale, useWorldStatus } from '../../world/stage';
+import { murmur, sound } from '../../features/sound/sound';
 import { rememberIntro } from './motion';
 
 /**
@@ -14,9 +15,10 @@ const LINES: { text: string; voice?: string }[] = [
 
 function speak(i: number) {
   const { text, voice } = LINES[i]!;
+  if (!sound.get().effects) return;
   if (voice) { const a = new Audio(voice); void a.play().catch(() => { /* no sound before the first touch: the subtitle carries it */ }); return () => a.pause(); }
   const s = window.speechSynthesis as SpeechSynthesis | undefined, v = s?.getVoices().find((x) => /^ne\b/i.test(x.lang));
-  if (!s || !v) return;
+  if (!s || !v) return murmur(text, 0.95); // no Nepali voice on this device: one hears that he speaks, and reads what
   const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 0.92; s.speak(u);
   return () => s.cancel();
 }

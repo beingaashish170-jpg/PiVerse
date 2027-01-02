@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './features/auth';
 import Journey from './components/app/Journey';
+import KeepSettings from './features/settings/KeepSettings';
+import Soundscape from './features/sound/Soundscape';
 import WorldStage from './world/WorldStage';
 import LandingPage from './pages/LandingPage';
 
@@ -13,7 +15,7 @@ const HomePage = lazy(() => import('./pages/piverse/HomePage'));
 const MountainPage = lazy(() => import('./pages/piverse/MountainPage'));
 const LeaderboardPage = lazy(() => import('./pages/piverse/LeaderboardPage'));
 const MedalsPage = lazy(() => import('./pages/piverse/PlacePages').then((m) => ({ default: m.MedalsPage })));
-const OfficePage = lazy(() => import('./pages/piverse/PlacePages').then((m) => ({ default: m.OfficePage })));
+const OfficePage = lazy(() => import('./pages/piverse/OfficePage'));
 const TeaShopPage = lazy(() => import('./pages/piverse/PlacePages').then((m) => ({ default: m.TeaShopPage })));
 const NotYetPage = lazy(() => import('./pages/NotYetPage'));
 const TrekPage = lazy(() => import('./pages/piverse/TrekPage'));
@@ -31,6 +33,8 @@ export default function App() {
     <>
     <WorldStage />
     <Journey />
+    <Soundscape />
+    <KeepSettings />
     <Suspense fallback={null}>
     <Routes>
       <Route path="/" element={<LandingPage />} />

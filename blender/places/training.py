@@ -1,7 +1,7 @@
-"""The two rooms one learns in, in the Training Centre: blender -b -P training.py  ->  training.blend and client/public/models/training.glb
-cinema: a dark room with a projector and a screen. reading: the library, with a carved stand for the book of the subject.
+"""The three rooms of the Pathshala, in the Training Centre: blender -b -P training.py  ->  training.blend and client/public/models/training.glb
+cinema: a dark room with a projector and a screen. reading: the library, with a carved stand for the book of the subject. practice: the workshop, a blackboard over a bench of instruments.
 Each stands on z = 0 behind its doorway in the hall: the doorway is at f = 0, the room goes back to -DEEP. The light is worked out by Cycles and kept in
-the colours, so the app draws both without a single lamp. SCREEN, LENS, STAND and SLOTS are the same numbers as in client/src/world/rooms.ts: keep them alike."""
+the colours, so the app draws them without a single lamp. SCREEN, LENS, STAND and SLOTS are the same numbers as in client/src/world/rooms.ts: keep them alike."""
 import bpy, bmesh, math, os, random, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import common
@@ -136,6 +136,66 @@ def reading():
     for s in (1, -1): m.rod((s * 1.15, -2.7, H - .34), (s * 1.15, -2.7, 4.2), .012, C['iron'], 4); m.lathe(s * 1.15, -2.7, 3.85, [(.34, 0), (.3, .14), (.1, .32), (.04, .36)], C['brass'], 14); lit.ball(V(s * 1.15, -2.7, 3.87), (.14, .14, .09), '#FFE2A8', None, 9, 6)
     return m, lit
 
+def practice():
+    """Abhyas Kaksha: limewashed, high and bright, everything one needs to try a problem within reach."""
+    m, lit = Kit(), Kit(); D = 9.6; rnd = random.Random(21)
+    WALL_, DADO, SLATE, CHALK = '#F3E7CF', '#C0702C', '#234A3F', '#EFEBDD'
+    for i in range(9):
+        for k in range(12): m.box((-W + i * .76, -D + k * .81, -.2), (-W + i * .76 + .74, -D + k * .81 + .79, -rnd.random() * .005), rnd.choice(('#B2674A', '#BD7352', '#A85F44'))) # telia tiles
+    m.box((-W, -D - .2, 0), (W, -D, H), WALL_); m.box((-W, -D, 0), (W, -D + .05, 1.05), DADO); m.box((-W, -D, 1.05), (W, -D + .1, 1.15), C['woodDk'])
+    for s in (1, -1): m.box((s * W, -D, 0), (s * (W + .15), -.1, H), WALL_); m.box((s * (W - .05), -D, 0), (s * W, -.1, 1.05), DADO); m.box((s * (W - .1), -D, 1.05), (s * W, -.1, 1.15), C['woodDk'])
+    # an open timber roof, and a strip of sky down the middle of it
+    m.box((-W, -D, H), (-.8, -.1, H + .15), '#8A5C3C'); m.box((.8, -D, H), (W, -.1, H + .15), '#8A5C3C'); lit.box((-.8, -D, H + .1), (.8, -.1, H + .13), '#DDE9FF')
+    for i in range(6): f = -.7 - i * 1.7; m.box((-W, f - .1, H - .3), (W, f + .1, H), C['woodDk'], .02); [m.rod((s * (W - .05), f, H - 1.15), (s * (W - .95), f, H - .28), .06, C['wood'], 6) for s in (1, -1)]
+    for s in (1, -1): m.box((s * .78, -D, H - .08), (s * .9, -.1, H + .12), C['woodLt'])
+    # the blackboard: a triangle taken apart, step by step, in a carved frame under a torana
+    z0, z1, f = 1.5, 3.95, -D + .1
+    m.box((-2.5, f - .05, z0), (2.5, f, z1), SLATE); torana(m, 0, f + .02, z1 + .14, .74)
+    for a, b in (((-2.66, z0 - .16), (2.66, z0)), ((-2.66, z1), (2.66, z1 + .16)), ((-2.66, z0), (-2.5, z1)), ((2.5, z0), (2.66, z1))): m.box((a[0], f - .06, a[1]), (b[0], f + .07, b[1]), C['woodDk'], .02)
+    m.box((-2.4, f, z0 - .2), (2.4, f + .2, z0 - .14), C['woodLt']); [m.box((-1.9 + i * .28, f + .07, z0 - .14), (-1.74 + i * .28, f + .11, z0 - .1), c) for i, c in enumerate((CHALK, C['glow'], '#F5B69E', '#8DB9F0'))]; m.box((1.5, f + .05, z0 - .14), (1.85, f + .16, z0 - .04), '#7A5238', .015)
+    line = lambda a, b, c=CHALK, r=.013: m.rod((a[0], f + .008, a[1]), (b[0], f + .008, b[1]), r, c, 4)
+    A, B, T = (-2.2, 1.85), (-.5, 1.85), (-1.5, 3.5); line(A, B); line(B, T); line(T, A); [line((-1.5, 1.9 + k * .2), (-1.5, 2.0 + k * .2), C['glow']) for k in range(8)]; line((-1.5, 1.99), (-1.36, 1.99), C['glow']); line((-1.36, 1.99), (-1.36, 1.85), C['glow'])
+    for i in range(4): # four lines of working, each a little shorter, and the answer boxed
+        z = 3.5 - i * .4; m.rod((.12, f + .008, z), (.12, f + .03, z), .085, C['glow'] if i == 3 else CHALK, 12); u = .36
+        while u < 2.1 - i * .25: k = .1 + rnd.random() * .22; line((u, z + .02), (u + k, z + .02 + (rnd.random() - .5) * .03)); u += k + .07
+    for a, b in (((.28, 2.14), (1.5, 2.14)), ((.28, 2.48), (1.5, 2.48)), ((.28, 2.14), (.28, 2.48)), ((1.5, 2.14), (1.5, 2.48))): line(a, b, C['glow'])
+    # down both sides: windows with the morning in them, boards of instruments, shelves of solids
+    for s in (1, -1):
+        for f0 in (-7.9, -3.0):
+            def win():
+                lit.box((-.62, .01, 1.75), (.62, .04, 3.55), '#FFF1CC'); [m.box((x - .035, 0, 1.75), (x + .035, .1, 3.55), C['wood']) for x in (-.31, 0, .31)]; [m.box((-.62, 0, z), (.62, .1, z + .05), C['wood']) for z in (2.3, 2.9)]
+                for a, b in (((-.76, 1.6), (.76, 1.75)), ((-.76, 3.55), (.76, 3.72)), ((-.76, 1.6), (-.62, 3.72)), ((.62, 1.6), (.76, 3.72))): m.box((a[0], 0, a[1]), (b[0], .16, b[1]), C['woodDk'], .02)
+            m.at(s * W, f0, 0, -90 * s, win, lit)
+        def pegs():
+            m.box((-1.2, 0, 1.7), (1.2, .05, 3.5), '#D9B27C'); [m.box((a, 0, b), (c, .09, d), C['woodDk'], .015) for a, b, c, d in ((-1.28, 1.62, 1.28, 1.7), (-1.28, 3.5, 1.28, 3.58), (-1.28, 1.62, -1.2, 3.58), (1.2, 1.62, 1.28, 3.58))]
+            r = lambda a, b, c, t=.03: m.rod((a[0], .09, a[1]), (b[0], .09, b[1]), t, c, 5)
+            if s > 0: # two set squares, a protractor
+                for (x, z, k, c) in ((-1.05, 2.0, 1.0, C['glow']), (.2, 2.55, .75, '#3D6FC4')): r((x, z), (x + k, z), c); r((x, z), (x, z + k * .9), c); r((x + k, z), (x, z + k * .9), c)
+                arc = [(.55 + math.cos(a) * .42, .09, 1.95 + math.sin(a) * .42) for a in (math.pi * i / 10 for i in range(11))]; m.tube(arc, .03, '#D32F37', 5); r((.13, 1.95), (.97, 1.95), '#D32F37')
+            else: # compasses, a T-square, a metre rule
+                r((-.8, 3.2), (-1.02, 2.0), C['brass'], .028); r((-.8, 3.2), (-.5, 2.0), C['brass'], .028); m.ball(V(-.8, .09, 3.24), (.07,) * 3, C['brass'], None, 8, 6)
+                r((-.1, 1.95), (-.1, 3.2), C['woodLt'], .04); r((-.4, 3.2), (.2, 3.2), C['woodLt'], .05); m.box((.5, .05, 1.9), (.64, .09, 3.3), '#F7F2EA'); [m.box((.5, .09, 1.95 + i * .1), (.57 if i % 5 else .62, .095, 1.965 + i * .1), C['ink'] if 'ink' in C else '#22263F') for i in range(13)]
+        m.at(s * W, -5.45, 0, -90 * s, pegs)
+        # a low bench under them with its stools: paper, pencils, solids one can turn in the hand
+        b = s * (W - .55); m.box((b - .42, -8.9, .84), (b + .42, -2.0, .92), C['woodLt'], .02); m.box((b - .36, -8.8, .3), (b + .36, -2.1, .35), C['wood']); [m.box((b + q * .34 - .05, y - .05, 0), (b + q * .34 + .05, y + .05, .84), C['woodDk'], .015) for q in (1, -1) for y in (-8.75, -5.45, -2.15)]
+        for i in range(4):
+            y = -8.2 + i * 1.75; m.at(b - s * .1, y, .92, rnd.randrange(-14, 14), lambda: (m.box((-.2, -.27, 0), (.2, .27, .012), '#FFFDF5'), [m.box((-.15, .17 - j * .07, .012), (.15 - (j % 3) * .05, .18 - j * .07, .014), '#9AA3C8') for j in range(5)]))
+            m.lathe(b - s * .85, y + .5, 0, [(.2, 0), (.17, .03), (.14, .4), (.22, .44), (.22, .5), (0.01, .5)], C['wood'], 10)
+        m.lathe(b + s * .18, -7.3, .92, [(.08, 0), (.085, .17), (.07, .17), (.07, .02), (.01, .02)], '#2F5BB7', 10); [m.rod((b + s * .18 + (i - 1.5) * .025, -7.3, .95), (b + s * .18 + (i - 1.5) * .06, -7.3 + (i % 2) * .05, 1.22), .011, c, 5) for i, c in enumerate(('#D32F37', C['glow'], '#2F9A5B', '#3D6FC4'))]
+        if s > 0: m.lathe(b, -4.6, .92, [(.2, 0), (.01, .42)], '#D32F37', 18); m.ball(V(b, -3.9, 1.1), (.18,) * 3, '#3D6FC4', None, 14, 10); m.box((b - .15, -3.35, .92), (b + .15, -3.05, 1.22), C['glow'], .015)
+        else: # an abacus
+            m.box((b - .06, -4.9, .92), (b + .06, -3.8, .98), C['woodDk']); m.box((b - .03, -4.9, .98), (b + .03, -4.84, 1.6), C['woodDk']); m.box((b - .03, -3.86, .98), (b + .03, -3.8, 1.6), C['woodDk']); m.box((b - .03, -4.9, 1.56), (b + .03, -3.8, 1.62), C['woodDk'])
+            for k in range(4): z = 1.08 + k * .13; m.rod((b, -4.86, z), (b, -3.84, z), .008, C['brass'], 4); [m.ball(V(b, -4.78 + j * .085 + (.28 if j > 4 - k else 0), z), (.05, .035, .05), ('#D32F37', C['glow'], '#2F9A5B', '#3D6FC4')[k], None, 8, 6) for j in range(8)]
+    # the big table in the middle, a problem laid out on it, and brass lamps over it
+    m.box((-1.15, -7.6, .82), (1.15, -5.3, .92), C['woodLt'], .03); m.box((-1.05, -7.5, .7), (1.05, -5.4, .82), C['wood'], .02)
+    for x in (-.95, .95):
+        for y in (-7.4, -5.5): m.lathe(x, y, 0, [(.09, 0), (.07, .1), (.1, .3), (.06, .5), (.09, .7)], C['woodDk'], 8)
+    m.box((-.55, -7.0, .92), (.55, -5.85, .932), '#FFFDF5'); m.rod((-.3, -6.7, .945), (.3, -6.7, .945), .012, '#2A2A66', 4); m.rod((.3, -6.7, .945), (0, -6.1, .945), .012, '#2A2A66', 4); m.rod((0, -6.1, .945), (-.3, -6.7, .945), .012, '#2A2A66', 4)
+    m.lathe(.85, -6.9, .92, [(.1, 0), (.1, .03), (.02, .06), (.02, .3)], C['brass'], 10)
+    for s in (1, -1): m.rod((s * .7, -6.45, H - .3), (s * .7, -6.45, 3.75), .012, C['iron'], 4); m.lathe(s * .7, -6.45, 3.4, [(.36, 0), (.3, .14), (.1, .32), (.04, .36)], '#1F6B47', 14); lit.ball(V(s * .7, -6.45, 3.42), (.14, .14, .09), '#FFE9BE', None, 9, 6)
+    for s in (1, -1): post(m, s * (W - .22), -.95, 0, H - .3, .12)
+    return m, lit
+
 def fine(o, size):
     """Long faces cut up, so that light can fall off across them."""
     b = bmesh.new(); b.from_mesh(o.data)
@@ -171,15 +231,17 @@ if __name__ == '__main__':
     common.fresh(); obs, tris = [], {}
     for name, made, size, lamps, power in (
         ('cinema', cinema(), .55, [('AREA', (0, SCREEN['f'] + .06, SCREEN['z']), 330, '#C9D6FF', (SCREEN['w'], SCREEN['h']), (0, 0, 2.2)), ('AREA', (0, .2, 1.8), 26, '#FFCF9A', (2.6, 3), (0, -8, 1)), ('POINT', (0, -4.7, 2.6), 9, '#C9D6FF', .5, None)], 2.6),
-        ('reading', reading(), .6, [('AREA', (0, -9.4, 2.8), 150, '#FFC27A', (1.7, 2.4), (0, -3, .6)), ('AREA', (0, -4.4, 5.1), 210, '#FFE9C8', (4, 6), (0, -4.4, 0)), ('AREA', (0, .2, 2), 90, '#FFE3BC', (2.8, 3), (0, -8, 1.6)), *[('POINT', (s * 1.15, f, 3.45), 34, '#FFCE8A', .15, None) for s in (1, -1) for f in (-6.9, -2.7)], ('POINT', (-1.72, -5.1, 1.1), 10, '#FFCE8A', .1, None)], 1.5)):
+        ('reading', reading(), .6, [('AREA', (0, -9.4, 2.8), 150, '#FFC27A', (1.7, 2.4), (0, -3, .6)), ('AREA', (0, -4.4, 5.1), 210, '#FFE9C8', (4, 6), (0, -4.4, 0)), ('AREA', (0, .2, 2), 90, '#FFE3BC', (2.8, 3), (0, -8, 1.6)), *[('POINT', (s * 1.15, f, 3.45), 34, '#FFCE8A', .15, None) for s in (1, -1) for f in (-6.9, -2.7)], ('POINT', (-1.72, -5.1, 1.1), 10, '#FFCE8A', .1, None)], 1.5),
+        ('practice', practice(), .6, [('AREA', (0, -4.8, H - .05), 420, '#E4EDFF', (1.5, 9), (0, -4.8, 0)), ('AREA', (0, .2, 2.2), 80, '#FFF0D6', (2.8, 3), (0, -8, 1.6)), *[('AREA', (s * (W - .25), f, 2.6), 55, '#FFEBC2', (1.1, 1.7), (0, f, .8)) for s in (1, -1) for f in (-7.9, -3.0)]], 1.4)):
         solid, lit = (k.done(n, 40) for k, n in zip(made, (name, name + '_lit')))
         solid.data.materials.append(common.material('MAT_' + name)); lit.data.materials.append(common.material('MAT_Lit_' + name)); fine(solid, size)
         for o in obs: o.hide_render = True
         bake(solid, lit, lamps, power); obs += [solid, lit]
     for o in obs: o.hide_render = False; o.data.calc_loop_triangles(); tris[o.name] = len(o.data.loop_triangles)
     common.export(os.path.join(APP, 'public', 'models', 'training.glb'), obs); print('TRIS', tris)
-    for o in obs: o.location.x = 0 if o.name.startswith('cinema') else 9
+    at = {'cinema': 0, 'reading': 9, 'practice': 18}
+    for o in obs: o.location.x = at[o.name.split('_')[0]]
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'training.blend'))
-    if '--look' in sys.argv: # two pictures, to check by eye
+    if '--look' in sys.argv: # three pictures, to check by eye
         sc = bpy.context.scene; cam = bpy.data.objects.new('CAM', bpy.data.cameras.new('CAM')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.angle = math.radians(66); sc.render.resolution_x, sc.render.resolution_y = 900, 560; sc.render.engine = 'BLENDER_WORKBENCH'; sc.display.shading.light = 'FLAT'; sc.display.shading.color_type = 'VERTEX'
-        for n, x in (('cinema', 0), ('reading', 9)): cam.location = V(x, .6, 2.5); cam.rotation_euler = (V(x, -12, 2.3) - V(x, .6, 2.5)).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = sys.argv[-1] + n + '.png'; bpy.ops.render.render(write_still=True)
+        for n, x in at.items(): cam.location = V(x, .6, 2.5); cam.rotation_euler = (V(x, -12, 2.3) - V(x, .6, 2.5)).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = sys.argv[-1] + n + '.png'; bpy.ops.render.render(write_still=True)

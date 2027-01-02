@@ -14,12 +14,12 @@ export default function Switcher({ c, session }: { c: Chapter; session: Session 
   const id = useId(), nav = useNavigate();
   const centre = useLoad('centre', training.centre, 'The subjects didn’t load.'), outline = useLoad(c.subject.id, training.subject, 'The chapters didn’t load.');
   const [going, setGoing] = useState<string | null>(null), [note, setNote] = useState<string | null>(null);
-  const subjects = centre.data?.grades.find((g) => g.level === c.grade.level)?.subjects ?? [], units = outline.data?.units ?? [], room = SESSION[session].name.toLowerCase();
+  const subjects = centre.data?.grades.find((g) => g.level === c.grade.level)?.subjects ?? [], units = outline.data?.units ?? [], room = SESSION[session].name;
   const to = (chapterId: string) => nav(`/piverse/training/chapters/${chapterId}/${session}`, { replace: true });
   const change = (subjectId: string) => {
     const s = subjects.find((x) => x.id === subjectId); if (!s) return;
     setGoing(subjectId); setNote(null);
-    training.subject(subjectId).then((o) => { const next = firstIn(o.units.flatMap((u) => u.chapters), session); if (next) to(next.id); else setNote(`${s.name} has no ${room} yet.`); }, () => setNote(`${s.name} didn’t open. Please try again.`)).finally(() => setGoing(null));
+    training.subject(subjectId).then((o) => { const next = firstIn(o.units.flatMap((u) => u.chapters), session); if (next) to(next.id); else setNote(`${s.name} has nothing in the ${room} yet.`); }, () => setNote(`${s.name} didn’t open. Please try again.`)).finally(() => setGoing(null));
   };
   return (
     <div className="sw">
@@ -29,7 +29,7 @@ export default function Switcher({ c, session }: { c: Chapter; session: Session 
       </select>
       <label htmlFor={`${id}c`}>Chapter</label>
       <select id={`${id}c`} value={c.id} disabled={going !== null || !units.length} onChange={(e) => to(e.target.value)}>
-        {units.length ? units.map((u) => <optgroup key={u.id} label={u.title}>{u.chapters.map((x) => <option key={x.id} value={x.id} disabled={!openIn(x, session)}>{x.code} {x.title}{openIn(x, session) ? '' : x.sessions.some((y) => y.session === session && y.ready) ? ' (locked)' : ` (no ${room} yet)`}</option>)}</optgroup>) : <option value={c.id}>{c.code} {c.title}</option>}
+        {units.length ? units.map((u) => <optgroup key={u.id} label={u.title}>{u.chapters.map((x) => <option key={x.id} value={x.id} disabled={!openIn(x, session)}>{x.code} {x.title}{openIn(x, session) ? '' : x.sessions.some((y) => y.session === session && y.ready) ? ' (locked)' : ' (not ready yet)'}</option>)}</optgroup>) : <option value={c.id}>{c.code} {c.title}</option>}
       </select>
       <p className="sw-note" role="status">{note ?? (centre.error || outline.error ? centre.error ?? outline.error : '')}</p>
     </div>

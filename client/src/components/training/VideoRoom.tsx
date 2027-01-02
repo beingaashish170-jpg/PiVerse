@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { youtubeId } from '../../features/learning/levelParts';
-import { anchor, useWorld } from '../../world/stage';
+import { anchor, cues, useWorld } from '../../world/stage';
 import type { Video, WatchReport } from '../../features/learning/training';
+import { usePrefs } from '../../features/settings/prefs';
 import { clock, played, whole, type Stretch } from '../../features/learning/watch';
 import Icon from '../app/Icon';
 import RichText from '../learning/RichText';
@@ -37,6 +38,7 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
   const [mine, setMine] = useState<Record<string, Partial<Video>>>({}); // what changed here since the page loaded
   const videos = given.map((v) => ({ ...v, ...mine[v.id] }));
   const [at, setAt] = useState(() => Math.max(0, given.findIndex((v) => !v.completedAt)));
+  const { speed } = usePrefs();
   const [started, setStarted] = useState(false);
   const [near, setNear] = useState(false);
   const go = useCallback((n: boolean) => { setNear(n); onNear?.(n); }, [onNear]);
@@ -71,7 +73,8 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
     if (seen.current.id !== v.id) seen.current = { id: v.id, list: [], at: t, length };
     seen.current = { id: v.id, list: played(seen.current.list, t), at: t, length: length || seen.current.length };
   };
-  const play = (p: boolean) => { setPlaying(p); onPlaying?.(p); if (!p) flush(); };
+  const play = (p: boolean) => { setPlaying(p); cues.setPlaying(p); onPlaying?.(p); if (!p) flush(); };
+  useEffect(() => () => cues.setPlaying(false), []);
 
   // YouTube tells us its place and when it plays once we ask it to (the embed has enablejsapi=1)
   const heard = useEffectEvent((e: MessageEvent) => {
@@ -111,6 +114,7 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
     [0, 600, 1800].forEach((ms) => window.setTimeout(() => {
       f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: v.id, channel: 'widget' }), YT_ORIGIN);
       f.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), YT_ORIGIN);
+      f.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [speed] }), YT_ORIGIN);
     }, ms));
   };
   const pick = (i: number) => { if (i === at) { if (cine) { if (started) go(true); else start(); } return; } play(false); setStarted(cine); if (cine) go(true); setAt(i); };
@@ -128,7 +132,7 @@ export default function VideoRoom({ videos: given, media, onWatch, onMark, onDon
         <figure className="lx-player">
           <div className="lx-screen" key={cine ? 'cine' : 'page'} ref={cine ? anchor('screen') : undefined} data-off={cine ? '' : undefined}>
             {v.mediaId ? <video key={v.id} src={media(v.mediaId)} autoPlay={cine && started} controls={started} preload="metadata" playsInline
-                onLoadedMetadata={(e) => { if (from) e.currentTarget.currentTime = from; }}
+                onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; if (from) e.currentTarget.currentTime = from; }}
                 onTimeUpdate={(e) => { if (!e.currentTarget.paused && !e.currentTarget.seeking) reach(e.currentTarget.currentTime, e.currentTarget.duration); }}
                 onPlay={() => { play(true); setStarted(true); }} onPause={() => play(false)} onEnded={(e) => { reach(e.currentTarget.duration, e.currentTarget.duration); play(false); }} />
               : yt && started ? <iframe key={v.id} src={`${YT_ORIGIN}/embed/${yt}?enablejsapi=1&rel=0&autoplay=1&origin=${encodeURIComponent(location.origin)}${from ? `&start=${from}` : ''}`} title={v.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" onLoad={(e) => listen(e.currentTarget)} />

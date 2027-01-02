@@ -1,8 +1,5 @@
-import {
-  BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3,
-  type Material,
-} from 'three';
-import { C, clamp, coneShape, leafy, lerp, M, Mold, noise, reseed, rnd, smooth, stream } from './kit.ts';
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, InstancedMesh, Matrix4, Vector3 } from 'three';
+import { C, clamp, lerp, Mold, noise, reseed, rnd, smooth } from './kit.ts';
 
 /**
  * The lie of the land. South is toward the camera (+z), north is the Himalaya (-z). The village stands on a flat in the
@@ -139,7 +136,7 @@ export const ROADS = (() => { const laid: Road[] = []; for (const c of Object.va
 })();
 
 export const LANES = WALKS.map((w) => survey(w));
-const WATER = survey(RIVER);
+export const WATER = survey(RIVER);
 export const toWater = (x: number, z: number) => { let d = 99; for (const p of WATER.p) { const e = Math.abs(p.x - x) > 9 ? 99 : Math.hypot(p.x - x, p.z - z); if (e < d) d = e; } return d; };
 /** Where the road crosses the river. */
 export const BRIDGE = (() => { let at = 0, d = Infinity; ROADS.arrive.p.forEach((p, i) => { const e = toWater(p.x, p.z); if (e < d) { d = e; at = i; } }); return (at / (ROADS.arrive.p.length - 1)) * ROADS.arrive.len; })();
@@ -168,94 +165,24 @@ export function ground(x: number, z: number) {
   return (r.d < 10 ? lerp(r.y - 0.28, y, smooth(4.4, 10, r.d)) : y) - bed;
 }
 
-const tone = new Color(), other = new Color();
-/** The colour of the ground: rice and mustard on the terraces, grass by the village, forest floor higher up. */
-function turf(x: number, z: number, y: number, steep: number) {
-  const f = noise(x * 0.06, z * 0.06, 9), field = noise(Math.floor(x / 9) * 1.7, Math.round(y / 1.5) * 3.1, 5);
-  tone.set(C.grass).lerp(other.set(C.grassLt), clamp(0.5 + f * 0.7));
-  const farm = smooth(1.5, 4, Math.abs(y)) * (1 - smooth(15, 22, y));
-  if (field > 0.25) tone.lerp(other.set(C.rice), 0.75 * farm); else if (field < -0.45) tone.lerp(other.set(C.grassDk), 0.6 * farm);
-  tone.lerp(other.set(C.leafDk), smooth(15, 26, y) * 0.8);
-  if (steep > 0.35) tone.lerp(other.set(C.soil), Math.min(0.75, (steep - 0.35) * 1.9)); // the faces of the terraces are bare earth
-  return tone;
-}
-
-/** The ground itself: small faces where the camera goes, large ones far away. `height` is that of the faces as drawn, for feet and wheels. */
-function terrain(n: number) {
+/** How finely the ground is drawn on a laptop and on a phone. blender/environment/survey.ts hands the same squares to Blender. */
+export const FINE = { rich: 150, lite: 92 } as const;
+/** The corners of the ground's squares: small where the camera goes, large far away. */
+export function squares(n: number) {
   const R = 215, at = (i: number) => { const u = (i / n) * 2 - 1; return Math.sign(u) * R * (0.3 * Math.abs(u) + 0.7 * Math.abs(u) ** 2.4); };
   const xs = Array.from({ length: n + 1 }, (_, i) => at(i)), zs = xs.map((z) => z - 14);
-  const y = xs.map((x) => zs.map((z) => ground(x, z)));
-  const pos = new Float32Array(n * n * 18), col = new Float32Array(n * n * 18);
-  let k = 0;
-  const tri = (a: number[], b: number[], c: number[]) => {
-    const ux = b[0]! - a[0]!, uy = b[1]! - a[1]!, uz = b[2]! - a[2]!, vx = c[0]! - a[0]!, vy = c[1]! - a[1]!, vz = c[2]! - a[2]!;
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const t = turf((a[0]! + b[0]! + c[0]!) / 3, (a[2]! + b[2]! + c[2]!) / 3, (a[1]! + b[1]! + c[1]!) / 3, 1 - Math.abs(ny) / Math.hypot(nx, ny, nz));
-    for (const p of [a, b, c]) { pos.set(p, k); col.set([t.r, t.g, t.b], k); k += 3; }
-  };
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    const a = [xs[i]!, y[i]![j]!, zs[j]!], b = [xs[i]!, y[i]![j + 1]!, zs[j + 1]!], c = [xs[i + 1]!, y[i + 1]![j + 1]!, zs[j + 1]!], d = [xs[i + 1]!, y[i + 1]![j]!, zs[j]!];
-    if ((i + j) % 2) { tri(a, b, d); tri(b, c, d); } else { tri(a, b, c); tri(a, c, d); }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('color', new BufferAttribute(col, 3)); g.computeVertexNormals();
-  const m = new Mesh(g, M.flat); m.receiveShadow = true;
-  const find = (l: number[], v: number) => { let a = 0, b = n; while (b - a > 1) { const c = (a + b) >> 1; if (l[c]! <= v) a = c; else b = c; } return a; };
-  const height = (x: number, z: number) => {
+  return { xs, zs, y: xs.map((x) => zs.map((z) => ground(x, z))) };
+}
+/** The height of the ground as it is drawn (land.glb has the same faces), for feet and wheels. */
+function surface(n: number) {
+  const { xs, zs, y } = squares(n), find = (l: number[], v: number) => { let a = 0, b = n; while (b - a > 1) { const c = (a + b) >> 1; if (l[c]! <= v) a = c; else b = c; } return a; };
+  return (x: number, z: number) => {
     const i = find(xs, x), j = find(zs, z), u = (x - xs[i]!) / (xs[i + 1]! - xs[i]!), v = (z - zs[j]!) / (zs[j + 1]! - zs[j]!), a = y[i]![j]!, b = y[i]![j + 1]!, c = y[i + 1]![j + 1]!, d = y[i + 1]![j]!;
     if ((i + j) % 2) return u + v < 1 ? a + (d - a) * u + (b - a) * v : c + (b - c) * (1 - u) + (d - c) * (1 - v);
     return v > u ? a + (b - a) * v + (c - b) * u : a + (d - a) * u + (c - d) * v;
   };
-  return { m, height };
 }
 
-/** A strip laid along a road, following it over the hills. */
-function strip(r: Road, half: number, lift: number, color: string, dash = 0) { // where two roads run as one, only the first is painted
-  const pos: number[] = [], col: number[] = [], c = new Color(color), t = new Vector3();
-  const edge = (i: number, s: number) => {
-    t.subVectors(r.p[Math.min(r.p.length - 1, i + 1)]!, r.p[Math.max(0, i - 1)]!).setY(0).normalize();
-    const p = r.p[i]!; return [p.x - t.z * half * s, p.y + lift, p.z + t.x * half * s];
-  };
-  for (let i = 0; i < r.p.length - 1; i++) {
-    if ((dash && (i % (dash * 2) >= dash || r.meets?.[i] || r.meets?.[i + 1])) || !(dash ? r.own[i] && r.own[Math.max(0, i - 4)] && r.own[Math.min(r.p.length - 1, i + 4)] : [-3, 0, 3].some((k) => r.own[Math.min(r.p.length - 1, Math.max(0, i + k))]))) continue;
-    const a = edge(i, -1), b = edge(i, 1), d = edge(i + 1, -1), e = edge(i + 1, 1);
-    pos.push(...a, ...b, ...e, ...a, ...e, ...d);
-    const k = 1 + noise(i * 0.4, half) * 0.05; for (let j = 0; j < 6; j++) col.push(c.r * k, c.g * k, c.b * k);
-  }
-  return { pos, col };
-}
-function roads() {
-  const pos: number[] = [], col: number[] = [];
-  Object.values(ROADS).forEach((r, k) => {
-    // each road a hair above the last, so where they share the ring they never flicker
-    for (const [w, l, c, d] of [[2.75, 0.02, C.path, 0], [2.3, 0.05, C.road, 0], [0.07, 0.08, C.snow, 3]] as const) {
-      const s = strip(r, w, l + k * 0.004, c, d); pos.push(...s.pos); col.push(...s.col);
-    }
-  });
-  for (const s of [-1, 1]) for (let i = 0; i < 10; i++) { const at = (k: number) => [s * 11.9 + Math.cos((k / 10) * TAU) * 1.7, ground(s * 11.9, 17) + 0.37, 17 + Math.sin((k / 10) * TAU) * 1.7], c = new Color(C.road); pos.push(s * 11.9, ground(s * 11.9, 17) + 0.37, 17, ...at(i + 1), ...at(i)); for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b); } // where three roads meet at the garden there is no island, just road
-  for (const r of LANES) { const s = strip(r, 0.95, 0.03, C.path); pos.push(...s.pos); col.push(...s.col); }
-  const wet: { pos: number[]; col: number[] } = { pos: [], col: [] };
-  for (const [w, l, c] of [[3.4, -1.2, '#6FA9DE'], [1.5, -1.16, '#8CC0EC'], [0.4, -1.13, '#C3E0F7']] as const) { const s = strip(WATER, w, l, c); wet.pos.push(...s.pos); wet.col.push(...s.col); }
-  return [[pos, col, M.thin], [wet.pos, wet.col, stream]].map(([p, c, mat]) => {
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(p as number[]), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(c as number[]), 3)); g.computeVertexNormals();
-    const m = new Mesh(g, mat as Material); m.receiveShadow = true; return m;
-  });
-}
-
-/** One low-poly peak, lit side and shaded side made by the sun, snow by height and slope. Used for the far range and the leaderboard's three. */
-export function peak(m: Mold, x: number, z: number, y: number, r: number, h: number, s: number, rock: string, snow = 0.52) {
-  const rings = 9, seg = 14, at = (i: number, j: number): [number, number, number] => {
-    const t = i / rings, a = (j / seg) * Math.PI * 2, rib = 1 + 0.26 * noise(Math.cos(a) * 2.1 + s, Math.sin(a) * 2.1 + s) * (1 - t * 0.4) + 0.12 * noise(j * 1.3, i * 0.9, s);
-    const w = i === rings ? 0 : r * (1 - t) ** 1.08 * rib;
-    return [Math.cos(a) * w, h * (t + (i && i < rings ? 0.035 * noise(j, i, s + 4) : 0)), Math.sin(a) * w];
-  };
-  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
-    const a = at(i, j), b = at(i, (j + 1) % seg), c = at(i + 1, (j + 1) % seg), d = at(i + 1, j);
-    const cold = (i + 0.5) / rings + 0.1 * noise(j * 0.9, i, s + 8) > snow ? C.snow : i / rings + 0.12 * noise(j, i, s) > snow - 0.2 ? C.slate : rock;
-    face(m, a, d, c, cold, x, y, z); if (i < rings - 1) face(m, a, c, b, cold, x, y, z);
-  }
-}
 /** One triangle of a mountain, into a Mold. */
 export function face(m: Mold, a: number[], b: number[], c: number[], color: string, x = 0, y = 0, z = 0) {
   const g = new BufferGeometry();
@@ -263,93 +190,49 @@ export function face(m: Mold, a: number[], b: number[], c: number[], color: stri
   m.add(g, color, x, y, z);
 }
 
-/** The Himalaya all round the north, and the hills in front of it. */
-function range() {
-  const m = new Mold(0.03);
-  for (let i = 0; i < 15; i++) {
-    const a = lerp(-1.42, 1.42, i / 14), d = 345 + 45 * noise(i * 3.3, 1);
-    peak(m, Math.sin(a) * d, -Math.cos(a) * d + 10, -8, 74 + 26 * noise(i, 5), 98 + 44 * noise(i * 1.9, 2) + (i % 3 === 0 ? 24 : 0), i * 3.7, '#8E97BE', 0.42);
-  }
-  for (let i = 0; i < 22; i++) {
-    const a = lerp(-1.75, 1.75, i / 21), d = 208 + 22 * noise(i * 2.3, 6);
-    if (Math.abs(a) < 0.34) continue; // the subject's own mountain stands here
-    peak(m, Math.sin(a) * d, -Math.cos(a) * d, -10, 56, 40 + 16 * noise(i * 1.7, 3), i * 5.1 + 40, '#7C9A86', 2);
-  }
-  const g = m.mesh(); g.castShadow = g.receiveShadow = false;
-  return g;
-}
-
-/** Many of one thing (pines, trees, rocks, tufts), in one draw. */
-export function many(shape: BufferGeometry, spots: { x: number; y: number; z: number; s: number; r: number; c?: string }[], shadow = true, look: Material = M.flat) {
-  const mesh = new InstancedMesh(shape, look, spots.length), m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), c = new Color();
-  spots.forEach((p, i) => {
-    mesh.setMatrixAt(i, m.compose(new Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.r), new Vector3(p.s, p.s, p.s)));
-    mesh.setColorAt(i, c.set(p.c ?? '#ffffff'));
-  });
-  mesh.castShadow = shadow; mesh.receiveShadow = true;
-  return mesh;
-}
-export const pineShape = () => {
-  const m = new Mold(0.06);
-  m.post(0.16, 0.1, 1, C.woodDk, 0, -0.2, 0, 5);
-  for (const [r, h, y] of [[1.15, 1.7, 0.6], [0.92, 1.5, 1.5], [0.62, 1.4, 2.35]] as const) m.add(coneShape(r, h, 7), C.pine, 0, y + h / 2, 0, 1, 1, 1, 0, y);
-  return m.geometry(0);
-};
-export const treeShape = () => {
-  const m = new Mold(0.09), b = new IcosahedronGeometry(1, 1);
-  m.post(0.17, 0.12, 1.5, C.wood, 0, -0.2, 0, 6);
-  for (const [x, y, z, r] of [[0, 2.2, 0, 1.05], [0.65, 1.8, 0.2, 0.72], [-0.6, 1.9, -0.15, 0.76], [0.1, 1.8, -0.6, 0.66]] as const) m.add(b, C.leaf, x, y, z, r, r * 0.86, r);
-  return m.geometry(0.4);
-};
-
 /** Is this spot free: off the roads and clear of everything built? */
 const BUILT: [number, number, number][] = [[2, -3, 34], [-54, -54, 20], [43.5, -47, 17], [3, -64, 14], [43, 49, 20], [8, 68, 17], [-27, -86, 12], [3, -52, 9], [-26, -29, 9], [57, 3, 20], [16.4, -40, 16], [-2, -45, 13], [-30, -40, 13], [-40, 3, 15], [-68, -26, 14], [-46, -43, 9], [42.5, -14, 6], [3, -150, 64]];
-const free = (x: number, z: number, room = 0) => nearRoad(x, z).d > 4 + room && toWater(x, z) > 4.5 && BUILT.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + room);
+const offLane = (x: number, z: number, d: number) => LANES.every((l) => l.p.every((p) => Math.abs(p.x - x) > d || Math.hypot(p.x - x, p.z - z) > d));
+const free = (x: number, z: number, room = 0) => nearRoad(x, z).d > 4 + room && toWater(x, z) > 4.5 && offLane(x, z, 1.7) && BUILT.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + room);
 
-function woods(many_: number, clear: (x: number, y: number, z: number, s: number) => boolean) {
-  reseed(4242);
-  const pines = [], trees = [], rocks = [];
-  for (let i = 0; i < many_ * 9 && pines.length < many_; i++) {
+/** What grows and lies in the valley, each a model in nature.glb. */
+export type Kind = 'deodar' | 'fir' | 'pine' | 'oak' | 'maple' | 'rhodo' | 'cherry' | 'bamboo' | 'bush' | 'azalea' | 'fern' | 'rock' | 'slab' | 'crag';
+export type Plant = { kind: Kind; x: number; y: number; z: number; /** size, turn, and how light */ s: number; r: number; lit: number };
+/** How wide each is where someone would walk into it, at size 1. Ferns are walked through. */
+const TRUNK: Partial<Record<Kind, number>> = { deodar: 0.3, fir: 0.3, pine: 0.3, oak: 0.34, maple: 0.3, rhodo: 0.3, cherry: 0.25, bamboo: 0.45, bush: 0.5, azalea: 0.45, rock: 0.8, slab: 0.9, crag: 0.7 };
+
+/** Who grows where: fir high up, deodar below it, chir pine on the dry low slopes, oak and maple round the village, laligurans on the hillsides, bamboo by the water. */
+function plants(many: number, clear: (x: number, y: number, z: number, s: number) => boolean) {
+  reseed(4242); const out: Plant[] = [], put = (kind: Kind, x: number, z: number, s: number, sink = 0) => { out.push({ kind, x, y: ground(x, z) - sink, z, s, r: rnd() * 6.28, lit: 0.88 + rnd() * 0.24 }); };
+  for (let i = 0, n = 0; i < many * 9 && n < many; i++) { // the forests
     const a = rnd() * Math.PI * 2, d = 30 + rnd() ** 0.7 * 125, x = Math.cos(a) * d, z = Math.sin(a) * d - 25, y = ground(x, z);
-    if (!free(x, z) || z > 62 || (z > 24 && Math.abs(x) < 30)) continue;
-    const thick = noise(x * 0.035, z * 0.035, 11) + (y > 11 ? 0.45 : 0);
-    if (thick < 0.12) continue;
-    const s = 1.1 + rnd() * 1.15;
-    if (clear(x, y, z, s)) pines.push({ x, y, z, s, r: rnd() * 6, c: rnd() < 0.3 ? '#d6e2c8' : '#ffffff' });
+    if (!free(x, z) || z > 62 || (z > 24 && Math.abs(x) < 30) || noise(x * 0.035, z * 0.035, 11) + (y > 11 ? 0.45 : 0) < 0.12) continue;
+    const s = 1.1 + rnd() * 1.15; if (!clear(x, y, z, s)) continue;
+    const grove = noise(x * 0.03, z * 0.03, 3) * 7 + (rnd() - 0.5) * 5; put(y + grove > 17 ? 'fir' : y + grove > 6 ? 'deodar' : 'pine', x, z, s); n++;
   }
-  for (let i = 0; i < 700 && trees.length < many_ / 4; i++) {
-    const a = rnd() * Math.PI * 2, d = 27 + rnd() * 62, x = Math.cos(a) * d, z = Math.sin(a) * d - 8, y = ground(x, z);
+  for (let i = 0, n = 0; i < 900 && n < many / 3; i++) { // the trees of the fields
+    const a = rnd() * Math.PI * 2, d = 27 + rnd() * 66, x = Math.cos(a) * d, z = Math.sin(a) * d - 8, y = ground(x, z), pick = rnd();
     if (!free(x, z) || (z > 26 && Math.abs(x) < 26)) continue;
-    // laligurans, the national flower, among the green
-    const s = 1.05 + rnd() * 0.8;
-    if (clear(x, y, z, s)) trees.push({ x, y, z, s, r: rnd() * 6, c: y > 5 && rnd() < 0.34 ? '#ff7d78' : rnd() < 0.4 ? '#e2f0c4' : '#ffffff' });
+    const s = 1.05 + rnd() * 0.8; if (!clear(x, y, z, s)) continue;
+    put(toWater(x, z) < 15 && pick < 0.55 ? 'bamboo' : y > 4 && pick < 0.42 ? 'rhodo' : pick < 0.14 ? 'cherry' : noise(x * 0.05, z * 0.05, 21) > 0 ? 'oak' : 'maple', x, z, s); n++;
   }
-  for (let i = 0; i < 400 && rocks.length < 60; i++) {
-    const x = (rnd() - 0.5) * 170, z = rnd() * -110 + 40;
-    if (free(x, z, -1)) rocks.push({ x, y: ground(x, z) - 0.1, z, s: 0.35 + rnd() * 0.9, r: rnd() * 6 });
+  const trees = out.length;
+  for (let i = 0, n = 0; i < 1600 && n < many * 0.7; i++) { // what grows at their feet, and by the way
+    const near = rnd() < 0.6 ? out[Math.floor(rnd() * trees)]! : null, a = rnd() * 6.28, d = near ? 1.3 + rnd() * 2.6 : 20 + rnd() * 75, x = (near?.x ?? 0) + Math.cos(a) * d, z = (near?.z ?? -8) + Math.sin(a) * d;
+    if (!free(x, z, near ? 0 : -1)) continue;
+    const pick = rnd(); put(pick < 0.42 ? 'bush' : pick < 0.66 ? 'azalea' : 'fern', x, z, 0.8 + rnd() * 0.9, 0.04); n++;
   }
-  const rock = new Mold(0.05).ball(1, C.stone, 0, 0.25, 0, 0.6, 0.8).geometry();
-  const all = [many(pineShape(), pines, true, leafy), many(treeShape(), trees, true, leafy), many(rock, rocks)];
-  all.forEach((m, i) => { m.userData.trunk = [0.3, 0.3, 0.8][i]; }); // how wide each is where someone would walk into it
-  return all;
+  for (let i = 0, n = 0; i < 500 && n < 84; i++) { const x = (rnd() - 0.5) * 190, z = rnd() * -125 + 48, pick = rnd(); if (free(x, z, -1)) { put(pick < 0.5 ? 'rock' : pick < 0.8 ? 'slab' : 'crag', x, z, 0.35 + rnd() * 1.05, 0.12); n++; } }
+  return out;
+}
+/** The plants as no more than their places, for the walk map. */
+function trunks(all: Plant[]) {
+  const none = new BufferGeometry(), m = new Matrix4();
+  return (Object.keys(TRUNK) as Kind[]).map((k) => { const l = all.filter((p) => p.kind === k), mesh = new InstancedMesh(none, undefined, l.length); l.forEach((p, i) => mesh.setMatrixAt(i, m.makeScale(p.s, p.s, p.s).setPosition(p.x, p.y, p.z))); mesh.userData.trunk = TRUNK[k]; return mesh; });
 }
 
-/** A few slow clouds, below the peaks. */
-function clouds() {
-  const g = new Group();
-  for (let i = 0; i < 7; i++) {
-    const m = new Mold(0.01);
-    for (let k = 0; k < 5; k++) m.ball(5 + 3.5 * noise(i, k, 2), '#ffffff', (k - 2) * 6.4, 1.6 * noise(k, i), 3 * noise(i, k), 0.5, 0.75);
-    const c = m.mesh(M.soft); c.castShadow = c.receiveShadow = false;
-    c.position.set(lerp(-210, 210, i / 6), 56 + 14 * noise(i, 9), -175 - 50 * Math.abs(noise(i, 3)));
-    g.add(c);
-  }
-  return g;
-}
-
-/** `clear` says whether a tree may stand somewhere: none grow where the camera flies. */
+/** `clear` says whether a tree may stand somewhere: none grow where the camera flies. What it all looks like is made in Blender and drawn by nature.ts. */
 export function buildLand(rich: boolean, clear: (x: number, y: number, z: number, s: number) => boolean) {
-  const land = new Group(), sky = clouds(), { m, height } = terrain(rich ? 124 : 92);
-  land.add(m, ...roads(), range(), ...woods(rich ? 420 : 240, clear), sky);
-  return { land, clouds: sky, height };
+  const growing = plants(rich ? 460 : 240, clear);
+  return { height: surface(rich ? FINE.rich : FINE.lite), plants: growing, trunks: () => trunks(growing) };
 }

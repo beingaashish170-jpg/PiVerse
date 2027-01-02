@@ -33,6 +33,7 @@ export const PEAK_LEVELS = 5;
  * One page of a grade's ranking, and the lines around this student wherever they are: two above, two below, and the last
  * line of the group ranked just better. Averages are compared at the two decimals students see, then by levels finished.
  * Overall, students with PEAK_LEVELS or more come before those still short of it, so one perfect level can't outrank a long climb.
+ * A student who chose to be left off the board is counted for nobody but themself.
  * Run it in a transaction: it sets options that must end with it.
  * shortcut: ranked afresh on every visit (about 0.3 s for a grade of 5,000 students with 288,000 results), keep each grade's
  * ranking for a minute when grades outgrow that.
@@ -47,7 +48,7 @@ export async function standings(db: Db, q: { grade: number; userId: string; subj
     ), scored AS (
       SELECT b.user_id, u.name, u.xp, u.photo IS NOT NULL AS photo, round(sum(b.marks) / sum(b.levels), 2) AS average,
         sum(b.levels)::int AS levels, ($3::uuid IS NOT NULL OR sum(b.levels) >= $6::int) AS settled, count(*)::int AS subjects, sum(b.full_marks)::int AS full_marks
-      FROM by_subject b JOIN users u ON u.id = b.user_id WHERE u.grade = $1 GROUP BY b.user_id, u.id
+      FROM by_subject b JOIN users u ON u.id = b.user_id WHERE u.grade = $1 AND (u.id = $2 OR u.settings->'board' IS DISTINCT FROM 'false') GROUP BY b.user_id, u.id
     ), ranked AS (
       SELECT s.*, (rank() OVER w)::int AS rank, (row_number() OVER (ORDER BY settled DESC, average DESC, levels DESC, name, user_id))::int AS place,
         count(*) OVER (PARTITION BY average, levels) > 1 AS tied
@@ -91,9 +92,9 @@ export async function myLevels(db: Db, grade: number, userId: string): Promise<M
   return rows;
 }
 
-/** A photo from the leaderboard: only of a student in the same grade who has finished a level. */
-export async function photoInGrade(db: Db, id: string, grade: number): Promise<Buffer | null> {
+/** A photo from the leaderboard: only of a student in the same grade who has finished a level, and who is on the board or is the one asking. */
+export async function photoInGrade(db: Db, id: string, grade: number, askedBy: string): Promise<Buffer | null> {
   const { rows } = await db.query<{ photo: Buffer | null }>(
-    'SELECT photo FROM users u WHERE id = $1 AND grade = $2 AND EXISTS (SELECT 1 FROM level_progress WHERE user_id = u.id)', [id, grade]);
+    `SELECT photo FROM users u WHERE id = $1 AND grade = $2 AND (id = $3 OR settings->'board' IS DISTINCT FROM 'false') AND EXISTS (SELECT 1 FROM level_progress WHERE user_id = u.id)`, [id, grade, askedBy]);
   return rows[0]?.photo ?? null;
 }

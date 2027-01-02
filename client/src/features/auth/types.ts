@@ -2,6 +2,7 @@
  * Shared auth and profile types. These mirror the JSON the backend (server/) sends and receives.
  */
 import type { SubjectId } from '../../data/curriculum';
+import type { Settings } from '../settings/settle';
 import type { StudentId } from '../../components/illustrations/studentIds';
 
 /** The four characters a student can be. The one they choose is saved as `guide` (the column's first name) and is who they are everywhere. */
@@ -34,11 +35,17 @@ export type User = {
   photo: string | null;
   profile: Profile;
   xp: number;
+  /** what they chose in the office; only what they ever changed */
+  settings?: Partial<Settings>;
   createdAt: string;
 };
 
 /** phone: empty or omitted means none. */
 export type SignupPayload = { name: string; email: string; phone?: string; password: string; profile: Omit<Profile, 'dailyMinutes' | 'examDate'> & { examDate: string } };
+/** What the office can change; anything left out stays. phone '': none. */
+export type UpdateMe = { name?: string; phone?: string; guide?: GuideId; examDate?: string; settings?: Partial<Settings> };
+/** A place the student is signed in. */
+export type Device = { id: string; userAgent: string | null; lastUsed: string; since: string; current: boolean };
 export type LoginPayload = { email: string; password: string };
 
 /** Error codes the server sends (server/src/utils/errors.ts) plus 'network' for when it can't be reached. */

@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { LoginPayload, SignupPayload, User } from './types';
+import type { LoginPayload, SignupPayload, UpdateMe, User } from './types';
 
 export type Status = 'loading' | 'signed-in' | 'signed-out';
 
@@ -13,6 +13,9 @@ export type AuthValue = {
   logout: () => Promise<void>;
   addXp: (amount: number, reason: string) => Promise<void>;
   setPhoto: (jpeg: Blob) => Promise<void>;
+  updateMe: (p: UpdateMe) => Promise<void>;
+  /** Deletes the account for good and signs out. */
+  deleteAccount: (password: string) => Promise<void>;
 };
 
 export const Ctx = createContext<AuthValue | null>(null);

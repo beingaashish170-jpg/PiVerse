@@ -79,7 +79,7 @@ export function createLeaderboardService({ pool }: { pool: Pool }) {
 
     async photo(userId: string, id: string): Promise<Buffer> {
       const me = await studentOf(pool, userId);
-      const photo = me && (await board.photoInGrade(pool, id, me.grade));
+      const photo = me && (await board.photoInGrade(pool, id, me.grade, userId));
       if (!photo) throw new AppError(404, 'not_found', 'Not found.');
       return photo;
     },

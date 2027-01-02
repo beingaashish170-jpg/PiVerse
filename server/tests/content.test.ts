@@ -121,7 +121,7 @@ describe('level content', () => {
       expect(Buffer.compare(res.body as Buffer, PNG)).toBe(0);
       expect((await editor.post('/admin/media?name=x.svg').set('Content-Type', 'image/svg+xml').send('<svg/>').expect(400)).body.message).toMatch(/JPG/);
       await reviewer.post('/admin/media?name=venn.png').set('Content-Type', 'image/png').send(PNG).expect(403);
-      await editor.post('/admin/media?name=big.png').set('Content-Type', 'image/png').send(Buffer.alloc(16 * 1024 * 1024)).expect(413);
+      await editor.post('/admin/media?name=big.png').set('Connection', 'keep-alive').set('Content-Type', 'image/png').send(Buffer.alloc(16 * 1024 * 1024)).expect(413); // as browsers do: the answer comes before the whole file is sent
       await editor.get('/media/00000000-0000-4000-8000-000000000000').expect(404);
       await ctx.pool.query("UPDATE media SET storage_key = 'gone/missing.png' WHERE id = $1", [media.id]);
       await editor.get(media.url).expect(404); // the record is there, the file isn't

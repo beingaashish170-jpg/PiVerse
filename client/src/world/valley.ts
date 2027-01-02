@@ -1,15 +1,19 @@
 import { CatmullRomCurve3,
   BackSide, Color, DirectionalLight, Fog, Group, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene as World, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer, type Object3D,
 } from 'three';
-import { anchors, markSlow, stage, worldPref, type Scene, type Shot, type WorldHandle } from './stage';
+import { prefersReduced } from '../components/landingpage/motion';
+import { prefs } from '../features/settings/prefs';
+import { anchors, cues, markSlow, stage, worldPref, type Scene, type Shot, type WorldHandle } from './stage';
 import { loadBus } from './bus';
 import { clamp, drop, easeIO, easeOut, lerp, M, smooth, wind } from './kit';
 import { airspace, clearOf, FORK, ONWARD, plan, SHELTER, shoot, type Plan } from './film';
 import { AT_WINDOW, buildCounter, CLERK } from './counter';
-import { buildBirds, buildHeritage } from './heritage';
+import { buildHeritage } from './heritage';
+import { buildNature } from './nature';
+import { buildLens } from './lens';
 import type { Kind, Place, RideEvent } from './journey';
 import { along, AT, CENTRE_RY, buildLand, ground, ROADS, type RoadId } from './land';
-import { faceTo, loadCast, shade, type Look, type Person } from './live/cast';
+import { faceTo, loadCast, lookOf, shade, type Look, type Person } from './live/cast';
 import type { Explore } from './live/explore';
 import { walking } from './live/pad';
 import type { Vehicle } from './live/people';
@@ -17,7 +21,7 @@ import { buildProps } from './live/props';
 import { BOOK, fetchAll, inside as inside_, loadPlaces, onPage, STAND } from './places';
 import { closeUp, onLeaf, PAGE, SCREEN, spotFor } from './rooms';
 import { loadGrid, openVillage, type Village } from './live/village';
-import { buildMountain, buildPeaks, loadModel, medal, type Mountain } from './peaks';
+import { buildMountain, loadModel, medal, type Mountain } from './peaks';
 import { buildSummit } from './summit';
 import { buildSchool, DEEP, inside, roomOf, ROOMS, standing, walkway } from './school';
 import { ALIVE, doorstep, viewOf, type Mood, type View } from './shots';
@@ -58,8 +62,9 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   const touch = matchMedia('(pointer: coarse)').matches, rich = !touch && innerWidth > 900;
   const gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   gl.outputColorSpace = SRGBColorSpace; gl.shadowMap.enabled = true; gl.shadowMap.type = PCFShadowMap; gl.shadowMap.autoUpdate = false;
-  const coming = Promise.all([loadModel(rich), loadCast(), loadBus(), loadPlaces(rich)]); coming.catch(() => {}); // fetched while the valley is built; a failure is met where it is awaited
+  const coming = Promise.all([loadModel(rich), loadCast().then((c) => (prefs.get().outfit === 'own' ? c : c.outfits().then(() => c, () => c))), loadBus(), loadPlaces(rich), fetchAll(rich ? ['land', 'nature'] : ['land_lite', 'nature_lite'])]); coming.catch(() => {}); // fetched while the valley is built; a failure is met where it is awaited
   let dpr = Math.min(devicePixelRatio || 1, rich ? 1.75 : 1.5);
+  gl.info.autoReset = false; const lens = rich ? buildLens(gl) : null;
   const world = new World(), cam = new PerspectiveCamera(34, 1, 0.5, 900), fog = new Fog('#fff', 90, 500);
   world.fog = fog;
 
@@ -80,18 +85,16 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
 
   /* ---------- the valley ---------- */
   await wait(); const clear = airspace();
-  const { land, clouds } = buildLand(rich, clear); world.add(land); await wait();
+  const { plants } = buildLand(rich, clear); await wait();
   homes.list = rich ? [] : null; world.add(buildTown()); await wait();
   world.add(buildHeritage(clear)); await wait(); const built = homes.list ?? []; homes.list = null;
-  world.add(buildPeaks());
   const props = buildProps(); world.add(props.fixed);
   const summit = buildSummit(), school = buildSchool(); world.add(summit.group, school.group);
   const freeze = (o: Object3D) => o.traverse((c) => { c.updateMatrix(); c.matrixAutoUpdate = false; });
   world.updateMatrixWorld(true); world.children.forEach((c) => { if (c !== sun && c !== sun.target && c !== hemi && c !== sky) freeze(c); });
-  clouds.children.forEach((c) => { c.matrixAutoUpdate = true; });
-  summit.thaw(); school.thaw(); const birds = buildBirds(); world.add(birds.mesh);
+  summit.thaw(); school.thaw();
 
-  const [model, cast, bus, furnish] = await coming, places = furnish(built); world.add(places.group); places.group.updateMatrixWorld(true); freeze(places.group); places.group.traverse((o) => { if (o.type === 'Group') o.matrixAutoUpdate = true; });
+  const [model, cast, bus, furnish, grown] = await coming, places = furnish(built), nature = buildNature(grown, plants, rich); world.add(nature.group); nature.group.updateMatrixWorld(true); freeze(nature.group); world.add(places.group); places.group.updateMatrixWorld(true); freeze(places.group); places.group.traverse((o) => { if (o.type === 'Group') o.matrixAutoUpdate = true; });
   const person = (w: Look) => cast.person(w); world.add(props.moving);
   const busShade = shade(1.75, 4.7); bus.root.add(busShade); world.add(bus.root);
   const lab = buildLab(), stars = buildStars(), mist = buildMist(PEAK.x, PEAK.y, PEAK.z);
@@ -134,8 +137,13 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     if (inside(s.shot)) { school.set(s); stale = true; }
     if (s.peaks) summit.hold(s.peaks);
     booth.set(s);
-    const g = s.guide ?? 'gurung';
-    if (g !== who) { if (guide) { guide.root.traverse(drop); guide.root.removeFromParent(); } guide = person(g); who = g; world.add(guide.root); }
+    const g = s.guide ?? 'gurung', worn = lookOf(g, s.outfit ?? prefs.get().outfit), ready = cast.has(worn), as = ready ? worn : g;
+    if (as !== who) {
+      const p = person(as), o = guide?.root; who = as;
+      if (o) { p.root.position.copy(o.position); p.root.quaternion.copy(o.quaternion); p.root.visible = o.visible; p.root.userData.known = o.userData.known; p.pose = guide!.pose; o.traverse(drop); o.removeFromParent(); } // the clothes change, not the place
+      guide = p; world.add(p.root);
+    }
+    if (!ready) void cast.outfits().then(() => { if (!shut) { dress(now); wake(); } }, () => undefined);
     const n = Math.max(1, s.camps?.length ?? (mountain && s.subject === undefined ? mountain.camps.length : 8));
     if (n !== mountain?.camps.length) { mountain?.dispose(); mountain = buildMountain(model, n); world.add(mountain.group); mountain.group.visible = !within; marks = ''; stale = true; }
     const mk = s.camps?.join() ?? (marks || Array.from({ length: n }, (_, i) => (i < 3 ? 'done' : i === 3 ? 'current' : 'open')).join());
@@ -233,7 +241,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   let tale: { story: Story; t: number } | null = null;
   function endTale() { tale?.story.close(); tale = null; }
   function tickTale(dt: number) {
-    const q = tale!; q.t += dt; const was = stage.get().tale, { dawn, line } = q.story.tick(Math.min(q.t, BEAT.over), dt), c = storyAt(q.t, tall(), here.eye, here.at); here.fov = c.fov; here.shift = c.shift; here.dim = 0;
+    const q = tale!, before = q.t; q.t += dt; cues.t = q.t; if (before < BEAT.beam && q.t >= BEAT.beam) cues.say('light'); if (before < BEAT.rise[0] && q.t >= BEAT.rise[0]) cues.say('rise'); const was = stage.get().tale, { dawn, line } = q.story.tick(Math.min(q.t, BEAT.over), dt), c = storyAt(q.t, tall(), here.eye, here.at); here.fov = c.fov; here.shift = c.shift; here.dim = 0;
     if (q.t > BEAT.wake && mood === 'dark') turnTo('gloom', 6);
     if (dawn && mood === 'gloom') turnTo('dawn', 13);
     if (q.t > 33 && lit[3] !== 46) { lit = viewOf(now, tall(), mountain).lit; stale = true; }
@@ -372,7 +380,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     o[0] = on.x; o[1] = on.z; return o;
   } };
   const coming_ = loadGrid(rich).then((g) => {
-    if (shut) return null;
+    if (shut) return null; nature.sow(g);
     const posts = [folk.chiya, folk.uncle, folk.medal, folk.didi, folk.driver].map((p) => p.root.position);
     village = openVillage(g, cast, rich, now.guide ?? '', posts, props); village.group.visible = !within; world.add(village.group); outdoors.push(village.group); wake(); return village;
   }).catch((e: unknown) => { console.warn('PiVerse: the village stays quiet today.', e); return null; });
@@ -475,8 +483,14 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     cam.position.copy(e); if (lean && now.shot === 'home' && !ride) cam.position.x += lean * 1.3; cam.lookAt(here.at);
     if (cam.fov !== here.fov) cam.fov = here.fov;
     cam.setViewOffset(W, Hh, -sx, -sy, W, Hh); cam.updateMatrixWorld(); sky.position.copy(cam.position); stars.group.position.copy(cam.position); places.tend(cam.position);
-    if (stale) bake();
-    gl.render(world, cam); pin();
+    if (!within) nature.see(cam, lit, stale); if (stale) bake();
+    gl.info.reset();
+    if (lens && !calm && prefs.get().lens) {
+      // softer while the camera travels and in the story; where one reads or chooses, only what lies far behind
+      const t = dur ? clamp((clock - t0) / dur) : 1, going = dur && !explorer ? Math.sin(Math.PI * t) : 0, close = ride || tale ? 0.75 : explorer ? 0.25 : 0.3;
+      lens.draw(world, cam, { focus: Math.max(3, here.eye.distanceTo(here.at)), blur: reduced ? 0 : Math.min(1, close + going * 0.5), mist: within ? 0 : 0.0034 * smooth(30, 80, fog.near), glow: within ? 0.3 : 0.22, haze: fog.color, warm: U.glow.value, sun: U.sun.value });
+    } else gl.render(world, cam);
+    pin();
   }
   function frame(ms: number) {
     raf = 0; if (document.hidden || held) return;
@@ -510,8 +524,7 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
     lean += (leanTo - lean) * (1 - Math.exp(-dt * 3));
     const still = reduced || (calm && !moving); wind.value = reduced ? 0 : clock;
     for (const p of Object.values(folk)) { const d = p.root.position.distanceToSquared(here.eye); if (d < 4900) p.tick(dt, still && !explorer, d < (rich ? 500 : 110)); } guide?.tick(dt, still && !explorer); if (!reduced || explorer) tickVillage(dt, still && !explorer);
-    if (!reduced) { clouds.position.x = Math.sin(clock * 0.012) * 26; clouds.children.forEach((c) => { c.updateMatrix(); }); clouds.updateMatrix(); }
-    if (!reduced && (ride || ALIVE.has(now.shot))) birds.fly(clock);
+    if (!reduced && (ride || ALIVE.has(now.shot))) nature.fly(clock);
     if (!reduced && now.shot === 'board') summit.cheer(clock);
     if (!ride && !leaving && !explorer) bus.sway(dt, 0);
     if (veil !== veilTo) { const d = dt / 0.26; veil = veilTo > veil ? Math.min(veilTo, veil + d) : Math.max(veilTo, veil - d); }
@@ -551,18 +564,18 @@ export async function openValley(canvas: HTMLCanvasElement, box: HTMLElement, re
   let shown = '';
   const follow = () => { const s = stage.get().scene, k = JSON.stringify(s); if (s && k !== shown) { shown = k; show(s); } };
   follow(); if (!tale) { moodT = 1; light(1); if (dur) dur = 0; Object.assign(here, copy(to)); } place(now); placed = true; draw();
-  const off = stage.on(follow);
+  const off = stage.on(follow), heed = prefs.on(() => { reduced = prefersReduced(); if (guide) dress(now); wake(); });
   /** For looking at a journey frame by frame (e2e/filmstrip.mjs): stops the clock, moves it on by `s` seconds, draws once. */
-  const step = (s: number) => { held = true; for (let i = 0; i < Math.round(s * 30); i++) { clock += 1 / 30; if (moodT < 1) { moodT = Math.min(1, moodT + 1 / 30 / moodFor); light(dawning(moodT)); } if (tale) tickTale(1 / 30); else if (ride) tickRide(1 / 30); else { if (explorer) { dur = 0; onFoot(explorer, 1 / 30); } tickLife(1 / 30); } sights(1 / 30); atCounter(1 / 30); if (!ride) tickLife(1 / 30); guide?.tick(1 / 30, false); tickVillage(1 / 30, false); } wind.value = clock; birds.fly(clock); draw(); return ride ? ride.t : null; };
+  const step = (s: number) => { held = true; for (let i = 0; i < Math.round(s * 30); i++) { clock += 1 / 30; if (moodT < 1) { moodT = Math.min(1, moodT + 1 / 30 / moodFor); light(dawning(moodT)); } if (tale) tickTale(1 / 30); else if (ride) tickRide(1 / 30); else { if (explorer) { dur = 0; onFoot(explorer, 1 / 30); } tickLife(1 / 30); } sights(1 / 30); atCounter(1 / 30); if (!ride) tickLife(1 / 30); guide?.tick(1 / 30, false); tickVillage(1 / 30, false); } wind.value = clock; nature.fly(clock); draw(); return ride ? ride.t : null; };
 
   if (import.meta.env.DEV || localStorage.getItem('piverse:world') === '3d') Object.assign(window, { __world: { info: gl.info, here, cam, get dpr() { return dpr; }, get slow() { return slow; }, clean, M, bus: bus.root, step, settle() { dur = 0; ride = null; Object.assign(here, copy(to)); place(now); }, go: startRide, get ride() { return ride; }, get tale() { return tale; }, get village() { return village; }, get explorer() { return explorer; } } });
 
   return {
     handle,
     close() {
-      shut = true; comeIn(); endTale(); off(); cancelAnimationFrame(raf); watch.disconnect(); clearTimeout(lost); removeEventListener('pointermove', onMove); document.removeEventListener('visibilitychange', onShow);
+      shut = true; comeIn(); endTale(); off(); heed(); cancelAnimationFrame(raf); watch.disconnect(); clearTimeout(lost); removeEventListener('pointermove', onMove); document.removeEventListener('visibilitychange', onShow);
       canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack);
-      world.traverse(drop); sun.dispose(); gl.dispose();
+      lens?.close(); world.traverse(drop); sun.dispose(); gl.dispose();
     },
   };
 }

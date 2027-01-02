@@ -6,7 +6,7 @@ import type { AuthService } from '../services/authService.js';
 import { clearAuthCookies, readCookie, REFRESH_COOKIE, setAuthCookies } from '../utils/cookies.js';
 import { AppError } from '../utils/errors.js';
 import {
-  emailOnlySchema, loginSchema, resetPasswordSchema, signupSchema, verifyCodeSchema,
+  changePasswordSchema, emailOnlySchema, endSessionSchema, loginSchema, passwordOnlySchema, resetPasswordSchema, signupSchema, updateMeSchema, verifyCodeSchema,
 } from '../validators/authSchemas.js';
 
 const meta = (req: Request): SessionMeta => ({ userAgent: req.get('user-agent') ?? null, ip: req.ip ?? null });
@@ -56,6 +56,31 @@ export function createAuthController(auth: AuthService, env: Env) {
 
     me: async (req, res) => {
       res.set('Cache-Control', 'no-store').json({ user: await auth.me(authOf(req).userId) });
+    },
+
+    updateMe: async (req, res) => {
+      res.set('Cache-Control', 'no-store').json({ user: await auth.update(authOf(req).userId, updateMeSchema.parse(req.body)) });
+    },
+
+    changePassword: async (req, res) => {
+      const { current, password } = changePasswordSchema.parse(req.body);
+      await auth.changePassword(authOf(req), current, password);
+      res.status(204).end();
+    },
+
+    devices: async (req, res) => {
+      res.set('Cache-Control', 'no-store').json({ devices: await auth.devices(authOf(req)) });
+    },
+
+    endDevices: async (req, res) => {
+      await auth.endDevices(authOf(req), endSessionSchema.parse(req.body).id);
+      res.status(204).end();
+    },
+
+    deleteAccount: async (req, res) => {
+      await auth.deleteAccount(authOf(req).userId, passwordOnlySchema.parse(req.body).password);
+      clearAuthCookies(res, env);
+      res.status(204).end();
     },
 
     setPhoto: async (req, res) => {
